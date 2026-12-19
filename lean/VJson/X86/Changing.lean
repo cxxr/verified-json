@@ -20,7 +20,7 @@ theorem quiet (v : L.Valid) (i : Instr) (t : State) (h : ok L.blind i t) (a : Me
   | loadb d b i => exact ⟨(blind_read (by decide) h).1, a, congrArg (fun x : Byte => (input L).sw a (t.set32 d (x.setWidth 32))) (over_load8 v h)⟩
   | load d b i off => exact ⟨(blind_read (by decide) h).1, a, congrArg (fun x => (input L).sw a (t.set32 d x)) (over_load32 v h)⟩
   | store b i off n => obtain ⟨c, e⟩ := over_store32 (L := L) a t.mem (t.r b + t.r i <<< 3 + .ofNat 64 off) (t.e n); exact ⟨h, c, congrArg (fun m => { t with mem := m }) e⟩
-  | movdqu x b i => exact ⟨blind_readable (by decide) h, a, congrArg (fun y => (input L).sw a (t.setQ x y)) (funext fun j => over_loads v (by decide) h j.val j.isLt)⟩
+  | movdqu x b i => exact ⟨blind_readable (by decide) h, a, congrArg (fun y => (input L).sw a (t.setQ x y)) (funext fun j => over_loads v h j.val j.isLt)⟩
   | bsf d n => exact ⟨h, a, rfl⟩
   | storeb b i off n => obtain ⟨c, e⟩ := over_store8 (L := L) a t.mem (t.r b + t.r i + .ofNat 64 off) ((t.e n).setWidth 8); exact ⟨h, c, congrArg (fun m => { t with mem := m }) e⟩
   | _ => exact ⟨trivial, a, rfl⟩

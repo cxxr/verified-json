@@ -62,7 +62,7 @@ theorem over_load8 (v : L.Valid) {c m : Mem w} {a : BitVec w} (h : L.blind.CanRe
   obtain ⟨_, r, h, hr⟩ := blind_read (by decide) h
   exact over_not (not_shared v hr h)
 
-theorem over_loads (v : L.Valid) {c m : Mem w} {a : BitVec w} {k : Nat} (hk : 0 < k) (h : L.blind.Readable a.toNat k) : ∀ i < k, over L c m (a + .ofNat w i) = m (a + .ofNat w i) := by
+theorem over_loads (v : L.Valid) {c m : Mem w} {a : BitVec w} {k : Nat} (h : L.blind.Readable a.toNat k) : ∀ i < k, over L c m (a + .ofNat w i) = m (a + .ofNat w i) := by
   intro i hi
   have : L.blind.src.Has a.toNat k → False := fun h => by have := h.1; have := h.2; simp only [Layout.blind] at *; omega
   obtain ⟨r, hr, h⟩ : ∃ r : Region w, (r = L.out ∨ r = L.tab ∨ r = L.args ∨ r = L.frame) ∧ r.Has a.toNat k := by

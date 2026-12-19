@@ -39,10 +39,10 @@ each byte of input. It throws a `RangeError` if that comes to more than 4 GiB or
 the engine has no more to give. Limit the size of what you accept before parsing
 it.
 
-It is slower than the engine's built-in `JSON.parse`, by about 3 to 10 times in
+It is slower than the engine's built-in `JSON.parse`, by about 3 to 12 times in
 [our measurements](../IMPLEMENTATION.md#performance). It is meant for input
 you do not trust. In browsers, a Content Security Policy must allow
 `'wasm-unsafe-eval'`.
 
-The package needs an ES2024 runtime such as Node 20. From the repository
-root, `make ts-test` runs the tests with Node 22.18 or later.
+The package needs an ES2024 runtime with WebAssembly SIMD, such as Node 20. From
+the repository root, `make ts-test` runs the tests with Node 22.18 or later.

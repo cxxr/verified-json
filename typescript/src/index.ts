@@ -197,9 +197,8 @@ function build(input: string | Uint8Array, bytes: Uint8Array, tape: Uint32Array,
       backslash = bytes.indexOf(0x5c, start);
       if (backslash === -1) backslash = Infinity;
     }
-    const inside = bytes.subarray(start + 1, stop - 1);
-    if (backslash < stop) return decoder.decode(unescape(inside));
-    return inside.length < SLICE ? text(start + 1, stop - 1) : decoder.decode(inside);
+    if (backslash < stop) return decoder.decode(unescape(bytes.subarray(start + 1, stop - 1)));
+    return stop - start < SLICE + 2 ? text(start + 1, stop - 1) : decoder.decode(bytes.subarray(start + 1, stop - 1));
   };
   const fail = (message: string, start: number): never => {
     throw new VJsonError(message, position(input, bytes, start));

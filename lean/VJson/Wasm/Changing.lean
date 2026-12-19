@@ -28,7 +28,7 @@ theorem quiet (v : L.Valid) (i : Instr) (t : State) (h : ok L.blind i t) (a : Me
     have h' : L.blind.CanRead (t.l b + t.l i <<< 3 + .ofNat 32 off).toNat 4 := by rw [no_wrap v (by decide) h]; exact h
     exact ⟨(blind_read (by decide) h).1, a, congrArg (fun x => (input L).sw a (t.set d x)) (over_load32 v h')⟩
   | store b i off n => obtain ⟨c, e⟩ := over_store32 (L := L) a t.mem (t.l b + t.l i <<< 3 + .ofNat 32 off) (t.l n); exact ⟨h, c, congrArg (fun m => { t with mem := m }) e⟩
-  | vload d b i => exact ⟨blind_readable (by decide) h, a, congrArg (fun x => (input L).sw a (t.setQ d x)) (funext fun j => over_loads v (by decide) h j.val j.isLt)⟩
+  | vload d b i => exact ⟨blind_readable (by decide) h, a, congrArg (fun x => (input L).sw a (t.setQ d x)) (funext fun j => over_loads v h j.val j.isLt)⟩
   | storeb b i off n => obtain ⟨c, e⟩ := over_store8 (L := L) a t.mem (t.l b + t.l i + .ofNat 32 off) ((t.l n).setWidth 8); exact ⟨h, c, congrArg (fun m => { t with mem := m }) e⟩
   | _ => exact ⟨trivial, a, rfl⟩
 
