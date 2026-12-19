@@ -30,6 +30,8 @@ from documents import document, minimize
 ROOT = Path(__file__).parents[2]
 PACKAGES = {"Go": [], "Python": [sys.executable, ROOT / "python/tests/canon.py"], "TypeScript": ["node", ROOT / "typescript/test/canon.ts"]}
 NUMBER = re.compile(rb'"(?:[^"\\]|\\.)*"|(-?\d[-+.\deE]*)', re.S)
+BRACKET = re.compile(rb'"(?:[^"\\]|\\.)*"|([\[{])|([\]}])', re.S)
+DEPTH = 10000  # MaxDepth in the Go package. The others have no limit.
 STUCK = 60  # Seconds for one batch. Normal ones take less than one.
 pool = ThreadPoolExecutor()
 
@@ -89,17 +91,33 @@ def converted(field, data, language):
     return re.sub(r"#([-+.\deE]+)", convert, field)
 
 
+def too_deep(data):
+    """Where a valid document first goes deeper than the Go package allows, or None."""
+    depth = 0
+    if data.count(b"[") + data.count(b"{") > DEPTH:
+        for m in BRACKET.finditer(data):
+            depth += (m[1] is not None) - (m[2] is not None)
+            if depth > DEPTH:
+                return m.start()
+    return None
+
+
 def difference(data, answers):
     """How the packages differ, or None. answers has each package's fields."""
     for name, fields in answers.items():
         if len(fields) != 4:
             return f"{name}: {fields[0]}"
     go = normal(answers["Go"][0])
+    seen = {"Go from a string": (normal(answers["Go"][1]), go)}
+    limit = f"!{too_deep(data)} nested too deeply"
+    if go == limit:
+        go = normal(answers["Python"][0])  # The other two still have to agree.
+    elif "nested" in go or (go[0] != "!" and "None" not in limit):
+        return f"Go gives\n    {go[:1500]}\n  and the first bracket past its limit is at {too_deep(data)}"
     try:
         text = data.decode()
     except UnicodeDecodeError:
         text = None
-    seen = {"Go from a string": (normal(answers["Go"][1]), go)}
     for name in ["Python", "TypeScript"]:
         units, numbers = text if name == "TypeScript" else None, converted(go, data, name)
         seen[name] = normal(answers[name][0]), go

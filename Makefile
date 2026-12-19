@@ -172,7 +172,6 @@ ts-test: check-ts
 # Fuzz each package against its language's own parser, then all of them against
 # each other. FUZZ_SECONDS is the time for the target you call, so fuzz-packages
 # shares it out. To repeat a failure, set FUZZ_ARGS as the report says.
-FUZZ_SECONDS ?= 60
 FUZZ_ARGS ?= --seconds $(FUZZ_SECONDS)
 fuzz-packages:
 	$(MAKE) -k fuzz-go fuzz-py fuzz-ts fuzz-compare FUZZ_SECONDS=$$(($(FUZZ_SECONDS) / 4))

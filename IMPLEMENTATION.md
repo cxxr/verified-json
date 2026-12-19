@@ -436,7 +436,8 @@ KiB that nobody chose.
 does not. Set `FUZZ_CC` if it isn't found. An input that fails is saved in
 `build/<arch>/fuzz/found`, and `build/<arch>/fuzz/parse <file>` runs it again.
 Interesting inputs are kept under `build/` too, so the next run continues from
-there.
+there. A fuzzer that finds something crashes over and over, and macOS opens a
+window for each crash, so a Linux machine or VM is the better place for it.
 
 - **Checks.** A document is parsed with a tape as long as the input, with the
   shortest tape that is enough, with one entry less and with a random size. If
@@ -494,8 +495,9 @@ are corrected for what they let by: repeated keys, malformed Unicode, `NaN` and
 numbers that are too large. `encoding/json` and `JSON.parse` also check offsets:
 everything before the offset must be the start of some document, and one more
 byte must rule that out. `json` cannot tell, so `make fuzz-compare` checks
-Python's offsets against Go's. In Python and TypeScript, callbacks parse again,
-overwrite the input and throw.
+Python's offsets against Go's. It makes one exception, for Go's limit on
+nesting. In Python and TypeScript, callbacks parse again, overwrite the input and
+throw.
 
 The Python fuzzer compares reference counts with those of the values that `json`
 builds, looks for memory that every call leaves behind, and uses CPython's

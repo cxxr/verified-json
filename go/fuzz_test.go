@@ -88,6 +88,9 @@ func repeated(src []byte) int {
 func compare(src []byte) string {
 	want, wantErr := reference(src)
 	if err := json.Unmarshal(src, &json.RawMessage{}); err != nil && strings.Contains(err.Error(), "max depth") {
+		if v, err := Parse(src); err == nil || v != nil {
+			return "Parse takes a deeper value than encoding/json"
+		}
 		return ""
 	}
 	fromString, stringErr := ParseString(string(src))
