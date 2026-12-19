@@ -6,8 +6,8 @@
 #error "vjson requires little-endian byte order"
 #endif
 
-#if defined(_WIN32) || defined(__CYGWIN__)
-#error "vjson does not support Windows yet"
+#if defined(_WIN32) && !(defined(__GNUC__) && (defined(__x86_64__) || defined(__aarch64__)))
+#error "vjson on Windows needs GCC or Clang and a 64-bit target"
 #endif
 
 /* The ARMv7 routines keep values in d0-d7. */

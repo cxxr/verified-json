@@ -300,7 +300,7 @@ an assembler and `ar`. The proof build uses `elan` and the
 | Command | Purpose |
 | --- | --- |
 | `make` | Build `build/<arch>/libvjson.a` from the checked-in assembly and C entry points. |
-| `make shared` | Build `libvjson.dylib` on macOS or `libvjson.so` on Linux in the same directory. |
+| `make shared` | Build `libvjson.dylib` on macOS, `libvjson.so` on Linux or `vjson.dll` on Windows in the same directory. |
 | `make proofs` | Run `lake build` under `lean/`, including the regressions. |
 | `make check-asm` | Build the proofs, emit to a separate directory and compare all outputs. |
 | `make asm` | Regenerate the checked-in code after editing Lean, then run `make sync-go sync-ts`. |
@@ -332,9 +332,37 @@ make go-test ARCH=i686
 ```
 
 [The CI workflow](.github/workflows/ci.yml) checks the proofs and generated
-code, tests Linux and macOS on both 64-bit architectures, runs the 32-bit
-targets under QEMU, checks the instruction models on all of them, and tests the
-TypeScript package on Linux and Windows.
+code, tests Linux, macOS and Windows on both 64-bit architectures, runs the
+32-bit targets under QEMU, checks the instruction models everywhere but on
+Windows, and tests the TypeScript package on Linux and Windows.
+
+### Windows
+
+Build with GCC or Clang from MinGW-w64, for example in an MSYS2 shell. The
+Makefile recognizes Windows from the compiler, so cross builds work too, and
+`RUN=wine` runs their tests. Output goes to `build/windows-<arch>/`.
+
+```sh
+make test ARCH=x86_64 CC=gcc
+make test ARCH=aarch64 CC=clang AR=llvm-ar
+make test ARCH=x86_64 CC=x86_64-w64-mingw32-gcc AR=x86_64-w64-mingw32-ar RUN=wine
+```
+
+The x86-64 assembly keeps its System V arguments on every OS. Windows passes
+arguments in other registers and expects calls to preserve `rdi`, `rsi` and
+`xmm6–xmm15`. The `sysv_abi` attribute in [dispatch.c](src/dispatch.c) makes
+the C compiler move and save them, so that conversion is trusted, not proven.
+Call the functions in [vjson.h](include/vjson.h), never the assembly symbols.
+`vjson.dll` exports only the former. On ARM64 both conventions match.
+
+The assembly has no unwind tables. If a caller breaks the buffer contract and an
+x86-64 routine faults, an exception handler up the stack can see wrong values
+in `rbx`, `rbp` and `r12`.
+
+MSVC cannot build the library. 32-bit Windows builds stop with an error.
+On x86-64, `python -m pip install .` works with the standard Windows Python
+when MinGW-w64's `gcc` is on `PATH`. The Python package is untested on ARM64
+Windows.
 
 ### Test coverage
 
@@ -346,6 +374,8 @@ TypeScript package on Linux and Windows.
   Unicode character against its escaped form, every triple of 29 awkward keys,
   20,000 objects of up to 140 keys, and objects of 100,000 keys. Each runs with
   several tape sizes, including the smallest that is enough. Buffers sit against inaccessible pages, and the source is read-only.
+  On x86-64 Windows the suite checks that calls preserve every register that
+  Windows callers expect preserved.
 - [Go tests](go/vjson_test.go) compare with `encoding/json`, and include a fuzz
   target. [Python tests](python/tests/test_vjson.py) compare with `json`, and
   cover leaks and callbacks that change the input.

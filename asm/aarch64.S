@@ -11,9 +11,12 @@
 #ifdef __ELF__
 #define FUNCTION(x) .type x, %function
 #define HIDDEN(x) .hidden x
-#else
+#elif defined(__APPLE__)
 #define FUNCTION(x)
 #define HIDDEN(x) .private_extern SYM(x)
+#else
+#define FUNCTION(x)
+#define HIDDEN(x)
 #endif
 .text
 .p2align 4

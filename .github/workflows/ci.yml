@@ -126,6 +126,50 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y wabt && make check-wat
 
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            msystem: UCRT64
+            packages: make mingw-w64-ucrt-x86_64-gcc
+            target: ARCH=x86_64 CC=gcc
+          - os: windows-11-arm
+            msystem: CLANGARM64
+            packages: make mingw-w64-clang-aarch64-clang
+            target: ARCH=aarch64 CC=clang AR=llvm-ar
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: runner.arch == 'X64'
+        with:
+          python-version: "3.13"
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
+        with:
+          msystem: ${{ matrix.msystem }}
+          path-type: inherit # Finds the tools installed above.
+          install: ${{ matrix.packages }}
+      - run: make test ${{ matrix.target }}
+      - run: make shared ${{ matrix.target }}
+      - run: make go-test ${{ matrix.target }}
+      - name: Install and test the Python package
+        if: runner.arch == 'X64'
+        run: |
+          python -m pip install .
+          python -m unittest discover -s python/tests
+
   cross-32bit:
     strategy:
       fail-fast: false

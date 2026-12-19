@@ -1,0 +1,5 @@
+EXPORTS
+  vjson_parse
+  vjson_parse_allow_duplicates
+  vjson_unescape
+  vjson_impl

@@ -23,8 +23,9 @@ that code.
 
 Run the examples from the repository root on AArch64 or x86-64 Linux or macOS.
 The generated code ships with the source, so you can build without Lean.
-Native builds don't support Windows yet, but the TypeScript package runs
-anywhere WebAssembly does. For ARMv7 and i686, see the [32-bit build instructions](IMPLEMENTATION.md#selecting-a-target).
+The TypeScript package runs anywhere WebAssembly does. For other systems, see
+[Windows](IMPLEMENTATION.md#windows) and
+[ARMv7 and i686](IMPLEMENTATION.md#selecting-a-target).
 
 ### Python
 

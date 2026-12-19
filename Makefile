@@ -25,7 +25,18 @@ else
 endif
 ASM := asm/$(ARCH).S
 
-ifeq ($(shell uname),Darwin)
+# Decided by the compiler, so MinGW cross builds work from any host.
+WINDOWS := $(if $(findstring mingw,$(shell $(CC) -dumpmachine))$(findstring windows,$(shell $(CC) -dumpmachine)),1)
+PIC := -fPIC
+ifdef WINDOWS
+  BUILD := build/windows-$(ARCH)
+  TARGET :=
+  PIC :=
+  EXE := .exe
+  TEST_LDFLAGS := -static
+  SHARED := $(BUILD)/vjson.dll
+  SHARED_FLAGS := -shared src/vjson.def -Wl,--out-implib,$(BUILD)/libvjson.dll.a
+else ifeq ($(shell uname),Darwin)
   SHARED := $(BUILD)/libvjson.dylib
   SHARED_FLAGS := -dynamiclib -install_name @rpath/libvjson.dylib
 else
@@ -42,20 +53,20 @@ shared: $(SHARED)
 $(BUILD)/asm.o: $(ASM) | $(BUILD)
 	$(CC) $(TARGET) -c $< -o $@
 $(BUILD)/dispatch.o: src/dispatch.c include/vjson.h | $(BUILD)
-	$(CC) $(TARGET) $(CFLAGS) -fPIC -Iinclude -c $< -o $@
+	$(CC) $(TARGET) $(CFLAGS) $(PIC) -Iinclude -c $< -o $@
 $(BUILD)/libvjson.a: $(LIB_OBJS)
 	$(AR) rcs $@ $^
 $(SHARED): $(LIB_OBJS)
 	$(CC) $(TARGET) $(SHARED_FLAGS) -o $@ $^
-$(BUILD)/test: tests/test.c tests/ref.h $(BUILD)/libvjson.a
-	$(CC) $(TARGET) $(CFLAGS) -Iinclude -o $@ tests/test.c $(BUILD)/libvjson.a
-$(BUILD)/bench: bench/bench.c tests/ref.h $(BUILD)/libvjson.a
-	$(CC) $(TARGET) $(CFLAGS) -Iinclude -Itests -o $@ bench/bench.c $(BUILD)/libvjson.a
+$(BUILD)/test$(EXE): tests/test.c tests/ref.h $(BUILD)/libvjson.a
+	$(CC) $(TARGET) $(CFLAGS) -Iinclude -o $@ tests/test.c $(BUILD)/libvjson.a $(TEST_LDFLAGS)
+$(BUILD)/bench$(EXE): bench/bench.c tests/ref.h $(BUILD)/libvjson.a
+	$(CC) $(TARGET) $(CFLAGS) -Iinclude -Itests -o $@ bench/bench.c $(BUILD)/libvjson.a $(TEST_LDFLAGS)
 $(BUILD):
 	mkdir -p $@
 
-test: $(BUILD)/test test-assembly
-	$(RUN) $(BUILD)/test
+test: $(BUILD)/test$(EXE) test-assembly
+	$(RUN) $(BUILD)/test$(EXE)
 test-assembly:
 	CC="$(CC)" sh tests/assembly.sh
 # Instrument the C code. The assembly is checked by guard pages either way.
@@ -63,8 +74,8 @@ test-asan: $(BUILD)/asm.o
 	$(CC) $(TARGET) -g -O1 -Wall -Wextra -fsanitize=address,undefined -fno-sanitize-recover=all \
 	  -Iinclude -o $(BUILD)/test-asan tests/test.c src/dispatch.c $<
 	VJSON_TEST_QUICK=1 $(RUN) $(BUILD)/test-asan
-bench: $(BUILD)/bench
-	$(RUN) $(BUILD)/bench
+bench: $(BUILD)/bench$(EXE)
+	$(RUN) $(BUILD)/bench$(EXE)
 
 # Compare the Lean instruction models with a real processor. The vectors need
 # Lean, but can be generated once and tested on other machines.
@@ -82,7 +93,7 @@ GOARCH_aarch64 := arm64
 GOARCH_armv7 := arm
 GOARCH_i686 := 386
 go-test: check-go
-	cd go && CGO_ENABLED=1 GOARCH=$(GOARCH_$(ARCH)) GOARM=7 CC="$(CC) $(TARGET)" \
+	cd go && $(if $(WINDOWS),GOOS=windows )CGO_ENABLED=1 GOARCH=$(GOARCH_$(ARCH)) GOARM=7 CC="$(CC) $(TARGET)" \
 	  go test -count=1 $(if $(RUN),-exec "$(RUN)") ./...
 
 # Go compiles only the files inside its package, so go/ holds copies.

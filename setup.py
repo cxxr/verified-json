@@ -1,10 +1,19 @@
+import sys
+
 from setuptools import Extension, setup
 from setuptools.command.build_ext import build_ext
 
 
 class BuildExt(build_ext):
+    def finalize_options(self):
+        # MSVC cannot assemble the GNU syntax sources.
+        if sys.platform == "win32" and self.compiler is None:
+            self.compiler = "mingw32"
+        super().finalize_options()
+
     def build_extensions(self):
-        self.compiler.src_extensions.append(".S")
+        # Setuptools lowercases source names on Windows before checking them.
+        self.compiler.src_extensions += [".S", ".s"]
         super().build_extensions()
 
 

@@ -3,8 +3,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#else
 #include <sys/mman.h>
 #include <unistd.h>
+#endif
 #include "vjson.h"
 #include "ref.h"
 
@@ -16,6 +21,21 @@ static int failures = 0;
 static void require(int ok, const char *what) {
   if (!ok) { fprintf(stderr, "%s failed\n", what); exit(1); }
 }
+#if defined(_WIN32)
+static size_t page_size(void) { SYSTEM_INFO info; GetSystemInfo(&info); return info.dwPageSize; }
+static uint8_t *map_pages(size_t n) {
+  uint8_t *p = VirtualAlloc(NULL, n, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+  require(p != NULL, "VirtualAlloc");
+  return p;
+}
+static void protect(uint8_t *p, size_t n, DWORD access) {
+  DWORD old;
+  require(VirtualProtect(p, n, access, &old), "VirtualProtect");
+}
+static void no_access(uint8_t *p, size_t n) { protect(p, n, PAGE_NOACCESS); }
+static void read_only(uint8_t *p, size_t n) { protect(p, n, PAGE_READONLY); }
+static void read_write(uint8_t *p, size_t n) { protect(p, n, PAGE_READWRITE); }
+#else
 static size_t page_size(void) { return (size_t)sysconf(_SC_PAGESIZE); }
 static uint8_t *map_pages(size_t n) {
   uint8_t *p = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
@@ -25,6 +45,7 @@ static uint8_t *map_pages(size_t n) {
 static void no_access(uint8_t *p, size_t n) { require(!mprotect(p, n, PROT_NONE), "mprotect"); }
 static void read_only(uint8_t *p, size_t n) { require(!mprotect(p, n, PROT_READ), "mprotect"); }
 static void read_write(uint8_t *p, size_t n) { require(!mprotect(p, n, PROT_READ | PROT_WRITE), "mprotect"); }
+#endif
 
 /* An arena with an inaccessible page on each side. Buffers are placed against
    either end, so reads and writes past both ends fault. */
@@ -407,6 +428,51 @@ static void limits(void) {
   CHECK(vjson_parse(&e, SIZE_MAX, (const uint8_t *)"1", 1) == 1, "huge capacity");
 }
 
+#if defined(_WIN32) && defined(__x86_64__)
+typedef struct { uint8_t xmm[10][16]; uint64_t rdi, rsi, rbx, rbp, r12; } saved_regs;
+typedef struct { void *fn; uint64_t arg[4]; } call;
+int64_t call_with_regs(const call *c, const saved_regs *before, saved_regs *after);
+
+/* Load the registers that Windows callers expect preserved, call c->fn with
+   the Windows convention and record them again. r13 and r14 are preserved too,
+   and hold what is needed after the call. */
+__asm__(
+  ".intel_syntax noprefix\n.globl call_with_regs\n"
+  "call_with_regs:\n"
+  "push rbx\n push rbp\n push rdi\n push rsi\n push r12\n push r13\n push r14\n"
+  "sub rsp, 192\n" /* 32 bytes of home space, then this function's own xmm6-15 */
+  ".irp i, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15\n movdqu [rsp + 32 + 16 * (\\i - 6)], xmm\\i\n .endr\n"
+  "mov r13, r8\n mov rax, rcx\n"
+  ".irp i, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15\n movdqu xmm\\i, [rdx + 16 * (\\i - 6)]\n .endr\n"
+  "mov rdi, [rdx + 160]\n mov rsi, [rdx + 168]\n mov rbx, [rdx + 176]\n mov rbp, [rdx + 184]\n mov r12, [rdx + 192]\n"
+  "mov rcx, [rax + 8]\n mov rdx, [rax + 16]\n mov r8, [rax + 24]\n mov r9, [rax + 32]\n"
+  "call [rax]\n"
+  ".irp i, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15\n movdqu [r13 + 16 * (\\i - 6)], xmm\\i\n .endr\n"
+  "mov [r13 + 160], rdi\n mov [r13 + 168], rsi\n mov [r13 + 176], rbx\n mov [r13 + 184], rbp\n mov [r13 + 192], r12\n"
+  ".irp i, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15\n movdqu xmm\\i, [rsp + 32 + 16 * (\\i - 6)]\n .endr\n"
+  "add rsp, 192\n"
+  "pop r14\n pop r13\n pop r12\n pop rsi\n pop rdi\n pop rbp\n pop rbx\n ret\n.att_syntax prefix\n");
+
+static void windows_registers(void) {
+  static const char doc[] = "[{\"a\":1,\"b\":\"\\u00e9\",\"c\":[2,3]},{\"\\n\":{},\"z\":0}]";
+  vjson_entry tape[64];
+  uint8_t text[64];
+  const call calls[] = {
+    {(void *)vjson_parse, {(uint64_t)tape, 64, (uint64_t)doc, sizeof doc - 1}},
+    {(void *)vjson_parse_allow_duplicates, {(uint64_t)tape, 64, (uint64_t)doc, sizeof doc - 1}},
+    {(void *)vjson_unescape, {(uint64_t)text, (uint64_t)"\\u20ac and \\t", 13, 0}}};
+  const int64_t want_result[] = {15, 15, 9};
+  for (int i = 0; i < 3; i++) {
+    saved_regs before, after;
+    for (size_t j = 0; j < sizeof before; j++) ((uint8_t *)&before)[j] = (uint8_t)rnd();
+    int32_t r = (int32_t)call_with_regs(&calls[i], &before, &after);
+    CHECK(r == want_result[i], "call %d with saved registers gave %d", i, r);
+    CHECK(!memcmp(&before, &after, sizeof before), "call %d changed a register Windows expects preserved", i);
+  }
+  printf("Windows saved registers preserved\n");
+}
+#endif
+
 int main(void) {
   src_arena = arena_new(BIG);
   tape_arena = arena_new((size_t)BIG * sizeof(vjson_entry));
@@ -421,6 +487,9 @@ int main(void) {
   many_keys(quick_run ? 500 : 20000);
   random_documents(quick_run ? 1000 : 20000);
   unescape_garbage(quick_run ? 5000 : 200000);
+#if defined(_WIN32) && defined(__x86_64__)
+  windows_registers();
+#endif
   if (failures) { fprintf(stderr, "%d failures\n", failures); return 1; }
   printf("all tests passed (%s)\n", vjson_impl());
   return 0;
