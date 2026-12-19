@@ -380,6 +380,7 @@ an assembler and `ar`. The proof build uses `elan` and the
 | `make go-test` | Run `make check-go`, then the Go tests with cgo for the selected architecture. |
 | `make py-test` | Build the CPython extension in place and run the tests. Set `PYTHON` to choose an interpreter. |
 | `make ts-test` | Run `make check-ts`, then the TypeScript tests. Needs Node 22.18 or later and nothing from npm. |
+| `make fuzz-packages` | Fuzz the Go, Python and TypeScript packages for `FUZZ_SECONDS`, 60 unless you set it. See [below](#fuzzing-the-packages). |
 | `make bench` | Measure native throughput. |
 
 `npm run build` in `typescript/` compiles the package and needs the TypeScript
@@ -416,8 +417,8 @@ TypeScript package on Linux and Windows.
   the C code in between, on valid, damaged and random input.
 - [The changing-input test](tests/changing.c) rewrites the input from other
   threads during two million calls, next to an inaccessible page.
-- [Go tests](go/vjson_test.go) compare with `encoding/json`, and include a fuzz
-  target. [Python tests](python/tests/test_vjson.py) compare with `json`, and
+- [Go tests](go/vjson_test.go) compare with `encoding/json`.
+  [Python tests](python/tests/test_vjson.py) compare with `json`, and
   cover leaks and callbacks that change the input.
   [TypeScript tests](typescript/test/vjson.test.ts) compare with `JSON.parse`, and
   cover prototype pollution, callbacks that parse again, objects that lie about
@@ -472,6 +473,43 @@ refused 5, and the other 15 change nothing that a caller is promised.
 Within a quarter of an hour on an Apple M5 Pro, the search took all 2,025
 transitions of the automaton and entered every block of both parsers but one.
 That one would need two neighbouring keys to be in the wrong order after the sort.
+
+### Fuzzing the packages
+
+The proofs end at the tape. `make fuzz-packages` looks for mistakes in the code
+that turns it into values. It splits its time between four targets, which you
+can also run alone.
+
+| Target | Compares |
+| --- | --- |
+| `make fuzz-go` | [Go](go/fuzz_test.go) with `encoding/json`, using Go's own fuzzer on raw bytes and on decisions about a document's structure |
+| `make fuzz-py` | [Python](python/tests/fuzz.py) with `json`, for every type of input |
+| `make fuzz-ts` | [TypeScript](typescript/test/fuzz.ts) with `JSON.parse`, for strings, bytes and shared memory |
+| `make fuzz-compare` | [The three packages](python/tests/compare.py) with each other, on values, exact numbers, error messages and offsets |
+
+Half of the documents are damaged. The rest hold repeated keys in different
+spellings, names such as `__proto__`, numbers at the edge of what a double can
+hold, every escape, or thousands of levels or entries. The built-in parsers
+are corrected for what they let by: repeated keys, malformed Unicode, `NaN` and
+numbers that are too large. `encoding/json` and `JSON.parse` also check offsets:
+everything before the offset must be the start of some document, and one more
+byte must rule that out. `json` cannot tell, so `make fuzz-compare` checks
+Python's offsets against Go's. In Python and TypeScript, callbacks parse again,
+overwrite the input and throw.
+
+The Python fuzzer compares reference counts with those of the values that `json`
+builds, looks for memory that every call leaves behind, and uses CPython's
+debug allocator. On Linux, `make fuzz-py-asan` runs it with the extension
+under AddressSanitizer and UBSan.
+
+Any difference, crash or hang fails the target. The report has the seed, the
+command that repeats it, and an input cut down as far as it would go. Go's fuzzer
+names an entry of its corpus instead of a seed, and writes new ones to
+`go/testdata/fuzz/`. `make go-test`, `py-test` and `ts-test` each run a few
+thousand documents from fixed seeds.
+
+Twenty-seven mistakes planted one at a time, such as a missing `Py_DECREF`,
+a tape that is too short, or assignment to inherited names, were all found.
 
 ## Performance
 

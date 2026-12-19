@@ -35,7 +35,7 @@ endif
 
 LIB_OBJS := $(BUILD)/asm.o $(BUILD)/dispatch.o
 
-.PHONY: all shared test test-asan test-assembly bench fuzz fuzz-regress model-vectors test-model test-model-wasm go-test sync-go check-go py-test ts-test sync-ts check-ts check-wat proofs asm check-asm clean
+.PHONY: all shared test test-asan test-assembly bench fuzz fuzz-regress fuzz-packages fuzz-go fuzz-py fuzz-ts fuzz-compare fuzz-py-asan model-vectors test-model test-model-wasm go-test sync-go check-go py-test ts-test sync-ts check-ts check-wat proofs asm check-asm clean
 all: $(BUILD)/libvjson.a
 shared: $(SHARED)
 
@@ -145,10 +145,9 @@ check-go:
 PYTHON ?= python3
 PY_EXT := python/vjson/_vjson$(shell $(PYTHON) -c 'import sysconfig; print(sysconfig.get_config_var("EXT_SUFFIX"))')
 PY_LINK := $(if $(filter Darwin,$(shell uname)),-bundle -undefined dynamic_lookup,-shared)
+PY_INCLUDE = -I$(shell $(PYTHON) -c 'import sysconfig; print(sysconfig.get_config_var("INCLUDEPY"))')
 $(PY_EXT): python/vjson/_vjson.c include/vjson.h $(LIB_OBJS)
-	$(CC) $(TARGET) $(CFLAGS) -fPIC $(PY_LINK) -Iinclude \
-	  -I$(shell $(PYTHON) -c 'import sysconfig; print(sysconfig.get_config_var("INCLUDEPY"))') \
-	  -o $@ python/vjson/_vjson.c $(LIB_OBJS)
+	$(CC) $(TARGET) $(CFLAGS) -fPIC $(PY_LINK) -Iinclude $(PY_INCLUDE) -o $@ python/vjson/_vjson.c $(LIB_OBJS)
 py-test: $(PY_EXT)
 	cd python && $(RUN) $(PYTHON) -m unittest discover -s tests -v
 
@@ -169,6 +168,33 @@ check-wat: | $(BUILD)
 	cmp asm/vjson.wasm $(BUILD)/vjson.wasm
 ts-test: check-ts
 	cd typescript && npm test
+
+# Fuzz each package against its language's own parser, then all of them against
+# each other. FUZZ_SECONDS is the time for the target you call, so fuzz-packages
+# shares it out. To repeat a failure, set FUZZ_ARGS as the report says.
+FUZZ_SECONDS ?= 60
+FUZZ_ARGS ?= --seconds $(FUZZ_SECONDS)
+fuzz-packages:
+	$(MAKE) -k fuzz-go fuzz-py fuzz-ts fuzz-compare FUZZ_SECONDS=$$(($(FUZZ_SECONDS) / 4))
+fuzz-go: check-go
+	cd go && for target in FuzzParse FuzzDocument; do \
+	  CGO_ENABLED=1 go test -run=- -fuzz=$$target -fuzzminimizetime=1x -fuzztime=$$(($(FUZZ_SECONDS) / 2 + 1))s . || exit 1; done
+# The debug allocator notices writes past the end of a buffer.
+fuzz-py: $(PY_EXT)
+	PYTHONPATH=python PYTHONMALLOC=debug $(PYTHON) python/tests/fuzz.py $(FUZZ_ARGS)
+fuzz-ts: check-ts
+	node typescript/test/fuzz.ts $(FUZZ_ARGS)
+fuzz-compare: check-go check-ts $(PY_EXT)
+	cd go && CGO_ENABLED=1 go build -o ../$(BUILD)/canon ./internal/canon
+	PYTHONPATH=python $(PYTHON) python/tests/compare.py $(BUILD)/canon $(FUZZ_ARGS)
+# Needs GCC on Linux. Python is not instrumented, so it must load the runtime first.
+fuzz-py-asan: $(LIB_OBJS)
+	mkdir -p $(BUILD)/asan/vjson
+	cp python/vjson/__init__.py $(BUILD)/asan/vjson/
+	$(CC) -g -O1 -fPIC -shared -fsanitize=address,undefined -fno-sanitize-recover=all -Iinclude $(PY_INCLUDE) \
+	  -o $(BUILD)/asan/vjson/_vjson.so python/vjson/_vjson.c $(LIB_OBJS)
+	PYTHONPATH=$(BUILD)/asan PYTHONMALLOC=malloc ASAN_OPTIONS=detect_leaks=0:abort_on_error=1:quarantine_size_mb=32 UBSAN_OPTIONS=abort_on_error=1 \
+	  LD_PRELOAD=$$($(CC) -print-file-name=libasan.so) $(PYTHON) python/tests/fuzz.py $(FUZZ_ARGS)
 
 proofs:
 	cd lean && lake build

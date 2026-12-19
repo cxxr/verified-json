@@ -5,6 +5,7 @@ import sys
 import tracemalloc
 import unittest
 
+import fuzz
 import vjson
 
 REJECTED = [
@@ -131,6 +132,10 @@ class LoadsTest(unittest.TestCase):
         grown = tracemalloc.get_traced_memory()[0] - before
         tracemalloc.stop()
         self.assertLess(grown, 20_000)
+
+    def test_fuzz(self):
+        # The same documents every time. make fuzz-py goes on from other seeds.
+        self.assertTrue(fuzz.run(seed=1, count=2000))
 
     def test_impl(self):
         self.assertIn(vjson.impl(), {"aarch64", "x86_64", "armv7", "i686"})

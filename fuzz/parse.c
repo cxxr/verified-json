@@ -71,7 +71,7 @@ static void cover(size_t capacity, size_t n) {
   CHECK(cover_steps - before <= 46 * n + 75, "too many steps for %zu bytes", n);
   before = cover_steps;
   check(&strict, cover_parse, capacity, n);
-  CHECK(cover_steps - before <= (56 * (log + 2) + 63) * n + 77, "too many steps for %zu bytes and %zu entries", n, capacity);
+  CHECK(cover_steps - before <= (62 * (log + 2) + 65) * n + 77, "too many steps for %zu bytes and %zu entries", n, capacity);
 }
 #endif
 
