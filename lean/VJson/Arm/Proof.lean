@@ -14,6 +14,7 @@ structure Rel (L : Layout 64) (t₀ : State) (s : Core.State) (t : State) : Prop
   src : t.x 1 = L.src.base
   tab : t.x 12 = L.tab.base
   mem : MemRel L t₀.mem s.src s.tab s.size s.out t.mem
+  vars : ∀ i, t.s (vloc i) = s.v i
   keep : ∀ r : Reg, 14 ≤ r.val → t.x r = t₀.x r
 
 variable {L : Layout 64} {t₀ t : State} {s : Core.State}
@@ -31,7 +32,7 @@ theorem setW_w (t : State) (d n : Reg) (v : BitVec 32) : (t.setW d v).w n = if n
 /-- Writing a portable register. -/
 theorem Rel.set (h : Rel L t₀ s t) (d : Core.Reg) (v : BitVec 32) : Rel L t₀ (s.set d v) (t.setW (loc d) v) := by
   obtain ⟨h0, h1, h2, _, h4⟩ := loc_ne d
-  refine ⟨fun q => ?_, ?_, ?_, ?_, h.mem, fun r hr => ?_⟩
+  refine ⟨fun q => ?_, ?_, ?_, ?_, h.mem, h.vars, fun r hr => ?_⟩
   · rw [setW_w]
     simp only [Core.State.set]
     by_cases e : q = d
@@ -45,7 +46,7 @@ theorem Rel.set (h : Rel L t₀ s t) (d : Core.Reg) (v : BitVec 32) : Rel L t₀
 
 /-- x13 is scratch. -/
 theorem Rel.scratch (h : Rel L t₀ s t) (v : BitVec 64) : Rel L t₀ s (t.setX 13 v) := by
-  refine ⟨fun q => ?_, h.out, h.src, h.tab, h.mem, fun r hr => ?_⟩
+  refine ⟨fun q => ?_, h.out, h.src, h.tab, h.mem, h.vars, fun r hr => ?_⟩
   · have := (loc_ne q).2.2.2.1
     simp only [State.w, State.setX, this, ite_false]; exact h.reg q
   · have : r ≠ 13 := by rintro rfl; exact absurd hr (by decide)
@@ -91,15 +92,23 @@ theorem sound (L : Layout 64) (t₀ : State) :
       obtain ⟨e, hr⟩ := h.mem.store32_out (i := 8 * (s.r k).toNat + 4 * f.val) (by simp only [Core.ok] at hi; omega) (by omega) (s.r v)
       simp only [lower, Isa.Block, ok, step, h.out, h.index, scratch_get, BitVec.add_assoc, ← BitVec.ofNat_add]
       have h' := h.scratch (L.out.base + .ofNat 64 (2 ^ 3 * (s.r k).toNat))
-      refine ⟨trivial, hr, h'.reg, h'.out, h'.src, h'.tab, ?_, h'.keep⟩
+      refine ⟨trivial, hr, h'.reg, h'.out, h'.src, h'.tab, ?_, h'.vars, h'.keep⟩
       rw [h'.reg]; exact e
     | stb j off v =>
       obtain ⟨e, hr⟩ := h.mem.store8_out (i := (s.r j).toNat + off.val) hi (s.r v)
       simp only [lower, Isa.Block, ok, step, h.out, h.index, scratch_get, BitVec.add_assoc, ← BitVec.ofNat_add,
         Nat.pow_zero, Nat.one_mul]
       have h' := h.scratch (L.out.base + .ofNat 64 (s.r j).toNat)
-      refine ⟨trivial, hr, h'.reg, h'.out, h'.src, h'.tab, ?_, h'.keep⟩
+      refine ⟨trivial, hr, h'.reg, h'.out, h'.src, h'.tab, ?_, h'.vars, h'.keep⟩
       rw [h'.reg]; exact e
+    | ldv d i => exact ⟨trivial, by simp only [step, h.vars]; exact h.set d _⟩
+    | stv i a =>
+      refine ⟨trivial, ⟨h.reg, h.out, h.src, h.tab, h.mem, fun j => ?_, h.keep⟩⟩
+      simp only [step, h.reg]
+      by_cases e : j = i
+      · subst e; simp [Core.step, Core.State.setV]
+      · have : vloc j ≠ vloc i := fun h => e (Fin.ext (by simpa [vloc] using h))
+        simp only [this, ite_false, Core.step, Core.State.setV, e]; exact h.vars j
   · cases c <;> exact ⟨h, by simp only [lower, test, Core.test, h.reg]⟩
 
 /-- What a caller sets up. The table is part of the routine. -/
@@ -116,8 +125,27 @@ structure Call (L : Layout 64) (src tab : List Byte) (t : State) : Prop where
   src_mem : t.mem.Holds L.src.base src
   tab_mem : t.mem.Holds L.tab.base tab
 
-/-- x14 and up, which include every callee-saved register, the link register and the platform register. -/
-def Saved (t u : State) : Prop := ∀ r : Reg, 14 ≤ r.val → u.x r = t.x r
+/-- x14 and up are preserved, which include every callee-saved register, the
+    link register and the platform register, and so are v0–v15. -/
+def Saved (t u : State) : Prop := (∀ r : Reg, 14 ≤ r.val → u.x r = t.x r) ∧ ∀ v : Fin 32, v.val < 16 → u.s v = t.s v
+
+/-- The vector registers no confined instruction writes. -/
+def lowVectors (s : State) : Fin 32 → BitVec 32 := fun v => if v.val < 16 then s.s v else 0
+
+theorem lowVectors_kept (i : Instr) (s : State) (h : confined i = true) : lowVectors (step i s) = lowVectors s := by
+  cases i <;> try rfl
+  rename_i v n
+  have hv : 16 ≤ v.val := by simpa [confined] using h
+  funext u
+  simp only [lowVectors, step]
+  split
+  · have : u ≠ v := by rintro rfl; omega
+    simp only [this, ite_false]
+  · rfl
+
+theorem lowVectors_same {t u : State} (h : lowVectors u = lowVectors t) (v : Fin 32) (hv : v.val < 16) : u.s v = t.s v := by
+  have := congrFun h v
+  simpa only [lowVectors, hv, ite_true] using this
 
 theorem routine_runs {src tab : List Byte} (h : Call L src tab t) {p : Core.P} {n : Nat}
     {Q : (Nat → Byte) → BitVec 32 → Prop}
@@ -125,14 +153,15 @@ theorem routine_runs {src tab : List Byte} (h : Call L src tab t) {p : Core.P} {
     (hp : ∀ s, Core.Entry (L.before t.mem) src tab L.out.size s → s.r 3 = t.w 3 →
       Core.isa.Runs Core.ok p s n (fun u => Q u.out (u.r 2))) :
     isa.Runs (ok L) (routine p) t (2 * n + 2) (fun u =>
-      (∃ out, MemRel L t.mem src tab L.out.size out u.mem ∧ Q out (u.w 0)) ∧ Saved t u) := by
-  let s : Core.State := { r := fun q => t.w (loc q), src := src, tab := tab, size := L.out.size
+      (∃ out, MemRel L t.mem src tab L.out.size out u.mem ∧ Q out (u.w 0)) ∧ ∀ r : Reg, 14 ≤ r.val → u.x r = t.x r) := by
+  let s : Core.State := { r := fun q => t.w (loc q), v := fun i => t.s (vloc i), src := src, tab := tab, size := L.out.size
                           out := fun i => t.mem (L.out.base + .ofNat 64 i) }
   have hr : Rel L t s (step (.adr 12) t) := by
-    refine ⟨fun q => ?_, h.arg_out, h.arg_src, h.table, ?_, fun r hr => ?_⟩
+    refine ⟨fun q => ?_, h.arg_out, h.arg_src, h.table, ?_, ?_, fun r hr => ?_⟩
     · have := (loc_ne q).2.2.1
       simp only [step, State.w, State.setX, this, ite_false, s]
     · exact ⟨h.layout, h.src_size, h.tab_size, rfl, h.src_mem, h.tab_mem, fun _ _ => rfl, fun _ _ => rfl⟩
+    · exact fun _ => rfl
     · have : r ≠ 12 := by rintro rfl; exact absurd hr (by decide)
       simp only [step, State.setX, this, ite_false]
   have run := (sound L t).runs (Core.runs_const (hp s ⟨rfl, rfl, rfl, h.arg_len, rfl⟩ rfl)) (Core.readable_all hread) hr
@@ -157,9 +186,21 @@ theorem parse_correct {src : List Byte} {cap : Nat} (h : Call L src parseTable t
       ParseOK src cap t.mem u.mem L.out.base (u.w 0) ∧ L.Unchanged t.mem u.mem ∧ Saved t u) := by
   unfold maxInput at hn
   refine ((routine_runs h (p := Core.parse) (Q := ParseResult src cap (L.before t.mem)) (.inl read_back) fun s e e3 =>
-    Core.parse_runs (by omega) hcap ⟨e.input, e.tab, e.size.trans out_size, e.n, e3.trans arg_cap, e.out⟩).checked (fun _ => ()) (fun _ _ _ => rfl) (by decide)).mono (by omega) ?_
+    Core.parse_runs (by omega) hcap ⟨e.input, e.tab ▸ covers_self, e.size.trans out_size, e.n, e3.trans arg_cap, e.out⟩).checked lowVectors lowVectors_kept (by decide)).mono (by omega) ?_
   rintro u ⟨⟨⟨out, hm, hq⟩, hs⟩, hk⟩
-  exact ⟨hm.parseOK out_size hq, hm.same, hs⟩
+  exact ⟨hm.parseOK out_size hq, hm.same, hs, lowVectors_same hk⟩
+
+/-- **The strict parser.** The same, but no object may repeat a key, and it takes `n log n` time. -/
+theorem strict_correct {src : List Byte} {cap : Nat} (h : Call L src strictTable t) (hn : src.length ≤ maxInput)
+    (hcap : cap < 2 ^ 31) (arg_cap : t.w 3 = .ofNat 32 cap) (out_size : L.out.size = 8 * cap)
+    (read_back : L.readOut = true) :
+    isa.Runs (safe L) strict t (2 * strictSteps src.length + 2) (fun u =>
+      StrictOK src cap u.mem L.out.base (u.w 0) ∧ L.Unchanged t.mem u.mem ∧ Saved t u) := by
+  unfold maxInput at hn
+  refine ((routine_runs h (p := Core.parseStrict) (Q := StrictResult src cap) (.inl read_back) fun s e e3 =>
+    Core.parseStrict_runs (by omega) hcap ⟨e.input, e.tab ▸ covers_strict, e.size.trans out_size, e.n, e3.trans arg_cap, e.out⟩ e.tab).checked lowVectors lowVectors_kept (by decide)).mono (by omega) ?_
+  rintro u ⟨⟨⟨out, hm, hq⟩, hs⟩, hk⟩
+  exact ⟨hm.strictOK out_size hq, hm.same, hs, lowVectors_same hk⟩
 
 /-- **The string decoder.** The same, and right whenever `src` is the inside of a valid string. -/
 theorem unescape_correct {src : List Byte} (h : Call L src unescapeTable t) (hn : src.length ≤ maxInput)
@@ -170,12 +211,12 @@ theorem unescape_correct {src : List Byte} (h : Call L src unescapeTable t) (hn 
   refine ((routine_runs h (p := Core.unescape) (Q := fun out r => r = .ofNat 32 (unesc src).length ∧
       (unesc src).length ≤ src.length ∧ BytesAt out (unesc src) ∧ ∀ i, (unesc src).length ≤ i → out i = L.before t.mem i)
       (.inr Core.unescape_noReadBack) fun s e _ =>
-    Core.unescape_runs (by omega) ⟨e.input, e.tab, e.size.trans out_size, e.n, e.out⟩).checked (fun _ => ()) (fun _ _ _ => rfl) (by decide)).mono (by omega) ?_
+    Core.unescape_runs (by omega) ⟨e.input, e.tab, e.size.trans out_size, e.n, e.out⟩).checked lowVectors lowVectors_kept (by decide)).mono (by omega) ?_
   rintro u ⟨⟨⟨out, hm, hq⟩, hs⟩, hk⟩
-  exact ⟨hm.unescapeOK out_size (by omega) hq, hm.same, hs⟩
+  exact ⟨hm.unescapeOK out_size (by omega) hq, hm.same, hs, lowVectors_same hk⟩
 
 /-- The assembler can encode every instruction. -/
-theorem encodable_all : parse.all encodable encodableCond = true ∧ unescape.all encodable encodableCond = true := by decide
+theorem encodable_all : parse.all encodable encodableCond = true ∧ strict.all encodable encodableCond = true ∧ unescape.all encodable encodableCond = true := by decide
 
 end Arm
 end VJson

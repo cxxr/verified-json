@@ -14,7 +14,7 @@ enum { SLOTS = 32, WINDOW = 256, OFFSET = 1024, MAP = 1 << 16 };
 #define MAP_BASE 0x20000000ul
 #endif
 #define TABLE_MARK 0x7AB1E0007AB1E000ull /* stands for the table's address */
-#define HERE_MARK 0x4E4E4E4Eu            /* stands for the address after a call */
+#define HERE_MARK 0x7D6C5B4Eu            /* stands for the address after a call */
 
 typedef struct {
   uint32_t which, taken;

@@ -49,17 +49,18 @@ def State.word (t : State) (i : Nat) : BitVec 32 := t.mem.load32 (t.r 4 + .ofNat
 /-- The registers, frame and memory represent a portable state. `t₀` is the state at entry. -/
 structure Rel (L : Layout 32) (t₀ : State) (s : Core.State) (t : State) : Prop where
   sp : t.r 4 = L.frame.base + .ofNat 32 4
-  size : L.frame.size = 48
+  size : L.frame.size = 80
   regs : ∀ q r, loc q = .reg r → t.r r = s.r q
   slots : ∀ q i, loc q = .slot i → t.word i = s.r q
   out : t.word 4 = L.out.base
   src : t.r 6 = L.src.base
   tab : t.r 3 = L.tab.base
   mem : MemRel L t₀.mem s.src s.tab s.size s.out t.mem
+  vars : ∀ i : Core.Var, t.word (11 + i.val) = s.v i
   saved : t.word 0 = t₀.r 3 ∧ t.word 1 = t₀.r 6 ∧ t.word 2 = t₀.r 7 ∧ t.word 3 = t₀.r 5
 
-theorem slot_addr (hv : L.Valid) (hs : L.frame.size = 48)
-    (hsp : t.r 4 = L.frame.base + .ofNat 32 4) {i : Nat} (hi : i ≤ 10) :
+theorem slot_addr (hv : L.Valid) (hs : L.frame.size = 80)
+    (hsp : t.r 4 = L.frame.base + .ofNat 32 4) {i : Nat} (hi : i ≤ 18) :
     (t.r 4 + BitVec.ofNat 32 (4 * i)).toNat = L.frame.base.toNat + 4 + 4 * i ∧
       L.frame.Has (t.r 4 + .ofNat 32 (4 * i)).toNat 4 ∧ (L.aligned = true → 4 ∣ (t.r 4 + BitVec.ofNat 32 (4 * i)).toNat) ∧
       (t.r 4).toNat ≤ (t.r 4 + BitVec.ofNat 32 (4 * i)).toNat := by
@@ -71,7 +72,7 @@ theorem slot_addr (hv : L.Valid) (hs : L.frame.size = 48)
   have := (hv.starts_aligned ha).2.2
   omega
 
-theorem Rel.slot (h : Rel L t₀ s t) {i : Nat} (hi : i ≤ 10) :
+theorem Rel.slot (h : Rel L t₀ s t) {i : Nat} (hi : i ≤ 18) :
     (t.r 4 + BitVec.ofNat 32 (4 * i)).toNat = L.frame.base.toNat + 4 + 4 * i ∧
       L.frame.Has (t.r 4 + .ofNat 32 (4 * i)).toNat 4 ∧ (L.aligned = true → 4 ∣ (t.r 4 + BitVec.ofNat 32 (4 * i)).toNat) ∧
       (t.r 4).toNat ≤ (t.r 4 + BitVec.ofNat 32 (4 * i)).toNat := slot_addr h.mem.valid h.size h.sp hi
@@ -102,7 +103,7 @@ theorem Rel.scratch (h : Rel L t₀ s t) {x : Reg} (hx : Scratch x) (v : BitVec 
   obtain ⟨n0, n1, n3, n4, n5, n6⟩ := hx.ne
   have w : ∀ i, (t.set x v).word i = t.word i := by
     intro i; simp only [State.word, State.set, Ne.symm n4, ite_false]
-  refine ⟨?_, h.size, fun q r hq => ?_, fun q i hq => ?_, ?_, ?_, ?_, h.mem, ?_⟩
+  refine ⟨?_, h.size, fun q r hq => ?_, fun q i hq => ?_, ?_, ?_, ?_, h.mem, fun i => (w _).trans (h.vars i), ?_⟩
   · simp only [State.set, Ne.symm n4, ite_false]; exact h.sp
   · have hr := loc_reg q r hq
     have : r ≠ x := by rintro rfl; rcases hr with rfl | rfl | rfl <;> contradiction
@@ -121,12 +122,13 @@ theorem Rel.fetch (h : Rel L t₀ s t) (x : Reg) (q : Core.Reg) :
   | reg r => exact ⟨trivial, by simp only [step, h.regs q r hq]⟩
   | slot i =>
     obtain ⟨_, hi⟩ := loc_slot q i hq
+    replace hi : i ≤ 18 := by omega
     have hs := h.slots q i hq
     unfold State.word at hs
     exact ⟨⟨(h.slot hi).2.2.1, .inr (.inr (.inr (.inr (h.slot hi).2.1)))⟩, by simp only [step, hs]⟩
 
 /-- Writing a frame slot changes only that slot. -/
-theorem Rel.word_store (h : Rel L t₀ s t) {i j : Nat} (hi : i ≤ 10) (hj : j ≤ 10) (v : BitVec 32) :
+theorem Rel.word_store (h : Rel L t₀ s t) {i j : Nat} (hi : i ≤ 18) (hj : j ≤ 18) (v : BitVec 32) :
     ({ t with mem := t.mem.store32 (t.r 4 + .ofNat 32 (4 * i)) v } : State).word j = if j = i then v else t.word j := by
   obtain ⟨ei, _⟩ := h.slot hi
   obtain ⟨ej, _⟩ := h.slot hj
@@ -151,7 +153,7 @@ theorem Rel.put (h : Rel L t₀ s t) {x : Reg} {q : Core.Reg} {v : BitVec 32} (h
     have w : ∀ i, (t.set r (t.r x)).word i = t.word i := by
       intro i; simp only [State.word, State.set, Ne.symm n4, ite_false]
     simp only [step]
-    refine ⟨?_, h.size, fun q' r' hq' => ?_, fun q' i hq' => ?_, ?_, ?_, ?_, h.mem, ?_⟩
+    refine ⟨?_, h.size, fun q' r' hq' => ?_, fun q' i hq' => ?_, ?_, ?_, ?_, h.mem, fun i => (w _).trans (h.vars i), ?_⟩
     · simp only [State.set, Ne.symm n4, ite_false]; exact h.sp
     · simp only [State.set, Core.State.set]
       by_cases e : r' = r
@@ -167,15 +169,17 @@ theorem Rel.put (h : Rel L t₀ s t) {x : Reg} {q : Core.Reg} {v : BitVec 32} (h
     · simp only [State.set, Ne.symm n3, ite_false]; exact h.tab
     · simp only [w]; exact h.saved
   | slot i =>
-    obtain ⟨lo, hi⟩ := loc_slot q i hq
+    obtain ⟨lo, hi'⟩ := loc_slot q i hq
+    have hi : i ≤ 18 := by omega
     obtain ⟨hm, hw⟩ := h.mem.store32_frame (h.slot hi).2.1 (h.slot hi).2.2.1 (t.r x)
     refine ⟨⟨hw, fun _ => (h.slot hi).2.2.2⟩, ?_⟩
     simp only [step]
     have w := fun j hj => h.word_store hi (j := j) hj (t.r x)
-    refine ⟨h.sp, h.size, fun q' r' hq' => ?_, fun q' j hq' => ?_, ?_, h.src, h.tab, hm, ?_⟩
+    refine ⟨h.sp, h.size, fun q' r' hq' => ?_, fun q' j hq' => ?_, ?_, h.src, h.tab, hm,
+      fun j => by rw [w _ (by omega), ite_eq_right (by omega)]; exact h.vars j, ?_⟩
     · have : q' ≠ q := by rintro rfl; rw [hq] at hq'; cases hq'
       simp only [Core.State.set, this, ite_false]; exact h.regs q' r' hq'
-    · rw [w j (loc_slot q' j hq').2]
+    · rw [w j (by have := (loc_slot q' j hq').2; omega)]
       by_cases e : j = i
       · subst e
         have := loc_inj q' q (hq'.trans hq.symm); subst this
@@ -194,14 +198,14 @@ theorem Rel.output (h : Rel L t₀ s t) {m : Mem 32} {o : Nat → Byte} {a k : N
     Rel L t₀ { s with out := o } { t with mem := m } := by
   have hf := h.mem.valid.frame_fits
   have hs := h.size
-  have w : ∀ i ≤ 10, ({ t with mem := m } : State).word i = t.word i := by
+  have w : ∀ i ≤ 18, ({ t with mem := m } : State).word i = t.word i := by
     intro i hi
     obtain ⟨e, hr, _⟩ := h.slot hi
     have := apart h.mem.valid.out_frame hk ha hr
     show m.load32 (t.r 4 + .ofNat 32 (4 * i)) = t.mem.load32 (t.r 4 + .ofNat 32 (4 * i))
     exact load32_congr (by omega) fun x h1 h2 => hother x (by omega)
-  refine ⟨h.sp, h.size, h.regs, fun q i hq => (w i (loc_slot q i hq).2).trans (h.slots q i hq), (w 4 (by omega)).trans h.out,
-    h.src, h.tab, hm, ?_⟩
+  refine ⟨h.sp, h.size, h.regs, fun q i hq => (w i (by have := (loc_slot q i hq).2; omega)).trans (h.slots q i hq), (w 4 (by omega)).trans h.out,
+    h.src, h.tab, hm, fun i => (w _ (by omega)).trans (h.vars i), ?_⟩
   rw [w 0 (by omega), w 1 (by omega), w 2 (by omega), w 3 (by omega)]; exact h.saved
 
 /-- The rule about stack writes says nothing about the output, which is elsewhere. -/
@@ -368,6 +372,38 @@ theorem sound (L : Layout 32) (t₀ : State) :
       have := (h.mem.out_addr (k := 1) (by decide) hbound).1
       simp only [Mem.store8]; rw [ite_eq_right]
       rintro rfl; exact hx (by omega)
+    | ldv d i =>
+      have hv := h.vars i
+      have hi : 11 + i.val ≤ 18 := by omega
+      unfold State.word at hv
+      refine ⟨⟨(h.slot hi).2.2.1, .inr (.inr (.inr (.inr (h.slot hi).2.1)))⟩, ?_⟩
+      simp only [step, hv]
+      exact (h.scratch (.inl rfl) _).put (by simp only [set_get, ite_true])
+    | stv i a =>
+      obtain ⟨o1, e1⟩ := h.fetch 2 a
+      have hi : 11 + i.val ≤ 18 := by omega
+      have h1 := h.scratch (x := 2) (.inl rfl) (s.r a)
+      obtain ⟨hm, hw⟩ := h1.mem.store32_frame (h1.slot hi).2.1 (h1.slot hi).2.2.1 (s.r a)
+      refine ⟨o1, ?_⟩
+      simp only [e1]
+      have w := fun j hj => h1.word_store hi (j := j) hj (s.r a)
+      have e : (t.set 2 (s.r a)).r 2 = s.r a := by simp only [set_get, ite_true]
+      refine ⟨?_, ?_⟩
+      · simp only [ok, e]; exact ⟨hw, fun _ => (h1.slot hi).2.2.2⟩
+      simp only [step, e]
+      refine ⟨h1.sp, h1.size, h1.regs, fun q j hq => ?_, ?_, h1.src, h1.tab, hm, fun j => ?_, ?_⟩
+      · have := loc_slot q j hq
+        rw [w j (by omega), ite_eq_right (by omega)]; exact h1.slots q j hq
+      · rw [w 4 (by omega), ite_eq_right (by omega)]; exact h1.out
+      · rw [w _ (by omega)]
+        simp only [Core.step, Core.State.setV]
+        by_cases e : j = i
+        · subst e; simp
+        · have : 11 + j.val ≠ 11 + i.val := fun h => e (Fin.ext (by omega))
+          simp only [this, e, ite_false]; exact h1.vars j
+      · rw [w 0 (by omega), w 1 (by omega), w 2 (by omega), w 3 (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+          ite_eq_right (by omega), ite_eq_right (by omega)]
+        exact h1.saved
   · cases c with
     | lt a b =>
       obtain ⟨o1, e1⟩ := h.fetch 2 a
@@ -392,12 +428,12 @@ theorem sound (L : Layout 32) (t₀ : State) :
 /-! ### Entry and exit -/
 
 /-- What a caller sets up, for a routine with `args` arguments. They sit above
-    the return address. The 48 bytes below it are free. The table is part of
+    the return address. The 80 bytes below it are free. The table is part of
     the routine. -/
 structure Call (L : Layout 32) (args : Nat) (src tab : List Byte) (t : State) : Prop where
   layout : L.Valid
-  room : 48 ≤ (t.r 4).toNat
-  frame : L.frame = ⟨t.r 4 - .ofNat 32 48, 48⟩
+  room : 80 ≤ (t.r 4).toNat
+  frame : L.frame = ⟨t.r 4 - .ofNat 32 80, 80⟩
   args_at : L.args = ⟨t.r 4 + .ofNat 32 4, 4 * args⟩
   return_slot : L.ret = ⟨t.r 4, 4⟩
   arg_out : t.mem.load32 (t.r 4 + .ofNat 32 4) = L.out.base
@@ -420,9 +456,9 @@ structure Mid (L : Layout 32) (t₀ : State) (src tab : List Byte) (size : Nat) 
     (r : Reg → BitVec 32) (f : Nat → BitVec 32) (u : State) : Prop where
   regs : u.r = r
   sp : r 4 = L.frame.base + .ofNat 32 4
-  fsize : L.frame.size = 48
+  fsize : L.frame.size = 80
   mem : MemRel L t₀.mem src tab size o u.mem
-  words : ∀ j ≤ 10, u.word j = f j
+  words : ∀ j ≤ 18, u.word j = f j
   table : u.table = t₀.table
 
 variable {src tab : List Byte} {size args : Nat} {o : Nat → Byte} {r : Reg → BitVec 32} {f : Nat → BitVec 32} {u : State}
@@ -430,7 +466,7 @@ variable {src tab : List Byte} {size args : Nat} {o : Nat → Byte} {r : Reg →
 theorem Mid.congr (h : Mid L t₀ src tab size o r f u) {r' : Reg → BitVec 32} {f' : Nat → BitVec 32} (hr : r' = r) (hf : f' = f) :
     Mid L t₀ src tab size o r' f' u := by subst hr; subst hf; exact h
 
-theorem Mid.store (h : Mid L t₀ src tab size o r f u) {i : Nat} (hi : i ≤ 10) (x : Reg) :
+theorem Mid.store (h : Mid L t₀ src tab size o r f u) {i : Nat} (hi : i ≤ 18) (x : Reg) :
     ok L (.store 4 (4 * i) x) u ∧ Mid L t₀ src tab size o r (upd f i (r x)) (step (.store 4 (4 * i) x) u) := by
   have hf := h.mem.valid.frame_fits
   have hsp : u.r 4 = L.frame.base + .ofNat 32 4 := by rw [h.regs]; exact h.sp
@@ -454,13 +490,13 @@ theorem Mid.set (h : Mid L t₀ src tab size o r f u) {x : Reg} (hx : x ≠ 4) (
 /-- Arguments are still where the caller put them. -/
 theorem Mid.arg (h : Mid L t₀ src tab size o r f u) (c : Call L args src tab t₀) {x : Reg} (hx : x ≠ 4) {k : Nat} (hk : k < args)
     {v : BitVec 32} (hv : t₀.mem.load32 (t₀.r 4 + .ofNat 32 (4 * k + 4)) = v) :
-    ok L (.load x 4 (4 * k + 48)) u ∧ Mid L t₀ src tab size o (upd r x v) f (step (.load x 4 (4 * k + 48)) u) := by
+    ok L (.load x 4 (4 * k + 80)) u ∧ Mid L t₀ src tab size o (upd r x v) f (step (.load x 4 (4 * k + 80)) u) := by
   have hf := c.layout.args_fits
   have ha : L.args.base = t₀.r 4 + .ofNat 32 4 ∧ L.args.size = 4 * args := by rw [c.args_at]; exact ⟨rfl, rfl⟩
-  have e : u.r 4 + BitVec.ofNat 32 (4 * k + 48) = L.args.base + .ofNat 32 (4 * k) := by
+  have e : u.r 4 + BitVec.ofNat 32 (4 * k + 80) = L.args.base + .ofNat 32 (4 * k) := by
     rw [h.regs, h.sp, c.frame, ha.1]
     simp only
-    rw [show 4 * k + 48 = 48 + 4 * k by omega, BitVec.ofNat_add]
+    rw [show 4 * k + 80 = 80 + 4 * k by omega, BitVec.ofNat_add]
     bv_omega
   have e' : t₀.r 4 + BitVec.ofNat 32 (4 * k + 4) = L.args.base + .ofNat 32 (4 * k) := by
     rw [ha.1, show 4 * k + 4 = 4 + 4 * k by omega, BitVec.ofNat_add, BitVec.add_assoc]
@@ -500,9 +536,10 @@ def Loc.read (l : Loc) (r : Reg → BitVec 32) (f : Nat → BitVec 32) : BitVec 
 
 theorem Mid.rel (h : Mid L t₀ src tab size o r f u) (h1 : f 4 = L.out.base) (h2 : r 6 = L.src.base) (h3 : r 3 = L.tab.base)
     (h4 : f 0 = t₀.r 3 ∧ f 1 = t₀.r 6 ∧ f 2 = t₀.r 7 ∧ f 3 = t₀.r 5) :
-    Rel L t₀ { r := fun q => (loc q).read r f, src := src, tab := tab, size := size, out := o } u := by
+    Rel L t₀ { r := fun q => (loc q).read r f, v := fun i => f (11 + i.val), src := src, tab := tab, size := size, out := o } u := by
   refine ⟨by rw [h.regs]; exact h.sp, h.fsize, fun q x hq => by rw [h.regs]; simp only [hq, Loc.read],
-    fun q i hq => by rw [h.words i (loc_slot q i hq).2]; simp only [hq, Loc.read], ?_, ?_, ?_, h.mem, ?_⟩
+    fun q i hq => by rw [h.words i (by have := (loc_slot q i hq).2; omega)]; simp only [hq, Loc.read], ?_, ?_, ?_, h.mem,
+    fun i => h.words _ (by omega), ?_⟩
   · rw [h.words 4 (by omega)]; exact h1
   · rw [h.regs]; exact h2
   · rw [h.regs]; exact h3
@@ -515,17 +552,17 @@ theorem routine_runs (h : Call L args src tab t) (hargs : 3 ≤ args) {last : Na
     (hread : L.readOut = true ∨ p.all Core.noReadBack (fun _ => true) = true)
     (hp : ∀ s, Core.Entry (L.before t.mem) src tab L.out.size s → s.r 3 = t.mem.load32 (t.r 4 + .ofNat 32 (4 * last + 4)) →
       Core.isa.Runs Core.ok p s n (fun u => Q u.out (u.r 2))) :
-    isa.Runs (ok L) (routine (4 * last + 48) p) t (5 * n + 19) (fun u =>
+    isa.Runs (ok L) (routine (4 * last + 80) p) t (5 * n + 19) (fun u =>
       (∃ out, MemRel L t.mem src tab L.out.size out u.mem ∧ Q out (u.r 0)) ∧ Saved args t u) := by
   let o : Nat → Byte := fun i => t.mem (L.out.base + .ofNat 32 i)
   have hm : MemRel L t.mem src tab L.out.size o t.mem :=
     ⟨h.layout, h.src_size, h.tab_size, rfl, h.src_mem, h.tab_mem, fun _ _ => rfl, fun _ _ => rfl⟩
-  have hfs : L.frame.size = 48 := by rw [h.frame]
-  have hsp : t.r 4 - BitVec.ofNat 32 44 = L.frame.base + .ofNat 32 4 := by
+  have hfs : L.frame.size = 80 := by rw [h.frame]
+  have hsp : t.r 4 - BitVec.ofNat 32 76 = L.frame.base + .ofNat 32 4 := by
     rw [h.frame]; simp only
     bv_omega
   -- the frame is open
-  have m0 : Mid L t src tab L.out.size o (upd t.r 4 (t.r 4 - .ofNat 32 44)) (step (.subi 4 44) t).word (step (.subi 4 44) t) :=
+  have m0 : Mid L t src tab L.out.size o (upd t.r 4 (t.r 4 - .ofNat 32 76)) (step (.subi 4 76) t).word (step (.subi 4 76) t) :=
     ⟨rfl, by simp only [upd, ite_true]; exact hsp, hfs, hm, fun _ _ => rfl, rfl⟩
   -- the caller's registers are saved
   obtain ⟨k1, m1⟩ := m0.store (i := 0) (by omega) 3
@@ -543,12 +580,12 @@ theorem routine_runs (h : Call L args src tab t) (hargs : 3 ≤ args) {last : Na
   obtain ⟨k12, m12⟩ := m11.store (i := 7) (by omega) 2
   refine Isa.Runs.mono (n := 13 + (5 * n + 6)) ?_ (by omega) (fun _ h => h)
   refine .seq (.block ⟨trivial, k1, k2, k3, k4, k5, k6, k7, k8, k9, k10, k11, k12, ?_⟩)
-  obtain ⟨r, hr⟩ : ∃ r, r = upd (upd (upd (upd (upd (upd t.r 4 (t.r 4 - .ofNat 32 44)) 3 t.table) 2 L.out.base) 6 L.src.base) 2
+  obtain ⟨r, hr⟩ : ∃ r, r = upd (upd (upd (upd (upd (upd t.r 4 (t.r 4 - .ofNat 32 76)) 3 t.table) 2 L.out.base) 6 L.src.base) 2
     (.ofNat 32 src.length)) 2 (t.mem.load32 (t.r 4 + .ofNat 32 (4 * last + 4))) := ⟨_, rfl⟩
-  obtain ⟨f, hf⟩ : ∃ f, f = upd (upd (upd (upd (upd (upd (upd (step (.subi 4 44) t).word 0 (t.r 3)) 1 (t.r 6)) 2 (t.r 7)) 3 (t.r 5)) 4
+  obtain ⟨f, hf⟩ : ∃ f, f = upd (upd (upd (upd (upd (upd (upd (step (.subi 4 76) t).word 0 (t.r 3)) 1 (t.r 6)) 2 (t.r 7)) 3 (t.r 5)) 4
     L.out.base) 5 (.ofNat 32 src.length)) 7 (t.mem.load32 (t.r 4 + .ofNat 32 (4 * last + 4))) := ⟨_, rfl⟩
   replace m12 := m12.congr hr hf
-  let s : Core.State := { r := fun q => (loc q).read r f, src := src, tab := tab, size := L.out.size, out := o }
+  let s : Core.State := { r := fun q => (loc q).read r f, v := fun i => f (11 + i.val), src := src, tab := tab, size := L.out.size, out := o }
   have rel := m12.rel (by rw [hf]; simp +decide only [upd, ite_true, ite_false])
     (by rw [hr]; simp +decide only [upd, ite_true, ite_false])
     (by rw [hr]; simp +decide only [upd, ite_true, ite_false]; exact h.table)
@@ -564,7 +601,7 @@ theorem routine_runs (h : Call L args src tab t) (hargs : 3 ≤ args) {last : Na
   have hvm := hv.mem; rw [h1, h2, h3] at hvm
   obtain ⟨o0, e0⟩ := hv.fetch 0 2
   obtain ⟨w0, w1, w2, w3⟩ := hv.saved
-  have back : ∀ (z : State) (x : Reg) (i : Nat), z.mem = v.mem → z.r 4 = v.r 4 → i ≤ 10 →
+  have back : ∀ (z : State) (x : Reg) (i : Nat), z.mem = v.mem → z.r 4 = v.r 4 → i ≤ 18 →
       ok L (.load x 4 (4 * i)) z ∧ step (.load x 4 (4 * i)) z = z.set x (v.word i) := by
     intro z x i hz hz' hi
     refine ⟨?_, ?_⟩
@@ -590,7 +627,7 @@ theorem routine_runs (h : Call L args src tab t) (hargs : 3 ≤ args) {last : Na
   rw [b5', w0, w1, w2, w3]
   refine ⟨trivial, ⟨u.out, hvm, ?_⟩, fun x hx => ?_, fun i hi => ?_⟩
   · simp +decide only [step, set_get, ite_true, ite_false]; exact hq
-  · have hsp' : v.r 4 + BitVec.ofNat 32 44 = t.r 4 := by
+  · have hsp' : v.r 4 + BitVec.ofNat 32 76 = t.r 4 := by
       rw [hv.sp, ← hsp, BitVec.sub_add_cancel]
     rcases high_regs x hx with rfl | rfl | rfl | rfl | rfl <;> simp +decide only [step, set_get, ite_true, ite_false]
     exact hsp'
@@ -622,9 +659,21 @@ theorem parse_correct {cap : Nat} (h : Call L 4 src parseTable t) (hn : src.leng
       ParseOK src cap t.mem u.mem L.out.base (u.r 0) ∧ L.Unchanged t.mem u.mem ∧ Saved 4 t u) := by
   unfold maxInput at hn
   refine ((routine_runs h (by omega) (last := 3) (by omega) (p := Core.parse) (Q := ParseResult src cap (L.before t.mem)) (.inl read_back) fun s e e3 =>
-    Core.parse_runs (by omega) hcap ⟨e.input, e.tab, e.size.trans out_size, e.n, e3.trans arg_cap, e.out⟩).checked (fun _ => ()) (fun _ _ _ => rfl) (by decide)).mono (by omega) ?_
+    Core.parse_runs (by omega) hcap ⟨e.input, e.tab ▸ covers_self, e.size.trans out_size, e.n, e3.trans arg_cap, e.out⟩).checked (fun _ => ()) (fun _ _ _ => rfl) (by decide)).mono (by omega) ?_
   rintro u ⟨⟨⟨out, hm, hq⟩, hs⟩, _⟩
   exact ⟨hm.parseOK out_size hq, hm.same, hs⟩
+
+/-- **The strict parser.** The same, but no object may repeat a key, and it takes `n log n` time. -/
+theorem strict_correct {cap : Nat} (h : Call L 4 src strictTable t) (hn : src.length ≤ maxInput)
+    (hcap : cap < 2 ^ 31) (arg_cap : t.mem.load32 (t.r 4 + .ofNat 32 16) = .ofNat 32 cap) (out_size : L.out.size = 8 * cap)
+    (read_back : L.readOut = true) :
+    isa.Runs (safe L) strict t (5 * strictSteps src.length + 19) (fun u =>
+      StrictOK src cap u.mem L.out.base (u.r 0) ∧ L.Unchanged t.mem u.mem ∧ Saved 4 t u) := by
+  unfold maxInput at hn
+  refine ((routine_runs h (by omega) (last := 3) (by omega) (p := Core.parseStrict) (Q := StrictResult src cap) (.inl read_back) fun s e e3 =>
+    Core.parseStrict_runs (by omega) hcap ⟨e.input, e.tab ▸ covers_strict, e.size.trans out_size, e.n, e3.trans arg_cap, e.out⟩ e.tab).checked (fun _ => ()) (fun _ _ _ => rfl) (by decide)).mono (by omega) ?_
+  rintro u ⟨⟨⟨out, hm, hq⟩, hs⟩, _⟩
+  exact ⟨hm.strictOK out_size hq, hm.same, hs⟩
 
 /-- **The string decoder.** The same, and right whenever `src` is the inside of a valid string. -/
 theorem unescape_correct (h : Call L 3 src unescapeTable t) (hn : src.length ≤ maxInput) (out_size : L.out.size = src.length) :
@@ -639,7 +688,7 @@ theorem unescape_correct (h : Call L 3 src unescapeTable t) (hn : src.length ≤
   exact ⟨hm.unescapeOK out_size (by omega) hq, hm.same, hs⟩
 
 /-- The assembler can encode every instruction. -/
-theorem encodable_all : parse.all encodable encodableCond = true ∧ unescape.all encodable encodableCond = true := by decide
+theorem encodable_all : parse.all encodable encodableCond = true ∧ strict.all encodable encodableCond = true ∧ unescape.all encodable encodableCond = true := by decide
 
 end X86_32
 end VJson

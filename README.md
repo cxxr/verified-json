@@ -7,9 +7,9 @@
 Every input is either a valid JSON document or an error, on every path. The
 parser accepts exactly RFC 8259 in well-formed UTF-8. It rejects trailing
 commas, `NaN`, leading zeros, comments, a byte order mark, half of a surrogate
-pair and anything after the value. The language packages also reject
-duplicate object keys, such as `{"admin":false,"admin":true}`, which other
-parsers silently resolve in different ways.
+pair and anything after the value. It also rejects objects that repeat a key,
+such as `{"admin":false,"admin":true}`, which other parsers silently resolve in
+different ways. `"a"` and `"\u0061"` count as the same key.
 
 The idea came from [CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability).
 V8 built objects while it parsed, and some errors in nested input returned
@@ -102,7 +102,7 @@ int main(void) {
     int32_t n = vjson_parse(tape, 16, (const uint8_t *)src, strlen(src));
     if (n <= 0) {
         if (n == 0) fprintf(stderr, "the tape is too short\n");
-        else fprintf(stderr, "invalid JSON at byte %zu\n", vjson_error_offset(n));
+        else fprintf(stderr, "invalid JSON or repeated key at byte %zu\n", vjson_error_offset(n));
         return 1;
     }
     for (int32_t i = 0; i < n; i++)
@@ -117,7 +117,8 @@ cc -Iinclude seal.c "build/$arch/libvjson.a" -o seal
 ./seal
 ```
 
-C callers have to check for duplicate keys and convert numbers themselves.
+C callers convert numbers themselves. If you must accept repeated keys, use
+`vjson_parse_allow_duplicates` and decide what a repeat means.
 
 </details>
 
@@ -128,20 +129,23 @@ C callers have to check for duplicate keys and convert numbers themselves.
 For every input just under 2 GiB or shorter, on each of the five targets, Lean
 checks that the parser
 
-- accepts exactly the documents in the [specification](lean/VJson/Spec.lean)
-  and returns the tape the specification gives them, or reports that the
-  caller's tape is too short
-- rejects everything else at the first byte that no document could have there
+- accepts exactly the documents in the [specification](lean/VJson/Spec.lean) in
+  which no object [repeats a key](lean/VJson/Keys.lean), and returns the tape
+  the specification gives them, or reports that the caller's tape is too short
+- rejects everything else, and says where: the first byte that no document could
+  have there, or the first repeated key
 - has only one possible answer for each input and tape length, so nothing left
   over in memory can influence it
 - only makes memory accesses it is allowed to, on valid and invalid input, and
-  leaves all other memory as it was, including the tape after the last entry
-- finishes within a number of instructions proportional to the input length
+  leaves all other memory as it was
+- finishes within a number of instructions proportional to `n log n` for `n`
+  bytes, even if someone chose the keys to be slow to compare
 - never touches the stack pointer, return address or other reserved registers,
   except to open and close a stack frame on i686, and returns with every
   register the calling convention protects unchanged
 
-The decoder for string escapes has matching guarantees. Its text is right for
+The variant that accepts repeated keys takes linear time and leaves the tape
+after its last entry untouched. The decoder for string escapes has matching guarantees. Its text is right for
 every string the parser accepts, and it stays in bounds on anything else.
 
 Lean also checks what the language packages rely on: that a tape's entries
@@ -149,7 +153,7 @@ nest properly, that object keys are strings, and that every offset is in range.
 
 The proofs stop at the instruction model. That model is
 [checked against real processors](IMPLEMENTATION.md#checking-the-instruction-models)
-on 100,000 random machine states. The printers, toolchain, C entry points and
+on 120,000 random machine states. The printers, toolchain, C entry points and
 the code that builds objects in each language are tested, not proven. Unlike [verified-base64](https://github.com/plaid/verified-base64),
 the running time depends on the input's contents, so don't use this parser
 where timing must not reveal a secret.

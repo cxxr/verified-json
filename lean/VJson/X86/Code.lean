@@ -1,5 +1,5 @@
 import VJson.X86.Isa
-import VJson.Core.Code
+import VJson.Core.StrictCode
 import VJson.Lower
 
 /-
@@ -21,6 +21,9 @@ def loc (r : Core.Reg) : Reg :=
   match r with
   | 0 => 0 | 1 => 2 | 2 => 8 | 3 => 1 | 4 => 9 | 5 => 10 | 6 => 11 | 7 => 3 | 8 => 5
 
+/-- The extra variables live in xmm3–xmm10. -/
+def vloc (i : Core.Var) : Fin 16 := ⟨3 + i.val, by omega⟩
+
 def lower : Lowering Core.isa isa where
   instr
     | .li d imm => [.movi (loc d) imm]
@@ -37,6 +40,8 @@ def lower : Lowering Core.isa isa where
     | .ldw d k f => [.load (loc d) 7 (loc k) (4 * f.val)]
     | .stw k f v => [.store 7 (loc k) (4 * f.val) (loc v)]
     | .stb j off v => [.storeb 7 (loc j) off.val (loc v)]
+    | .ldv d i => [.fetch (loc d) (vloc i)]
+    | .stv i a => [.park (vloc i) (loc a)]
   cond
     | .lt a b => ([], .lt (loc a) (loc b))
     | .lti a imm => ([], .lti (loc a) imm)
@@ -54,6 +59,7 @@ def leave : List Instr := [.mov 0 (loc 2), .restore 3 0, .restore 5 1, .restore 
 def routine (p : Core.P) : P := .seq (.block enter) (.seq (lower.prog p) (.block leave))
 
 def parse : P := routine Core.parse
+def strict : P := routine Core.parseStrict
 def unescape : P := routine Core.unescape
 
 end VJson.X86

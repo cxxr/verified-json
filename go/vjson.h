@@ -21,28 +21,38 @@ typedef struct {
 /* Longest supported input in bytes. */
 #define VJSON_MAX_INPUT ((size_t)0x7ffffffe)
 
-/* Returned by both functions for a longer input, without reading it. */
+/* Returned by every function for a longer input, without reading it. */
 #define VJSON_TOO_LARGE INT32_MIN
 
 /* Parse strict RFC 8259 JSON in UTF-8 into a tape of at most capacity entries.
    A capacity of n entries is always enough.
-     > 0   src is valid. The result is the number of entries written, and
-           nothing after them was touched.
+     > 0   src is valid. The result is the number of entries on the tape. What
+           follows them in the tape's memory is unspecified.
      0     the tape is too short (never returned when capacity >= n). This
            says nothing about whether the rest of src is valid.
-     < 0   src is not valid JSON, or VJSON_TOO_LARGE. The tape's contents are
+     < 0   src is not valid, or VJSON_TOO_LARGE. The tape's contents are
            unspecified.
-   Rejects malformed UTF-8, a byte order mark, unpaired surrogate escapes and
-   anything after the value. Accepts duplicate object keys, which the caller
-   must handle.
+   Rejects malformed UTF-8, a byte order mark, unpaired surrogate escapes,
+   anything after the value, and an object that repeats a key. Keys are
+   compared by the text they stand for, so "a" and "\u0061" are the same key.
+   Besides the entries themselves this needs two spare entries for each key of
+   the object with the most keys. It takes O(n log n) time whatever src holds.
    src and tape must not overlap. Until the call returns, src must not change
    and no other thread may write to tape: while an array or object is open, its
    entry holds a link that the parser follows. */
 int32_t vjson_parse(vjson_entry *tape, size_t capacity, const uint8_t *src, size_t n);
 
-/* Offset of the first byte that no valid document could have there, for a
-   negative result other than VJSON_TOO_LARGE. It equals n when src ended too
-   early. */
+/* The same, but accepts an object that repeats a key, as the RFC allows. The
+   caller must then decide what a repeat means. Do not use this where another
+   program reads the same input: the two may pick different values. Needs no
+   spare entries, writes nothing after the last entry, and takes O(n) time. */
+int32_t vjson_parse_allow_duplicates(vjson_entry *tape, size_t capacity, const uint8_t *src, size_t n);
+
+/* Where the problem is, for a negative result other than VJSON_TOO_LARGE: the
+   offset of the first byte that no valid document could have there, or n when
+   src ended too early. If the only problem is a repeated key, it is where the
+   first repeated key starts in the first object that has one. In that case
+   vjson_parse_allow_duplicates accepts the same input. */
 static inline size_t vjson_error_offset(int32_t result) { return (size_t)(-(result + 1)); }
 
 /* Decode the inside of a JSON string, that is src[start + 1] up to

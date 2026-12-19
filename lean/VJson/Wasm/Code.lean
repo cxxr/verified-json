@@ -1,5 +1,5 @@
 import VJson.Wasm.Isa
-import VJson.Core.Code
+import VJson.Core.StrictCode
 import VJson.Lower
 
 /-
@@ -17,6 +17,9 @@ def loc (r : Core.Reg) : Local :=
   match r with
   | 0 => 4 | 1 => 2 | 2 => 5 | 3 => 3 | 4 => 6 | 5 => 7 | 6 => 8 | 7 => 9 | 8 => 10
 
+/-- The extra variables live in locals 12–19. -/
+def vloc (i : Core.Var) : Local := ⟨12 + i.val, by omega⟩
+
 def lower : Lowering Core.isa isa where
   instr
     | .li d imm => [.const (loc d) imm]
@@ -33,6 +36,8 @@ def lower : Lowering Core.isa isa where
     | .ldw d k f => [.load (loc d) 0 (loc k) (4 * f.val)]
     | .stw k f v => [.store 0 (loc k) (4 * f.val) (loc v)]
     | .stb j off v => [.storeb 0 (loc j) off.val (loc v)]
+    | .ldv d i => [.copy (loc d) (vloc i)]
+    | .stv i a => [.copy (vloc i) (loc a)]
   cond
     | .lt a b => ([], .lt (loc a) (loc b))
     | .lti a imm => ([], .lti (loc a) imm)
@@ -47,9 +52,10 @@ def shiftsFit : Core.Instr → Bool
 def routine (p : Core.P) : P := .seq (.block [.tableAt 11]) (.seq (lower.prog p) (.block [.copy 0 (loc 2)]))
 
 def parse : P := routine Core.parse
+def strict : P := routine Core.parseStrict
 def unescape : P := routine Core.unescape
 
 def funcs : List Func :=
-  [⟨"parse", 4, parse, parseTable⟩, ⟨"unescape", 3, unescape, unescapeTable⟩]
+  [⟨"parse", 4, parse, parseTable⟩, ⟨"parse_strict", 4, strict, strictTable⟩, ⟨"unescape", 3, unescape, unescapeTable⟩]
 
 end VJson.Wasm

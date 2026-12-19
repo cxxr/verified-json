@@ -1,10 +1,11 @@
 import VJson.Mem
 import VJson.Unescape
+import VJson.Keys
 
 /-!
   What a caller can rely on (TRUSTED statements). Each target proves that its
-  routines meet these. `Outcome.lean` proves that `ParseOK` leaves exactly one
-  possible answer for each input and capacity.
+  routines meet these. `Outcome.lean` and `Strict.lean` prove that `ParseOK` and
+  `StrictOK` each leave exactly one possible answer for an input and a capacity.
 -/
 
 namespace VJson
@@ -43,6 +44,24 @@ def ParseOK (src : List Byte) (cap : Nat) (m₀ m : Mem w) (a : BitVec w) (r : B
   -- negative: `src` is not a document, and `-(r + 1)` is where it stops being
   -- one, before the tape ran out
   (∃ off : Nat, r.toInt = -((off : Int) + 1) ∧ StopsAt src off ∧ ∀ i ≤ off, ¬ NeedsMore src cap i)
+
+/-- `r` is what the strict parser returned: the same, except that an object may
+    not repeat a key. To look for repeats it needs two spare tape entries for
+    each key of an object, and it may write anywhere in the tape's memory. A tape
+    as long as the input always has enough (`Document.spare`). -/
+def StrictOK (src : List Byte) (cap : Nat) (m : Mem w) (a : BitVec w) (r : BitVec 32) : Prop :=
+  -- positive: `src` is a document, `r` is the length of its tape, the tape is
+  -- in memory, and no object repeats a key
+  (0 < r.toInt ∧ ∃ t, Document src t ∧ t.length ≤ cap ∧ r = .ofNat 32 t.length ∧ TapeIn m a t ∧
+    ∀ j, Spare src t cap j ∧ ∀ i, ¬ Repeats src t j i) ∨
+  -- zero: some beginning of `src` already needs a longer tape, or there is an
+  -- object with too many keys for the spare entries, and no repeat before it
+  (r = 0 ∧ ((∃ i, NeedsMore src cap i) ∨
+    ∃ t j, Document src t ∧ ¬ Spare src t cap j ∧ ∀ j' < j, ∀ i, ¬ Repeats src t j' i)) ∨
+  -- negative: `-(r + 1)` is where `src` stops being a document, or it is a
+  -- document and that is where its first repeated key begins
+  (∃ off : Nat, r.toInt = -((off : Int) + 1) ∧ ((StopsAt src off ∧ ∀ i ≤ off, ¬ NeedsMore src cap i) ∨
+    ∃ t j i e, Document src t ∧ FirstRepeat src t j i ∧ (∀ j' ≤ j, Spare src t cap j') ∧ t[i]? = some e ∧ off = e.start))
 
 /-- `r` is what the string decoder returned for `src`, writing at `a`. It wrote
     `r` bytes and nothing after them. If `src` is the inside of a valid string,

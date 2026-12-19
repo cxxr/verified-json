@@ -33,11 +33,12 @@ export class VJsonError extends SyntaxError {
 interface Exports {
   memory: WebAssembly.Memory;
   parse(tape: number, src: number, n: number, capacity: number): number;
+  parse_strict(tape: number, src: number, n: number, capacity: number): number;
   unescape(dst: number, src: number, n: number): number;
 }
 
-/** The module keeps its lookup tables below this address. */
-const HEAP = 4096;
+/** The module keeps its lookup tables below this address. `lean/Emit.lean` checks that they fit. */
+const HEAP = 8192;
 const PAGE = 65536;
 const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 const MAX_INPUT = 0x7ffffffe;
@@ -86,7 +87,7 @@ interface Parsed {
 }
 
 function run(input: string | Uint8Array): Parsed {
-  const { memory, parse } = load();
+  const { memory, parse, parse_strict } = load();
   // One UTF-16 unit is at most three UTF-8 bytes.
   const room = typeof input === "string" ? 3 * input.length : (lengthOf.call(input) as number);
   let heap = reserve(memory, HEAP + room);
@@ -98,11 +99,11 @@ function run(input: string | Uint8Array): Parsed {
   // Most documents need far fewer entries than bytes.
   const tape = (HEAP + n + 7) & ~7;
   const at = tape >>> 0;
-  let capacity = Math.floor(n / 4) + 16;
+  let capacity = Math.floor(n / 4) + 64;
   let count = 0;
   for (;;) {
     heap = reserve(memory, at + 8 * capacity);
-    count = parse(at, HEAP, n, capacity);
+    count = parse_strict(at, HEAP, n, capacity);
     if (count !== 0) break;
     capacity = n;
   }
@@ -111,7 +112,9 @@ function run(input: string | Uint8Array): Parsed {
   const bytes = heap.slice(HEAP, HEAP + n);
   if (count < 0) {
     const offset = -(count + 1);
-    const message = offset === n ? "Unexpected end of JSON" : "Invalid JSON";
+    let message = "Invalid JSON";
+    if (offset === n) message = "Unexpected end of JSON";
+    else if (bytes[offset] === 0x22 && parse(at, HEAP, n, capacity) > 0) message = "Duplicate object key";
     throw new VJsonError(message, position(input, bytes, offset));
   }
   // WebAssembly memory is little-endian, whatever the host is.
@@ -209,9 +212,7 @@ function build(input: string | Uint8Array, bytes: Uint8Array, tape: Uint32Array,
     }
     let key: string | undefined;
     if (box !== undefined && !Array.isArray(box)) {
-      const start = tape[i]!;
-      key = string(start, tape[i + 1]!);
-      if (Object.hasOwn(box, key)) fail("Duplicate object key", start);
+      key = string(tape[i]!, tape[i + 1]!);
       i += 2;
     }
     const start = tape[i]!;
@@ -244,7 +245,7 @@ function build(input: string | Uint8Array, bytes: Uint8Array, tape: Uint32Array,
     if (box === undefined) root = value;
     else if (Array.isArray(box)) box.push(value);
     else if (key! in box) {
-      // The name is inherited, since duplicates were rejected above. Plain
+      // The name is inherited, since the parser rejects repeated keys. Plain
       // assignment to "__proto__" would replace the prototype, and to others
       // could fail or call a setter.
       Object.defineProperty(box, key!, { value, writable: true, enumerable: true, configurable: true });

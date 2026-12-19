@@ -12,16 +12,19 @@ structure Rel (L : Layout 32) (t₀ : State) (s : Core.State) (t : State) : Prop
   src : t.l 1 = L.src.base
   tab : t.l 11 = L.tab.base
   mem : MemRel L t₀.mem s.src s.tab s.size s.out t.mem
+  vars : ∀ i, t.l (vloc i) = s.v i
 
 variable {L : Layout 32} {t₀ t : State} {s : Core.State}
 
 theorem loc_inj : ∀ {a b : Core.Reg}, loc a = loc b → a = b := by decide
-theorem loc_ne (d : Core.Reg) : loc d ≠ 0 ∧ loc d ≠ 1 ∧ loc d ≠ 11 := by revert d; decide
+theorem loc_ne (d : Core.Reg) : loc d ≠ 0 ∧ loc d ≠ 1 ∧ loc d ≠ 11 ∧ ∀ i, loc d ≠ vloc i := by revert d; decide
+
+theorem vloc_ne : ∀ i, (0 : Local) ≠ vloc i ∧ (1 : Local) ≠ vloc i ∧ (11 : Local) ≠ vloc i := by decide
 
 /-- Writing a portable register. -/
 theorem Rel.set (h : Rel L t₀ s t) (d : Core.Reg) (v : BitVec 32) : Rel L t₀ (s.set d v) (t.set (loc d) v) := by
-  obtain ⟨h0, h1, h2⟩ := loc_ne d
-  refine ⟨fun q => ?_, ?_, ?_, ?_, h.mem⟩
+  obtain ⟨h0, h1, h2, h3⟩ := loc_ne d
+  refine ⟨fun q => ?_, ?_, ?_, ?_, h.mem, fun i => ?_⟩
   · simp only [Core.State.set, State.set]
     by_cases e : q = d
     · subst e; simp
@@ -29,6 +32,7 @@ theorem Rel.set (h : Rel L t₀ s t) (d : Core.Reg) (v : BitVec 32) : Rel L t₀
   · simp only [State.set, Ne.symm h0, ite_false]; exact h.out
   · simp only [State.set, Ne.symm h1, ite_false]; exact h.src
   · simp only [State.set, Ne.symm h2, ite_false]; exact h.tab
+  · simp only [State.set, Ne.symm (h3 i), ite_false]; exact h.vars i
 
 theorem self_eq (v : BitVec 32) : v = BitVec.ofNat 32 v.toNat := by simp
 theorem shift_index (v : BitVec 32) : v <<< 3 = BitVec.ofNat 32 (8 * v.toNat) := by
@@ -82,7 +86,7 @@ theorem sound (L : Layout 32) (t₀ : State) :
       have e2 := (h.mem.out_addr (i := 8 * (s.r k).toNat + 4 * f.val) (k := 4) (by decide) (by omega)).1
       simp only [lower, Isa.Block, ok, step, h.out, h.reg, shift_index, e1, BitVec.add_assoc, ← BitVec.ofNat_add]
       rw [e2, ← Nat.add_assoc] at hr
-      exact ⟨hr, h.reg, h.out, h.src, h.tab, e⟩
+      exact ⟨hr, h.reg, h.out, h.src, h.tab, e, h.vars⟩
     | stb j off v =>
       have hb : (s.r j).toNat + off.val < s.size := hi
       obtain ⟨e, hr⟩ := h.mem.store8_out hb (s.r v)
@@ -93,7 +97,20 @@ theorem sound (L : Layout 32) (t₀ : State) :
       rw [← self_eq] at e1
       simp only [lower, Isa.Block, ok, step, h.out, h.reg, e1, e3]
       rw [e2, ← Nat.add_assoc] at hr
-      exact ⟨hr, h.reg, h.out, h.src, h.tab, e⟩
+      exact ⟨hr, h.reg, h.out, h.src, h.tab, e, h.vars⟩
+    | ldv d i => exact ⟨trivial, by simp only [step, h.vars]; exact h.set d _⟩
+    | stv i a =>
+      have h0 := vloc_ne i
+      refine ⟨trivial, ⟨fun q => ?_, ?_, ?_, ?_, h.mem, fun j => ?_⟩⟩
+      · simp only [step, State.set, (loc_ne q).2.2.2 i, ite_false]; exact h.reg q
+      · simp only [step, State.set, h0.1, ite_false]; exact h.out
+      · simp only [step, State.set, h0.2.1, ite_false]; exact h.src
+      · simp only [step, State.set, h0.2.2, ite_false]; exact h.tab
+      · simp only [step, State.set, h.reg]
+        by_cases e : j = i
+        · subst e; simp [Core.step, Core.State.setV]
+        · have : vloc j ≠ vloc i := fun h => e (Fin.ext (by simpa [vloc] using h))
+          simp only [this, ite_false, Core.step, Core.State.setV, e]; exact h.vars j
   · cases c <;> exact ⟨h, by simp only [lower, test, Core.test, h.reg]⟩
 
 /-- What a caller sets up. The table is part of the module. -/
@@ -121,13 +138,15 @@ theorem routine_runs {src tab : List Byte} (h : Call L src tab t) {p : Core.P} (
       Core.isa.Runs Core.ok p s n (fun u => Q u.out (u.r 2))) :
     isa.Runs (ok L) (routine p) t (n + 2) (fun u =>
       ∃ out, MemRel L t.mem src tab L.out.size out u.mem ∧ Q out (u.l 0)) := by
-  let s : Core.State := { r := fun q => t.l (loc q), src := src, tab := tab, size := L.out.size
+  let s : Core.State := { r := fun q => t.l (loc q), v := fun i => t.l (vloc i), src := src, tab := tab, size := L.out.size
                           out := fun i => t.mem (L.out.base + .ofNat 32 i) }
   have hr : Rel L t s (step (.tableAt 11) t) := by
-    refine ⟨fun q => ?_, h.arg_out, h.arg_src, h.table, ?_⟩
-    · have := (loc_ne q).2.2
+    refine ⟨fun q => ?_, h.arg_out, h.arg_src, h.table, ?_, fun i => ?_⟩
+    · have := (loc_ne q).2.2.1
       simp only [step, State.set, this, ite_false, s]
     · exact ⟨h.layout, h.src_size, h.tab_size, rfl, h.src_mem, h.tab_mem, fun _ _ => rfl, fun _ _ => rfl⟩
+    · have : vloc i ≠ 11 := by revert i; decide
+      simp only [step, State.set, this, ite_false, s]
   have run := (sound L t).runs (Core.runs_const (hp s ⟨rfl, rfl, rfl, h.arg_len, rfl⟩ rfl)) (both hshift (Core.readable_all hread)) hr
   refine Isa.Runs.mono (n := 1 + (1 * n + 1)) ?_ (by omega) (fun _ h => h)
   refine .seq (.block ⟨trivial, ?_⟩)
@@ -147,9 +166,21 @@ theorem parse_correct {src : List Byte} {cap : Nat} (h : Call L src parseTable t
       ParseOK src cap t.mem u.mem L.out.base (u.l 0) ∧ L.Unchanged t.mem u.mem) := by
   unfold maxInput at hn
   refine (routine_runs h (by decide) (p := Core.parse) (Q := ParseResult src cap (L.before t.mem)) (.inl read_back) fun s e e3 =>
-    Core.parse_runs (by omega) hcap ⟨e.input, e.tab, e.size.trans out_size, e.n, e3.trans arg_cap, e.out⟩).mono (by omega) ?_
+    Core.parse_runs (by omega) hcap ⟨e.input, e.tab ▸ covers_self, e.size.trans out_size, e.n, e3.trans arg_cap, e.out⟩).mono (by omega) ?_
   rintro u ⟨out, hm, hq⟩
   exact ⟨hm.parseOK out_size hq, hm.same⟩
+
+/-- **The strict parser.** The same, but no object may repeat a key, and it takes `n log n` time. -/
+theorem strict_correct {src : List Byte} {cap : Nat} (h : Call L src strictTable t) (hn : src.length ≤ maxInput)
+    (hcap : cap < 2 ^ 31) (arg_cap : t.l 3 = .ofNat 32 cap) (out_size : L.out.size = 8 * cap)
+    (read_back : L.readOut = true) :
+    isa.Runs (ok L) strict t (strictSteps src.length + 2) (fun u =>
+      StrictOK src cap u.mem L.out.base (u.l 0) ∧ L.Unchanged t.mem u.mem) := by
+  unfold maxInput at hn
+  refine (routine_runs h (by decide) (p := Core.parseStrict) (Q := StrictResult src cap) (.inl read_back) fun s e e3 =>
+    Core.parseStrict_runs (by omega) hcap ⟨e.input, e.tab ▸ covers_strict, e.size.trans out_size, e.n, e3.trans arg_cap, e.out⟩ e.tab).mono (by omega) ?_
+  rintro u ⟨out, hm, hq⟩
+  exact ⟨hm.strictOK out_size hq, hm.same⟩
 
 /-- **The string decoder.** The same, and right whenever `src` is the inside of a valid string. -/
 theorem unescape_correct {src : List Byte} (h : Call L src unescapeTable t) (hn : src.length ≤ maxInput)

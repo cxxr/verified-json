@@ -1,6 +1,7 @@
 import VJson.Core.Memory
 import VJson.Core.TableProof
-import VJson.Viable
+import VJson.Core.Rules
+import VJson.Outcome
 
 /-! The portable parser follows the automaton step for step. -/
 
@@ -48,6 +49,11 @@ def ParseResult (src : List Byte) (cap : Nat) (m₀ m : Nat → Byte) (r : BitVe
   (r = 0 ∧ ∃ i, NeedsMore src cap i) ∨
   (∃ off : Nat, r.toInt = -((off : Int) + 1) ∧ StopsAt src off ∧ ∀ i ≤ off, ¬ NeedsMore src cap i)
 
+/-- A table that starts with the parser's. -/
+def Covers (T : List Byte) : Prop := 3136 ≤ T.length ∧ ∀ i < 3136, T.getD i 0 = parseTable.getD i 0
+
+theorem covers_self : Covers parseTable := ⟨by rw [parseTable_length]; exact Nat.le_refl _, fun _ _ => rfl⟩
+
 namespace Core
 
 structure Rel (o₀ : Nat → Byte) (src : List Byte) (cap : Nat) (x : Cfg) (s : State) : Prop where
@@ -59,7 +65,7 @@ structure Rel (o₀ : Nat → Byte) (src : List Byte) (cap : Nat) (x : Cfg) (s :
   af : s.r AF = .ofNat 32 x.after.enc
   ctx : s.r CTX = .ofNat 32 x.ctx
   input : s.src = src
-  tab : s.tab = parseTable
+  tab : Covers s.tab
   size : s.size = 8 * cap
   out : TapeAt s.out x.tape
   /-- past the entries so far, memory is as it was -/
@@ -102,16 +108,16 @@ theorem Act.enc_lt (a : Act) : a.enc < 133 := by
 
 /-- Registers `C` and `A` are scratch. -/
 theorem Rel.scratch (h : Rel o₀ src cap x s) {r : Reg → BitVec 32} (hr : ∀ q, q ≠ C → q ≠ A → r q = s.r q) :
-    Rel o₀ src cap x { s with r := r, tab := parseTable } :=
+    Rel o₀ src cap x { s with r := r } :=
   ⟨(hr I (by decide) (by decide)).trans h.i, (hr N (by decide) (by decide)).trans h.n,
    (hr K (by decide) (by decide)).trans h.k, (hr CAP (by decide) (by decide)).trans h.capacity,
    (hr ST (by decide) (by decide)).trans h.st, (hr AF (by decide) (by decide)).trans h.af,
-   (hr CTX (by decide) (by decide)).trans h.ctx, h.input, rfl, h.size, h.out, h.fresh⟩
+   (hr CTX (by decide) (by decide)).trans h.ctx, h.input, h.tab, h.size, h.out, h.fresh⟩
 
 theorem run_lookup (hn : src.length < 2 ^ 31) (g : Good src cap x) (h : Rel o₀ src cap x s) (hl : x.st.live = true) :
     isa.Runs ok (.seq classify (.block lookup)) s 7 (Looked o₀ src cap x) := by
   have hp := g.live_pos hl
-  have tl := parseTable_length
+  obtain ⟨tl, tg⟩ := h.tab
   -- the class of the next byte, or of the end
   have h1 : isa.Runs ok classify s 3 (fun u => ∃ k, k < 64 ∧ u = s.set C (.ofNat 32 k) ∧
       parseTable.getD (64 * x.st.enc + k) 0 = .ofNat 8 x.next.enc) := by
@@ -123,16 +129,16 @@ theorem run_lookup (hn : src.length < 2 ^ 31) (g : Good src cap x) (h : Rel o₀
       refine .block ⟨?_, ?_, ?_⟩
       · simp only [ok, h.i, h.input, toNat_ofNat (show x.pos < 2 ^ 32 by omega)]; exact hc
       · have := (src[x.pos]).isLt
-        simp +decide only [ok, step, State.set, h.i, h.input, h.tab, toNat_ofNat (show x.pos < 2 ^ 32 by omega), ite_true,
-          BitVec.toNat_setWidth, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hc, Option.getD_some, tl]
+        simp +decide only [ok, step, State.set, h.i, h.input, toNat_ofNat (show x.pos < 2 ^ 32 by omega), ite_true,
+          BitVec.toNat_setWidth, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hc, Option.getD_some]
         omega
       · refine ⟨cls src[x.pos], by have := cls_lt src[x.pos]; omega, ?_, ?_⟩
         · have hb : ((src[x.pos]).setWidth 32).toNat = (src[x.pos]).toNat := by
             have := (src[x.pos]).isLt
             rw [BitVec.toNat_setWidth]; omega
-          have hv : parseTable.getD (src[x.pos]).toNat 0 = _ := table_class src[x.pos]
+          have hv := (tg (src[x.pos]).toNat (by have := (src[x.pos]).isLt; omega)).trans (table_class src[x.pos])
           rw [List.getD_eq_getElem?_getD] at hv
-          simp +decide only [step, State.set, h.i, h.input, h.tab, toNat_ofNat (show x.pos < 2 ^ 32 by omega), ite_true,
+          simp +decide only [step, State.set, h.i, h.input, toNat_ofNat (show x.pos < 2 ^ 32 by omega), ite_true,
             List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hc, Option.getD_some, hb, hv,
             widen (show cls src[x.pos] < 256 by have := cls_lt src[x.pos]; omega)]
           congr 1
@@ -151,7 +157,8 @@ theorem run_lookup (hn : src.length < 2 ^ 31) (g : Good src cap x) (h : Rel o₀
     simp only [BitVec.toNat_add, BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
     omega
   refine .block ?_
-  simp +decide only [lookup, Isa.Block, step, State.set, ok, h.st, h.tab, tl, true_and, ite_true, reduceIte, Fin.isValue,
+  rw [← tg _ (by omega)] at ht
+  simp +decide only [lookup, Isa.Block, step, State.set, ok, h.st, true_and, ite_true, reduceIte, Fin.isValue,
     Fin.reduceEq, sh, toNat_ofNat (show 64 * x.st.enc + k < 2 ^ 32 by omega), ht,
     widen (show x.next.enc < 256 by omega)]
   exact ⟨by omega, h.scratch (r := _) (fun q hc ha => by simp only [hc, ha, ite_false]), rfl⟩
@@ -414,7 +421,7 @@ theorem toInt_neg {a : Nat} (h0 : 0 < a) (h : a < 2 ^ 31) : (BitVec.ofNat 32 0 -
 /-- What the parser expects of its caller. -/
 structure ParsePre (o₀ : Nat → Byte) (src : List Byte) (cap : Nat) (s : State) : Prop where
   input : s.src = src
-  tab : s.tab = parseTable
+  tab : Covers s.tab
   size : s.size = 8 * cap
   n : s.r N = .ofNat 32 src.length
   capacity : s.r CAP = .ofNat 32 cap
@@ -431,9 +438,14 @@ theorem live_test (h : Rel o₀ src cap x s) : isa.test (.lti ST St.accept.enc) 
   · have := enc_dead hl; simp; omega
   · have := (enc_live hl).2.1; simpa using this
 
-theorem parse_runs (hn : src.length < 2 ^ 31 - 1) (hcap : cap < 2 ^ 32) (h : ParsePre o₀ src cap s) :
-    isa.Runs ok parse s (46 * src.length + 58) (fun u => ParseResult src cap o₀ u.out (u.r K)) := by
-  refine Isa.Runs.mono (n := 5 + ((22 + 1) * (2 * src.length + 2) + 1 + 4)) ?_ (by omega) (fun _ h => h)
+/-- The parser with any program `q` to run once the input is accepted. -/
+theorem parse_then (hn : src.length < 2 ^ 31 - 1) (hcap : cap < 2 ^ 32) (h : ParsePre o₀ src cap s) {q : P} {m : Nat} {Q : State → Prop}
+    (accepted : ∀ (x : Cfg) (u : State), Document src x.tape → 0 < x.tape.length → x.tape.length ≤ cap → x.tape.length ≤ src.length → Rel o₀ src cap x u → u.tab = s.tab → isa.Runs ok q u m Q)
+    (short : ∀ (u : State) i, u.r K = 0 → NeedsMore src cap i → Q u)
+    (rejected : ∀ (u : State) (off : Nat), (u.r K).toInt = -((off : Int) + 1) → StopsAt src off → (∀ i ≤ off, ¬ NeedsMore src cap i) → Q u) :
+    isa.Runs ok (seqs [.block parseInit, parseLoop, .ite (.eqi ST St.accept.enc) q <| .ite (.eqi ST St.reject.enc) (.block [.li K 0, .sub K I]) (.block [.li K 0])]) s
+      (46 * src.length + 56 + m) Q := by
+  refine Isa.Runs.mono (n := 5 + ((22 + 1) * (2 * src.length + 2) + 1 + (m + 4))) ?_ (by omega) (fun _ h => h)
   -- registers start at the automaton's initial state
   refine .seq (.block ?_)
   have hstart : Inv o₀ src cap (2 * src.length + 2) (Isa.runBlock (M := isa) parseInit s) := by
@@ -442,7 +454,7 @@ theorem parse_runs (hn : src.length < 2 ^ 31 - 1) (hcap : cap < 2 ^ 32) (h : Par
     constructor <;> simp +decide [h.input, h.tab, h.size, h.n, h.capacity, Cfg.init, TapeAt, h.out]
   refine Isa.block_of_run (by simp [parseInit, Isa.okBlock, ok]) ?_
   -- each turn of the loop is one step of the automaton
-  refine .seq ((Isa.Runs.loop (m := 22) (Inv o₀ src cap) ?_ hstart).mono (Nat.le_refl _) ?_)
+  refine .seq ((runs_same [0, 1, 2, 3, 4, 5, 6, 7, 8] [] true (Isa.Runs.loop (m := 22) (Inv o₀ src cap) ?_ hstart) (by decide)).mono (Nat.le_refl _) ?_)
   · rintro k u ⟨x, hr, g, hrel, hk⟩ ht
     rw [live_test hrel] at ht
     refine Isa.Runs.mono (Q := _) (n := 3 + (4 + 15)) ?_ (by decide) (fun _ h => h)
@@ -452,33 +464,38 @@ theorem parse_runs (hn : src.length < 2 ^ 31 - 1) (hcap : cap < 2 ^ 32) (h : Par
     refine (run_dispatch (by omega) hcap g ht v hv).mono (Nat.le_refl _) fun w hw => ?_
     have := fuel_adv g ht
     exact ⟨(x.adv cap).fuel, by omega, x.adv cap, hr.trans (.one ht rfl), good_adv g ht, hw, Nat.le_refl _⟩
-  · rintro u ⟨_, ⟨x, hr, g, hrel, _⟩, ht⟩
+  · rintro u ⟨⟨_, ⟨x, hr, g, hrel, _⟩, ht⟩, same⟩
     rw [live_test hrel] at ht
-    have hdoc := fun t (d : Document src t) => complete_run (cap := cap) d
     have hlen := g.len; have hpos := g.pos
     cases hst : x.st <;> rw [hst] at ht <;> first | (cases ht; done) | skip
     · -- accepted
-      refine .mono (.iteT (n := 0) ?_ (.block ?_)) (by decide) (fun _ h => h)
+      refine .mono (.iteT ?_ (accepted x u (sound hr hst) ?_ g.fits (sound hr hst).length_le hrel same.tab)) (by omega) (fun _ h => h)
       · rw [st_test (a := x.st) hrel.st, hst]; rfl
-      · have hs := sound hr hst
-        have hne : 0 < x.tape.length := by
-          refine List.length_pos_iff.mpr fun e => ?_
-          rw [e] at hs; cases hs with | item _ h _ => cases h
-        refine .inl ⟨?_, x.tape, hs, g.fits, hrel.k, hrel.out, hrel.fresh⟩
-        rw [hrel.k, toInt_pos (by omega)]; omega
+      · refine List.length_pos_iff.mpr fun e => ?_
+        have hs := sound hr hst
+        rw [e] at hs; cases hs with | item _ h _ => cases h
     · -- rejected
-      refine .mono (.iteF (n := 3) ?_ (.iteT (n := 2) ?_ (.block ?_))) (by decide) (fun _ h => h)
+      refine .mono (.iteF (n := 3) ?_ (.iteT (n := 2) ?_ (.block ?_))) (by omega) (fun _ h => h)
       · rw [st_test (a := x.st) hrel.st, hst]; rfl
       · rw [st_test (a := x.st) hrel.st, hst]; rfl
       · obtain ⟨off, e, hs, hf⟩ := reject_exact hr hst
-        simp +decide only [Isa.Block, step, State.set, ok, true_and, ite_true, ite_false, hrel.i]
+        refine ⟨trivial, trivial, rejected _ off ?_ hs hf⟩
+        simp +decide only [step, State.set, ite_true, ite_false, hrel.i]
         have hi : (BitVec.ofNat 32 0 - BitVec.ofNat 32 x.pos).toInt = -x.pos := toInt_neg (g.rejected hst) (by omega)
-        exact .inr (.inr ⟨off, by rw [hi, e]; omega, hs, hf⟩)
+        rw [hi, e]; omega
     · -- the tape was too short
-      refine .mono (.iteF (n := 2) ?_ (.iteF (n := 1) ?_ (.block ?_))) (by decide) (fun _ h => h)
+      refine .mono (.iteF (n := 2) ?_ (.iteF (n := 1) ?_ (.block ?_))) (by omega) (fun _ h => h)
       · rw [st_test (a := x.st) hrel.st, hst]; rfl
       · rw [st_test (a := x.st) hrel.st, hst]; rfl
-      · exact ⟨trivial, .inr (.inl ⟨rfl, full_exact hr hst⟩)⟩
+      · obtain ⟨i, hi⟩ := full_exact hr hst
+        exact ⟨trivial, short _ i rfl hi⟩
+
+theorem parse_runs (hn : src.length < 2 ^ 31 - 1) (hcap : cap < 2 ^ 32) (h : ParsePre o₀ src cap s) :
+    isa.Runs ok parse s (46 * src.length + 58) (fun u => ParseResult src cap o₀ u.out (u.r K)) := by
+  refine (parse_then hn hcap h (q := .block []) (m := 0) ?_ (fun u i h h' => .inr (.inl ⟨h, i, h'⟩)) (fun u off h1 h2 h3 => .inr (.inr ⟨off, h1, h2, h3⟩))).mono (by omega) fun _ h => h
+  intro x u hs hne hfit hlen hrel _
+  refine .block (.inl ⟨?_, x.tape, hs, hfit, hrel.k, hrel.out, hrel.fresh⟩)
+  rw [hrel.k, toInt_pos (by omega)]; omega
 
 end Core
 end VJson

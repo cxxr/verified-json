@@ -4,6 +4,7 @@ import VJson.X86.Proof
 import VJson.X86_32.Proof
 import VJson.Wasm.Proof
 import VJson.Outcome
+import VJson.Strict
 import VJson.Utf8
 import VJson.Eval
 import Lean.Elab.Command
@@ -56,7 +57,7 @@ theorem not_document_of_result {s : String} (h : (result s).1 = .reject) (t : Li
 example : Document (bytes "[1,{\"a\":null}]") [⟨0, 5⟩, ⟨1, 2⟩, ⟨3, 5⟩, ⟨4, 7⟩, ⟨8, 12⟩] := document_of_result (by decide +kernel)
 example : Document (bytes " -1.5e+3 ") [⟨1, 8⟩] := document_of_result (by decide +kernel)
 example : Document (bytes "\"\\ud83d\\ude00é\"") [⟨0, 16⟩] := document_of_result (by decide +kernel)
--- duplicate keys are left to the caller
+-- `Document` says nothing about repeated keys
 example : Document (bytes "{\"a\":1,\"a\":2}") [⟨0, 5⟩, ⟨1, 4⟩, ⟨5, 6⟩, ⟨7, 10⟩, ⟨11, 12⟩] := document_of_result (by decide +kernel)
 
 example : ∀ s ∈ ["", "[", "[1,]", "[1}", "01", "1.", "nul", "{\"a\"}", "\"\\ud800\"", "\"\\udc00\"", "\"\t\"", "[]]", "[[[[[[[[[[[[[[[[[", "\uFEFF1"],
@@ -64,6 +65,117 @@ example : ∀ s ∈ ["", "[", "[1,]", "[1}", "01", "1.", "nul", "{\"a\"}", "\"\\
   have key : ∀ s ∈ ["", "[", "[1,]", "[1}", "01", "1.", "nul", "{\"a\"}", "\"\\ud800\"", "\"\\udc00\"", "\"\t\"", "[]]", "[[[[[[[[[[[[[[[[[", "\uFEFF1"],
     (result s).1 = .reject := by decide +kernel
   exact fun s hs => not_document_of_result (key s hs)
+
+/-! ## Repeated keys -/
+
+section Strict
+
+/-! First the definitions, without the program or its proof. `alone` looks at
+    every pair of keys of every object. -/
+
+def isBox (src : List Byte) (e : Entry) : Bool := src[e.start]? == some (ch '[') || src[e.start]? == some (ch '{')
+
+def after (src : List Byte) (t : List Entry) (i : Nat) : Nat :=
+  match t[i]? with
+  | some e => if isBox src e then e.stop else i + 1
+  | none => i + 1
+
+def keysFrom (src : List Byte) (t : List Entry) : Nat → Nat → Nat → List Nat
+  | 0, _, _ => []
+  | f + 1, i, j => if i < j then i :: keysFrom src t f (after src t (i + 1)) j else []
+
+theorem isBox_iff {src e} : isBox src e = true ↔ IsBox src e := by simp [isBox, IsBox, IsArray, IsObject]
+
+theorem after_eq {src t i j} (h : After src t i j) : after src t i = j := by
+  obtain ⟨e, h1, h2, h3⟩ := h
+  simp only [after, h1]
+  split
+  · exact (h2 (isBox_iff.mp ‹_›)).symm
+  · exact (h3 fun h => ‹¬ _› (isBox_iff.mpr h)).symm
+
+theorem keysFrom_eq {src t i j ks} (h : Keys src t i j ks) : ∀ f, j - i ≤ f → keysFrom src t f i j = ks := by
+  induction h with
+  | nil => intro f _; cases f <;> simp [keysFrom]
+  | @cons i m j ks a hm h ih =>
+    intro f hf
+    have := h.le
+    cases f with
+    | zero => omega
+    | succ f => simp only [keysFrom, show i < j by omega, ite_true, after_eq a, ih f (by omega)]
+
+def text (src : List Byte) (t : List Entry) (i : Nat) : List Byte := unesc (slice src ((ent t i).start + 1) ((ent t i).stop - 1))
+
+def alone (src : List Byte) (t : List Entry) : Bool := (List.range t.length).all fun j =>
+  src[(ent t j).start]? != some (ch '{') ||
+    let ks := keysFrom src t (ent t j).stop (j + 1) (ent t j).stop
+    ks.all fun x => ks.all fun y => text src t x != text src t y || x == y
+
+theorem alone_sound {src : List Byte} {t : List Entry} (h : alone src t = true) : ∀ j i, ¬ Repeats src t j i := by
+  rintro j i ⟨ks, i', a, b, ⟨o, h1, h2, h3⟩, m1, m2, hlt, ha, hb, d, c1, c2⟩
+  have hj := (List.getElem?_eq_some_iff.mp h1).1
+  have := List.all_eq_true.mp h j (List.mem_range.mpr hj)
+  simp only [ent_some h1, keysFrom_eq h3 _ (Nat.sub_le _ _), Bool.or_eq_true, bne_iff_ne, List.all_eq_true, beq_iff_eq, ne_eq] at this
+  rcases this with this | this
+  · exact this h2
+  · rcases this i' m1 i m2 with this | this
+    · exact this (by simp only [text, ent_some ha, ent_some hb, unesc_chars c1, unesc_chars c2])
+    · omega
+
+-- keys may recur in different objects, as values, and in another case
+example : ∀ s ∈ ["{\"a\":{\"a\":1},\"b\":[{\"a\":1},{\"a\":2}]}", "{\"\":0,\"a\":\"a\",\"A\":1,\"aa\":2}", "{}", "[\"a\",\"a\"]"], ∃ t, StrictDocument (bytes s) t := by
+  have key : ∀ s ∈ ["{\"a\":{\"a\":1},\"b\":[{\"a\":1},{\"a\":2}]}", "{\"\":0,\"a\":\"a\",\"A\":1,\"aa\":2}", "{}", "[\"a\",\"a\"]"],
+    (result s).1 = .accept ∧ alone (bytes s) (result s).2 = true := by decide +kernel
+  exact fun s hs => ⟨_, document_of_result (Prod.ext (key s hs).1 rfl), alone_sound (key s hs).2⟩
+
+/-- The same text in another spelling is a repeat. -/
+example : Repeats (bytes "{\"a\":1,\"\\u0061\":2}") [⟨0, 5⟩, ⟨1, 4⟩, ⟨5, 6⟩, ⟨7, 15⟩, ⟨16, 17⟩] 0 3 := by
+  have h1 : hex4 (ch '0') (ch '0') (ch '6') (ch '1') = some 0x61 := by decide
+  refine ⟨[1, 3], 1, _, _, ⟨_, rfl, by simp only [IsObject]; decide +kernel, ?_⟩, by simp, by simp, by decide, rfl, rfl, [0x61], ?_, ?_⟩
+  · refine .cons (m := 3) ⟨_, rfl, fun h => ?_, fun _ => rfl⟩ (by decide) (.cons (m := 5) ⟨_, rfl, fun h => ?_, fun _ => rfl⟩ (by decide) .nil)
+    · exact absurd h (not_box (c := ch '1') (by decide +kernel) (by decide) (by decide))
+    · exact absurd h (not_box (c := ch '2') (by decide +kernel) (by decide) (by decide))
+  · have : slice (bytes "{\"a\":1,\"\\u0061\":2}") 2 3 = utf8 0x61 ++ [] := by decide +kernel
+    show Chars (slice _ 2 3) _
+    rw [this]; exact .plain (by unfold IsScalar; omega) (by decide) (by decide) (by decide) .nil
+  · have : slice (bytes "{\"a\":1,\"\\u0061\":2}") 8 14 = ch '\\' :: ch 'u' :: ch '0' :: ch '0' :: ch '6' :: ch '1' :: [] := by decide +kernel
+    show Chars (slice _ 8 14) _
+    rw [this]; exact .unicode h1 (by unfold IsScalar; omega) .nil
+
+/-! Then the program, run by the interpreter. By `result_of_answer` its answers
+    mean what the contract says. -/
+
+open Core
+
+instance (i : Instr) (s : State) : Decidable (ok i s) := by cases i <;> unfold ok <;> infer_instance
+
+def start (s : String) (cap : Nat) : State :=
+  { r := fun q => if q = N then .ofNat 32 (bytes s).length else if q = CAP then .ofNat 32 cap else 7, v := fun _ => 7,
+    src := bytes s, tab := strictTable, out := fun _ => 0xAB, size := 8 * cap }
+
+def strictAnswer (s : String) (cap : Nat) : Option Int :=
+  (Isa.eval isa (fun i s => decide (ok i s)) (4 * s.length + 40) parseStrict (start s cap)).map fun (u, _) => (u.r K).toInt
+
+theorem result_of_answer {s : String} {cap : Nat} {r : Int} (h : strictAnswer s cap = some r) (hn : (bytes s).length < 2 ^ 31 - 1) (hcap : cap < 2 ^ 31) :
+    ∃ m v, v.toInt = r ∧ StrictResult (bytes s) cap m v := by
+  simp only [strictAnswer, Option.map_eq_some_iff] at h
+  obtain ⟨⟨u, c⟩, e, hr⟩ := h
+  have run := parseStrict_runs (o₀ := fun _ => 0xAB) (s := start s cap) hn hcap ⟨rfl, covers_strict, rfl, rfl, rfl, rfl⟩ rfl
+  have e := Isa.eval_sound e
+  simp only [decide_eq_true_eq] at e
+  exact ⟨u.out, u.r K, hr, (run.every e).2⟩
+
+#guard strictAnswer "{\"a\":{\"a\":1},\"b\":[{\"a\":1},{\"a\":2}]}" 40 == some 13
+-- it says where the repeat starts
+#guard strictAnswer "{\"a\":1,\"b\":2,\"\\u0061\":3}" 27 == some (-14)
+#guard strictAnswer "[{\"x\":1},{\"\\ud83d\\ude00\":1,\"😀\":2}]" 41 == some (-28)
+-- of two repeats in one object, the earlier one
+#guard strictAnswer "{\"b\":1,\"a\":1,\"a\":1,\"b\":1}" 25 == some (-14)
+-- three entries and two spare ones for the key
+#guard strictAnswer "{\"a\":1}" 4 == some 0 && strictAnswer "{\"a\":1}" 5 == some 3
+-- what is not JSON at all is reported before any repeat
+#guard strictAnswer "{\"a\":1,\"a\":}" 12 == some (-12)
+
+end Strict
 
 /-! ## The assumptions can be met
 
@@ -143,9 +255,9 @@ variable (O S T : BitVec 64) (src tab : List Byte) (size : Nat) (readOut aligned
   (dTS : Region.Disjoint ⟨T, tab.length⟩ ⟨S, src.length⟩) (hal : aligned = true → 4 ∣ O.toNat)
 include fS fO fT dOS dOT dTS hal
 
-theorem call_aarch64 (x : Arm.Reg → BitVec 64) (m₀ : Mem 64) (h0 : x 0 = O) (h1 : x 1 = S) (h2 : (x 2).setWidth 32 = .ofNat 32 src.length) :
+theorem call_aarch64 (x : Arm.Reg → BitVec 64) (v : Fin 32 → BitVec 32) (m₀ : Mem 64) (h0 : x 0 = O) (h1 : x 1 = S) (h2 : (x 2).setWidth 32 = .ofNat 32 src.length) :
     Arm.Call { src := ⟨S, src.length⟩, out := ⟨O, size⟩, tab := ⟨T, tab.length⟩, ret := ⟨0, 0⟩, readOut := readOut, aligned := aligned }
-      src tab ⟨x, place S T src tab m₀, T⟩ :=
+      src tab ⟨x, v, place S T src tab m₀, T⟩ :=
   ⟨valid fS fO fT (by simp) dOS dOT (empty_dis _ _) hal, ⟨rfl, rfl⟩, h0, h1, h2, rfl, rfl, rfl, place_src fS, place_tab fT dTS⟩
 
 /-- The return address is on the stack, so the output has to avoid it. -/
@@ -174,18 +286,18 @@ theorem call_wasm (l : Wasm.Local → BitVec 32) (m₀ : Mem 32) (h0 : l 0 = O) 
       src tab ⟨l, place S T src tab m₀, T⟩ :=
   ⟨valid fS fO fT (by simp) dOS dOT (empty_dis _ _) hal, ⟨rfl, rfl⟩, h0, h1, h2, rfl, rfl, rfl, place_src fS, place_tab fT dTS⟩
 
-/-- Any stack pointer with 48 bytes below it, and buffers outside the frame, the return address and the arguments. -/
-theorem call_i686 (args : Nat) (r : X86_32.Reg → BitVec 32) (here : BitVec 32) (m₀ : Mem 32) (SP : BitVec 32) (h4 : r 4 = SP) (room : 48 ≤ SP.toNat)
+/-- Any stack pointer with 80 bytes below it, and buffers outside the frame, the return address and the arguments. -/
+theorem call_i686 (args : Nat) (r : X86_32.Reg → BitVec 32) (here : BitVec 32) (m₀ : Mem 32) (SP : BitVec 32) (h4 : r 4 = SP) (room : 80 ≤ SP.toNat)
     (hargs : 3 ≤ args) (fsp : SP.toNat + (4 + 4 * args) ≤ 2 ^ 32) (hsp : aligned = true → 4 ∣ SP.toNat)
-    (dO : ∀ a, SP.toNat - 48 ≤ a → a < SP.toNat + (4 + 4 * args) → ¬ (O.toNat ≤ a ∧ a < O.toNat + size))
-    (dS : ∀ a, SP.toNat - 48 ≤ a → a < SP.toNat + (4 + 4 * args) → ¬ (S.toNat ≤ a ∧ a < S.toNat + src.length))
-    (dT : ∀ a, SP.toNat - 48 ≤ a → a < SP.toNat + (4 + 4 * args) → ¬ (T.toNat ≤ a ∧ a < T.toNat + tab.length))
+    (dO : ∀ a, SP.toNat - 80 ≤ a → a < SP.toNat + (4 + 4 * args) → ¬ (O.toNat ≤ a ∧ a < O.toNat + size))
+    (dS : ∀ a, SP.toNat - 80 ≤ a → a < SP.toNat + (4 + 4 * args) → ¬ (S.toNat ≤ a ∧ a < S.toNat + src.length))
+    (dT : ∀ a, SP.toNat - 80 ≤ a → a < SP.toNat + (4 + 4 * args) → ¬ (T.toNat ≤ a ∧ a < T.toNat + tab.length))
     (a0 : m₀.load32 (SP + .ofNat 32 4) = O) (a1 : m₀.load32 (SP + .ofNat 32 8) = S) (a2 : m₀.load32 (SP + .ofNat 32 12) = .ofNat 32 src.length) :
     X86_32.Call { src := ⟨S, src.length⟩, out := ⟨O, size⟩, tab := ⟨T, tab.length⟩, args := ⟨SP + .ofNat 32 4, 4 * args⟩, ret := ⟨SP, 4⟩,
-                  frame := ⟨SP - .ofNat 32 48, 48⟩, readOut := readOut, aligned := aligned } args src tab
+                  frame := ⟨SP - .ofNat 32 80, 80⟩, readOut := readOut, aligned := aligned } args src tab
       ⟨r, place S T src tab m₀, T, here⟩ := by
   have hlt := SP.isLt
-  have eF : (SP - BitVec.ofNat 32 48).toNat = SP.toNat - 48 := by bv_omega
+  have eF : (SP - BitVec.ofNat 32 80).toNat = SP.toNat - 80 := by bv_omega
   have eA : (SP + BitVec.ofNat 32 4).toNat = SP.toNat + 4 := by bv_omega
   have load : ∀ k, k + 4 ≤ 4 + 4 * args → (place S T src tab m₀).load32 (SP + .ofNat 32 k) = m₀.load32 (SP + .ofNat 32 k) := by
     intro k hk

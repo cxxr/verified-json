@@ -43,20 +43,23 @@ func Parse(src []byte) (any, error) {
 		return nil, &Error{0, "input is too large"}
 	}
 	// Most documents need far fewer entries than bytes.
-	tape := make([]entry, len(src)/4+16)
-	n := run(tape, src)
+	tape := make([]entry, len(src)/4+64)
+	n := run(tape, src, false)
 	if n == 0 {
 		tape = make([]entry, len(src))
-		n = run(tape, src)
+		n = run(tape, src, false)
 	}
 	if n <= 0 {
 		at := int(-(int64(n) + 1))
-		if at == len(src) {
+		switch {
+		case at == len(src):
 			return nil, &Error{at, "unexpected end of JSON"}
+		case src[at] == '"' && run(tape, src, true) > 0:
+			return nil, &Error{at, "duplicate object key"}
 		}
 		return nil, &Error{at, "invalid JSON"}
 	}
-	return build(src, tape[:n])
+	return build(src, tape[:n]), nil
 }
 
 // ParseString is Parse for a string.
@@ -67,9 +70,13 @@ func ParseString(src string) (any, error) {
 // Impl names the implementation in use, such as "aarch64".
 func Impl() string { return C.GoString(C.vjson_impl()) }
 
-func run(tape []entry, src []byte) int32 {
-	return int32(C.vjson_parse((*C.vjson_entry)(unsafe.Pointer(unsafe.SliceData(tape))), C.size_t(len(tape)),
-		(*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(src))), C.size_t(len(src))))
+func run(tape []entry, src []byte, allowDuplicates bool) int32 {
+	t, room := (*C.vjson_entry)(unsafe.Pointer(unsafe.SliceData(tape))), C.size_t(len(tape))
+	s, n := (*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(src))), C.size_t(len(src))
+	if allowDuplicates {
+		return int32(C.vjson_parse_allow_duplicates(t, room, s, n))
+	}
+	return int32(C.vjson_parse(t, room, s, n))
 }
 
 // text decodes the string at e.
@@ -90,32 +97,28 @@ type open struct {
 	object map[string]any // nil for an array
 	end    int            // tape index just past the contents
 	key    string
-	keyAt  int
 	hasKey bool
 }
 
 // build walks the tape once. Nesting lives in a slice, not on the call stack.
-func build(src []byte, tape []entry) (any, error) {
+// The parser has already rejected objects that repeat a key.
+func build(src []byte, tape []entry) any {
 	stack := make([]open, 0, 16)
 	// A finished array is stored into its parent when it closes, because
 	// append may move it while it grows.
 	var last any
-	finish := func(v any) *Error {
+	finish := func(v any) {
 		if len(stack) == 0 {
 			last = v
-			return nil
+			return
 		}
 		top := &stack[len(stack)-1]
 		if top.object == nil {
 			top.array = append(top.array, v)
-			return nil
-		}
-		if _, dup := top.object[top.key]; dup {
-			return &Error{top.keyAt, "duplicate object key"}
+			return
 		}
 		top.object[top.key] = v
 		top.hasKey = false
-		return nil
 	}
 	for i := 0; ; i++ {
 		for len(stack) > 0 && stack[len(stack)-1].end == i {
@@ -125,17 +128,15 @@ func build(src []byte, tape []entry) (any, error) {
 			if done.object != nil {
 				v = done.object
 			}
-			if err := finish(v); err != nil {
-				return nil, err
-			}
+			finish(v)
 		}
 		if i == len(tape) {
-			return last, nil
+			return last
 		}
 		e := tape[i]
 		if len(stack) > 0 {
 			if top := &stack[len(stack)-1]; top.object != nil && !top.hasKey {
-				top.key, top.keyAt, top.hasKey = text(src, e), int(e.start), true
+				top.key, top.hasKey = text(src, e), true
 				continue
 			}
 		}
@@ -158,8 +159,6 @@ func build(src []byte, tape []entry) (any, error) {
 		default:
 			v = json.Number(src[e.start:e.stop])
 		}
-		if err := finish(v); err != nil {
-			return nil, err
-		}
+		finish(v)
 	}
 }

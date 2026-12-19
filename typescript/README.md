@@ -31,7 +31,7 @@ A `"__proto__"` key becomes an ordinary property and never changes a prototype.
 By default numbers are converted with `Number`, so integers above 2^53 are
 rounded, as with `JSON.parse`. The `number` option receives the exact text.
 
-It is slower than the engine's built-in `JSON.parse`, by about 2 to 10 times in
+It is slower than the engine's built-in `JSON.parse`, by about 3 to 10 times in
 [our measurements](../IMPLEMENTATION.md#performance). It is meant for input
 you do not trust. In browsers, a Content Security Policy must allow
 `'wasm-unsafe-eval'`.

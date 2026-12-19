@@ -25,9 +25,12 @@ def wr32 (m : Nat → Byte) (a : Nat) (v : BitVec 32) : Nat → Byte := fun x =>
 namespace Core
 
 abbrev Reg := Fin 9
+/-- Extra storage for values that are not needed all the time. -/
+abbrev Var := Fin 8
 
 structure State where
   r : Reg → BitVec 32
+  v : Var → BitVec 32
   src : List Byte
   tab : List Byte
   /-- output memory, of which the first `size` bytes may be used -/
@@ -54,6 +57,8 @@ inductive Instr where
   | stw (k : Reg) (f : Fin 2) (v : Reg)
   /-- `out[j + off] := ` low byte of `v` -/
   | stb (j : Reg) (off : Fin 4) (v : Reg)
+  | ldv (d : Reg) (i : Var)
+  | stv (i : Var) (a : Reg)
 
 inductive Cond where
   | lt (a b : Reg)
@@ -62,6 +67,9 @@ inductive Cond where
 
 def State.set (s : State) (d : Reg) (v : BitVec 32) : State :=
   { s with r := fun x => if x = d then v else s.r x }
+
+def State.setV (s : State) (i : Var) (x : BitVec 32) : State :=
+  { s with v := fun j => if j = i then x else s.v j }
 
 def step : Instr → State → State
   | .li d imm, s => s.set d (.ofNat 32 imm)
@@ -78,6 +86,8 @@ def step : Instr → State → State
   | .ldw d k f, s => s.set d (rd32 s.out (8 * (s.r k).toNat + 4 * f.val))
   | .stw k f v, s => { s with out := wr32 s.out (8 * (s.r k).toNat + 4 * f.val) (s.r v) }
   | .stb j off v, s => { s with out := wr8 s.out ((s.r j).toNat + off.val) (s.r v) }
+  | .ldv d i, s => s.set d (s.v i)
+  | .stv i a, s => s.setV i (s.r a)
 
 def test : Cond → State → Bool
   | .lt a b, s => decide (s.r a < s.r b)

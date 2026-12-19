@@ -15,6 +15,7 @@ static vjson_entry *tape;
 static size_t capacity;
 static volatile int32_t sink;
 static void run_parse(const uint8_t *s, size_t n) { sink = vjson_parse(tape, capacity, s, n); }
+static void run_permissive(const uint8_t *s, size_t n) { sink = vjson_parse_allow_duplicates(tape, capacity, s, n); }
 static void run_ref(const uint8_t *s, size_t n) { sink = ref_parse(tape, capacity, s, n); }
 static void run_unescape(const uint8_t *s, size_t n) { sink = vjson_unescape((uint8_t *)tape, s, n); }
 
@@ -49,13 +50,13 @@ int main(void) {
   static const size_t sizes[] = {100, 4096, 1 << 20};
   capacity = 1 << 21;
   tape = malloc(capacity * sizeof *tape);
-  printf("%s, input GB/s\n%-14s %9s %9s %9s\n", vjson_impl(), "document", "bytes", "vjson", "ref");
+  printf("%s, input GB/s\n%-14s %9s %9s %16s %9s\n", vjson_impl(), "document", "bytes", "vjson", "allow_duplicates", "ref");
   for (size_t d = 0; d < sizeof docs / sizeof *docs; d++)
     for (size_t i = 0; i < sizeof sizes / sizeof *sizes; i++) {
       char *s = repeat(docs[d].open, docs[d].item, docs[d].close, sizes[i]);
       size_t n = strlen(s);
       if (vjson_parse(tape, capacity, (uint8_t *)s, n) <= 0) return 1;
-      printf("%-14s %9zu %9.2f %9.2f\n", docs[d].name, n, gbps(run_parse, (uint8_t *)s, n), gbps(run_ref, (uint8_t *)s, n));
+      printf("%-14s %9zu %9.2f %16.2f %9.2f\n", docs[d].name, n, gbps(run_parse, (uint8_t *)s, n), gbps(run_permissive, (uint8_t *)s, n), gbps(run_ref, (uint8_t *)s, n));
       free(s);
     }
   char *s = repeat("", "line one\\nline \\u00e9 \\uD83D\\uDE00 and some more plain text ", "", 1 << 16);

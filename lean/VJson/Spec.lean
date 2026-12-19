@@ -5,8 +5,8 @@
 
   Stricter than the RFC requires: input must be well-formed UTF-8 with no byte
   order mark, and `\u` escapes must not leave half of a surrogate pair.
-  The RFC leaves duplicate object keys to the reader. They are accepted here
-  and rejected by the language bindings.
+  The RFC leaves duplicate object keys to the reader. They are accepted here.
+  `Keys.lean` says what a duplicate is, for the parser that rejects them.
 -/
 
 namespace VJson

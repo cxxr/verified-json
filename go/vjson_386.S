@@ -19,7 +19,7 @@
 HIDDEN(vjson_parse_i686)
 FUNCTION(vjson_parse_i686)
 SYM(vjson_parse_i686):
-    sub esp, 44
+    sub esp, 76
     mov dword ptr [esp + 0], ebx
     mov dword ptr [esp + 4], esi
     mov dword ptr [esp + 8], edi
@@ -29,12 +29,12 @@ Ltable_vjson_parse_i686_here:
     pop ebx
 .set Ltable_vjson_parse_i686_offset, Ltable_vjson_parse_i686 - Ltable_vjson_parse_i686_here
     add ebx, offset Ltable_vjson_parse_i686_offset
-    mov edx, dword ptr [esp + 48]
+    mov edx, dword ptr [esp + 80]
     mov dword ptr [esp + 16], edx
-    mov esi, dword ptr [esp + 52]
-    mov edx, dword ptr [esp + 56]
+    mov esi, dword ptr [esp + 84]
+    mov edx, dword ptr [esp + 88]
     mov dword ptr [esp + 20], edx
-    mov edx, dword ptr [esp + 60]
+    mov edx, dword ptr [esp + 92]
     mov dword ptr [esp + 28], edx
     mov edx, 0
     mov ecx, edx
@@ -272,7 +272,7 @@ Lvjson_parse_i686_23:
     mov esi, dword ptr [esp + 4]
     mov edi, dword ptr [esp + 8]
     mov ebp, dword ptr [esp + 12]
-    add esp, 44
+    add esp, 76
     ret
 .p2align 6
 Ltable_vjson_parse_i686:
@@ -475,11 +475,2615 @@ Ltable_vjson_parse_i686:
 
 .text
 .p2align 4
+.globl SYM(vjson_parse_strict_i686)
+HIDDEN(vjson_parse_strict_i686)
+FUNCTION(vjson_parse_strict_i686)
+SYM(vjson_parse_strict_i686):
+    sub esp, 76
+    mov dword ptr [esp + 0], ebx
+    mov dword ptr [esp + 4], esi
+    mov dword ptr [esp + 8], edi
+    mov dword ptr [esp + 12], ebp
+    call Ltable_vjson_parse_strict_i686_here
+Ltable_vjson_parse_strict_i686_here:
+    pop ebx
+.set Ltable_vjson_parse_strict_i686_offset, Ltable_vjson_parse_strict_i686 - Ltable_vjson_parse_strict_i686_here
+    add ebx, offset Ltable_vjson_parse_strict_i686_offset
+    mov edx, dword ptr [esp + 80]
+    mov dword ptr [esp + 16], edx
+    mov esi, dword ptr [esp + 84]
+    mov edx, dword ptr [esp + 88]
+    mov dword ptr [esp + 20], edx
+    mov edx, dword ptr [esp + 92]
+    mov dword ptr [esp + 28], edx
+    mov edx, 0
+    mov ecx, edx
+    mov edx, 0
+    mov dword ptr [esp + 24], edx
+    mov edx, 4
+    mov dword ptr [esp + 32], edx
+    mov edx, 9
+    mov dword ptr [esp + 36], edx
+    mov edx, 0
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    jmp Lvjson_parse_strict_i686_1
+.p2align 4
+Lvjson_parse_strict_i686_0:
+    mov edx, ecx
+    mov edi, dword ptr [esp + 20]
+    cmp edx, edi
+    jae Lvjson_parse_strict_i686_2
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov eax, edx
+    mov edi, eax
+    movzx edx, byte ptr [ebx + edi]
+    mov eax, edx
+    jmp Lvjson_parse_strict_i686_3
+Lvjson_parse_strict_i686_2:
+    mov edx, 63
+    mov eax, edx
+Lvjson_parse_strict_i686_3:
+    mov edx, dword ptr [esp + 32]
+    mov ebp, edx
+    mov edx, ebp
+    shl edx, 6
+    mov ebp, edx
+    mov edx, ebp
+    mov edi, eax
+    add edx, edi
+    mov ebp, edx
+    mov edi, ebp
+    movzx edx, byte ptr [ebx + edi]
+    mov ebp, edx
+    mov edx, ebp
+    cmp edx, 64
+    jae Lvjson_parse_strict_i686_4
+    mov edx, ebp
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    jmp Lvjson_parse_strict_i686_5
+Lvjson_parse_strict_i686_4:
+    mov edx, ebp
+    cmp edx, 128
+    jae Lvjson_parse_strict_i686_6
+    mov edx, dword ptr [esp + 24]
+    mov edi, dword ptr [esp + 28]
+    cmp edx, edi
+    jae Lvjson_parse_strict_i686_7
+    mov edx, ebp
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    sub edx, 64
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 24]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, ecx
+    mov dword ptr [edi + 0], edx
+    mov edx, dword ptr [esp + 24]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [esp + 40]
+    mov dword ptr [edi + 4], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edx, dword ptr [esp + 32]
+    cmp edx, 5
+    jne Lvjson_parse_strict_i686_8
+    mov edx, dword ptr [esp + 24]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    mov edi, dword ptr [esp + 24]
+    add edx, edi
+    mov dword ptr [esp + 40], edx
+    mov edx, 10
+    mov dword ptr [esp + 36], edx
+    jmp Lvjson_parse_strict_i686_9
+Lvjson_parse_strict_i686_8:
+    mov edx, dword ptr [esp + 32]
+    cmp edx, 6
+    jne Lvjson_parse_strict_i686_10
+    mov edx, dword ptr [esp + 24]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    mov edi, dword ptr [esp + 24]
+    add edx, edi
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 1
+    mov dword ptr [esp + 40], edx
+    mov edx, 8
+    mov dword ptr [esp + 36], edx
+Lvjson_parse_strict_i686_10:
+Lvjson_parse_strict_i686_9:
+    jmp Lvjson_parse_strict_i686_11
+Lvjson_parse_strict_i686_7:
+    mov edx, 51
+    mov dword ptr [esp + 32], edx
+Lvjson_parse_strict_i686_11:
+    jmp Lvjson_parse_strict_i686_12
+Lvjson_parse_strict_i686_6:
+    mov edx, ebp
+    cmp edx, 130
+    jae Lvjson_parse_strict_i686_13
+    mov edx, ebp
+    cmp edx, 128
+    jne Lvjson_parse_strict_i686_14
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+Lvjson_parse_strict_i686_14:
+    mov edx, dword ptr [esp + 24]
+    mov eax, edx
+    mov edx, eax
+    sub edx, 1
+    mov eax, edx
+    mov edx, eax
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, ecx
+    mov dword ptr [edi + 4], edx
+    mov edx, dword ptr [esp + 36]
+    mov dword ptr [esp + 32], edx
+    jmp Lvjson_parse_strict_i686_15
+Lvjson_parse_strict_i686_13:
+    mov edx, ebp
+    cmp edx, 130
+    jne Lvjson_parse_strict_i686_16
+    mov edx, dword ptr [esp + 40]
+    mov eax, edx
+    mov edx, eax
+    shr edx, 1
+    mov eax, edx
+    mov edx, eax
+    sub edx, 1
+    mov eax, edx
+    mov edx, eax
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 4]
+    mov dword ptr [esp + 40], edx
+    mov edx, eax
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [esp + 24]
+    mov dword ptr [edi + 4], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edx, dword ptr [esp + 40]
+    cmp edx, 0
+    jne Lvjson_parse_strict_i686_17
+    mov edx, 9
+    mov dword ptr [esp + 36], edx
+    jmp Lvjson_parse_strict_i686_18
+Lvjson_parse_strict_i686_17:
+    mov edx, dword ptr [esp + 40]
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    and edx, 1
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    add edx, 10
+    mov dword ptr [esp + 36], edx
+Lvjson_parse_strict_i686_18:
+    mov edx, dword ptr [esp + 36]
+    mov dword ptr [esp + 32], edx
+    jmp Lvjson_parse_strict_i686_19
+Lvjson_parse_strict_i686_16:
+    mov edx, ebp
+    cmp edx, 131
+    jne Lvjson_parse_strict_i686_20
+    mov edx, 4
+    mov dword ptr [esp + 32], edx
+    mov edx, 11
+    mov dword ptr [esp + 36], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    jmp Lvjson_parse_strict_i686_21
+Lvjson_parse_strict_i686_20:
+    mov edx, 7
+    mov dword ptr [esp + 32], edx
+    mov edx, 8
+    mov dword ptr [esp + 36], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+Lvjson_parse_strict_i686_21:
+Lvjson_parse_strict_i686_19:
+Lvjson_parse_strict_i686_15:
+Lvjson_parse_strict_i686_12:
+Lvjson_parse_strict_i686_5:
+    mov edx, dword ptr [esp + 32]
+Lvjson_parse_strict_i686_1:
+    cmp edx, 49
+    jb Lvjson_parse_strict_i686_0
+    mov edx, dword ptr [esp + 32]
+    cmp edx, 49
+    jne Lvjson_parse_strict_i686_22
+    mov edx, dword ptr [esp + 24]
+    mov dword ptr [esp + 44], edx
+    mov edx, dword ptr [esp + 28]
+    mov dword ptr [esp + 48], edx
+    mov edx, 0
+    mov ecx, edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 24]
+    jmp Lvjson_parse_strict_i686_24
+.p2align 4
+Lvjson_parse_strict_i686_23:
+    mov edx, ecx
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 0]
+    mov dword ptr [esp + 32], edx
+    mov edi, dword ptr [esp + 32]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    cmp edx, 123
+    jne Lvjson_parse_strict_i686_25
+    mov edx, ecx
+    mov dword ptr [esp + 52], edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 4]
+    mov dword ptr [esp + 36], edx
+    mov edx, ecx
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    add edx, 1
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 24]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 48]
+    mov eax, edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 36]
+    jmp Lvjson_parse_strict_i686_27
+.p2align 4
+Lvjson_parse_strict_i686_26:
+    mov edx, dword ptr [esp + 40]
+    mov edi, eax
+    cmp edx, edi
+    jae Lvjson_parse_strict_i686_28
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 0]
+    mov ebp, edx
+    mov edx, dword ptr [esp + 40]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, ebp
+    mov dword ptr [edi + 0], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 4]
+    mov ebp, edx
+    mov edx, dword ptr [esp + 40]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, ebp
+    mov dword ptr [edi + 4], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 1
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    add edx, 1
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 0]
+    mov ebp, edx
+    mov edi, ebp
+    movzx edx, byte ptr [esi + edi]
+    mov ebp, edx
+    mov edx, ebp
+    and edx, 31
+    mov ebp, edx
+    mov edx, ebp
+    cmp edx, 27
+    jne Lvjson_parse_strict_i686_29
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 4]
+    mov dword ptr [esp + 32], edx
+    jmp Lvjson_parse_strict_i686_30
+Lvjson_parse_strict_i686_29:
+    mov edx, dword ptr [esp + 32]
+    add edx, 1
+    mov dword ptr [esp + 32], edx
+Lvjson_parse_strict_i686_30:
+    jmp Lvjson_parse_strict_i686_31
+Lvjson_parse_strict_i686_28:
+    mov edx, dword ptr [esp + 40]
+    add edx, 1
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    mov dword ptr [esp + 32], edx
+Lvjson_parse_strict_i686_31:
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 36]
+Lvjson_parse_strict_i686_27:
+    cmp edx, edi
+    jb Lvjson_parse_strict_i686_26
+    mov edx, dword ptr [esp + 40]
+    mov ebp, edx
+    mov edx, ebp
+    mov edi, dword ptr [esp + 24]
+    sub edx, edi
+    mov ebp, edx
+    mov edx, ebp
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov ebp, edx
+    mov edx, eax
+    mov edi, ebp
+    cmp edx, edi
+    jae Lvjson_parse_strict_i686_32
+    mov edx, 0
+    mov dword ptr [esp + 24], edx
+    mov edx, dword ptr [esp + 24]
+    mov ecx, edx
+    jmp Lvjson_parse_strict_i686_33
+Lvjson_parse_strict_i686_32:
+    mov edx, dword ptr [esp + 24]
+    mov dword ptr [esp + 60], edx
+    mov edx, dword ptr [esp + 40]
+    mov dword ptr [esp + 68], edx
+    mov edx, dword ptr [esp + 40]
+    mov dword ptr [esp + 72], edx
+    mov edx, dword ptr [esp + 40]
+    mov dword ptr [esp + 20], edx
+    mov edx, dword ptr [esp + 20]
+    mov edi, dword ptr [esp + 24]
+    sub edx, edi
+    mov dword ptr [esp + 20], edx
+    mov edx, 1
+    mov ecx, edx
+    mov edx, ecx
+    mov dword ptr [esp + 56], edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 20]
+    jmp Lvjson_parse_strict_i686_35
+.p2align 4
+Lvjson_parse_strict_i686_34:
+    mov edx, dword ptr [esp + 60]
+    mov ecx, edx
+    mov edx, dword ptr [esp + 72]
+    mov dword ptr [esp + 20], edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 20]
+    jmp Lvjson_parse_strict_i686_37
+.p2align 4
+Lvjson_parse_strict_i686_36:
+    mov edx, dword ptr [esp + 56]
+    mov dword ptr [esp + 24], edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 24]
+    add edx, edi
+    mov ecx, edx
+    mov edx, dword ptr [esp + 20]
+    mov edi, ecx
+    cmp edx, edi
+    jae Lvjson_parse_strict_i686_38
+    mov edx, dword ptr [esp + 20]
+    mov ecx, edx
+Lvjson_parse_strict_i686_38:
+    mov edx, ecx
+    mov ebp, edx
+    mov edx, ecx
+    mov dword ptr [esp + 64], edx
+    mov edx, ebp
+    mov dword ptr [esp + 20], edx
+    mov edx, dword ptr [esp + 56]
+    mov dword ptr [esp + 24], edx
+    mov edx, dword ptr [esp + 20]
+    mov edi, dword ptr [esp + 24]
+    add edx, edi
+    mov dword ptr [esp + 20], edx
+    mov edx, dword ptr [esp + 72]
+    mov dword ptr [esp + 24], edx
+    mov edx, dword ptr [esp + 24]
+    mov edi, dword ptr [esp + 20]
+    cmp edx, edi
+    jae Lvjson_parse_strict_i686_39
+    mov edx, dword ptr [esp + 24]
+    mov dword ptr [esp + 20], edx
+Lvjson_parse_strict_i686_39:
+    mov edx, dword ptr [esp + 20]
+    mov edi, ebp
+    add edx, edi
+    mov dword ptr [esp + 20], edx
+    mov edx, dword ptr [esp + 60]
+    mov ecx, edx
+    mov edx, dword ptr [esp + 64]
+    mov dword ptr [esp + 24], edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 24]
+    add edx, edi
+    mov ecx, edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 20]
+    jmp Lvjson_parse_strict_i686_41
+.p2align 4
+Lvjson_parse_strict_i686_40:
+    mov edx, dword ptr [esp + 20]
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, ebp
+    sub edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 60]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 64]
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 40]
+    mov edi, ebp
+    cmp edx, edi
+    jae Lvjson_parse_strict_i686_42
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 36]
+    cmp edx, edi
+    jae Lvjson_parse_strict_i686_43
+    mov edx, dword ptr [esp + 40]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 0]
+    mov ecx, edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edx, dword ptr [esp + 40]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 4]
+    mov dword ptr [esp + 20], edx
+    mov edx, dword ptr [esp + 20]
+    sub edx, 1
+    mov dword ptr [esp + 20], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 0]
+    mov dword ptr [esp + 24], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 4]
+    mov dword ptr [esp + 28], edx
+    mov edx, dword ptr [esp + 28]
+    sub edx, 1
+    mov dword ptr [esp + 28], edx
+    mov edx, 0
+    mov dword ptr [esp + 32], edx
+    mov edx, 0
+    mov dword ptr [esp + 36], edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 20]
+    jmp Lvjson_parse_strict_i686_45
+.p2align 4
+Lvjson_parse_strict_i686_44:
+    mov edx, dword ptr [esp + 24]
+    mov edi, dword ptr [esp + 28]
+    cmp edx, edi
+    jae Lvjson_parse_strict_i686_46
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edx, dword ptr [esp + 32]
+    cmp edx, 128
+    jae Lvjson_parse_strict_i686_47
+    mov edx, dword ptr [esp + 32]
+    cmp edx, 92
+    jne Lvjson_parse_strict_i686_48
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edx, dword ptr [esp + 32]
+    cmp edx, 117
+    jne Lvjson_parse_strict_i686_49
+    mov edx, 0
+    mov dword ptr [esp + 32], edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 4
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 4
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 4
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 4
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edx, 55296
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    mov eax, edx
+    mov edx, eax
+    mov edi, dword ptr [esp + 40]
+    sub edx, edi
+    mov eax, edx
+    mov edx, eax
+    cmp edx, 1024
+    jae Lvjson_parse_strict_i686_50
+    mov edx, ecx
+    add edx, 2
+    mov ecx, edx
+    mov edx, 0
+    mov dword ptr [esp + 32], edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 4
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 4
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 4
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 4
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edx, eax
+    shl edx, 10
+    mov eax, edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, eax
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, 9216
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+Lvjson_parse_strict_i686_50:
+    jmp Lvjson_parse_strict_i686_51
+Lvjson_parse_strict_i686_49:
+    mov edx, dword ptr [esp + 32]
+    add edx, 3136
+    mov dword ptr [esp + 32], edx
+    mov edi, dword ptr [esp + 32]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 32], edx
+Lvjson_parse_strict_i686_51:
+Lvjson_parse_strict_i686_48:
+    jmp Lvjson_parse_strict_i686_52
+Lvjson_parse_strict_i686_47:
+    mov edx, dword ptr [esp + 32]
+    cmp edx, 224
+    jae Lvjson_parse_strict_i686_53
+    mov edx, dword ptr [esp + 32]
+    and edx, 31
+    mov dword ptr [esp + 32], edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 6
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    jmp Lvjson_parse_strict_i686_54
+Lvjson_parse_strict_i686_53:
+    mov edx, dword ptr [esp + 32]
+    cmp edx, 240
+    jae Lvjson_parse_strict_i686_55
+    mov edx, dword ptr [esp + 32]
+    and edx, 15
+    mov dword ptr [esp + 32], edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 6
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 6
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    jmp Lvjson_parse_strict_i686_56
+Lvjson_parse_strict_i686_55:
+    mov edx, dword ptr [esp + 32]
+    and edx, 7
+    mov dword ptr [esp + 32], edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 6
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 6
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 6
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+Lvjson_parse_strict_i686_56:
+Lvjson_parse_strict_i686_54:
+Lvjson_parse_strict_i686_52:
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edx, dword ptr [esp + 36]
+    cmp edx, 128
+    jae Lvjson_parse_strict_i686_57
+    mov edx, dword ptr [esp + 36]
+    cmp edx, 92
+    jne Lvjson_parse_strict_i686_58
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edx, dword ptr [esp + 36]
+    cmp edx, 117
+    jne Lvjson_parse_strict_i686_59
+    mov edx, 0
+    mov dword ptr [esp + 36], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 4
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 4
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 4
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 4
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edx, 55296
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    mov eax, edx
+    mov edx, eax
+    mov edi, dword ptr [esp + 40]
+    sub edx, edi
+    mov eax, edx
+    mov edx, eax
+    cmp edx, 1024
+    jae Lvjson_parse_strict_i686_60
+    mov edx, dword ptr [esp + 24]
+    add edx, 2
+    mov dword ptr [esp + 24], edx
+    mov edx, 0
+    mov dword ptr [esp + 36], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 4
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 4
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 4
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 4
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edx, eax
+    shl edx, 10
+    mov eax, edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, eax
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, 9216
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+Lvjson_parse_strict_i686_60:
+    jmp Lvjson_parse_strict_i686_61
+Lvjson_parse_strict_i686_59:
+    mov edx, dword ptr [esp + 36]
+    add edx, 3136
+    mov dword ptr [esp + 36], edx
+    mov edi, dword ptr [esp + 36]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 36], edx
+Lvjson_parse_strict_i686_61:
+Lvjson_parse_strict_i686_58:
+    jmp Lvjson_parse_strict_i686_62
+Lvjson_parse_strict_i686_57:
+    mov edx, dword ptr [esp + 36]
+    cmp edx, 224
+    jae Lvjson_parse_strict_i686_63
+    mov edx, dword ptr [esp + 36]
+    and edx, 31
+    mov dword ptr [esp + 36], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 6
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    jmp Lvjson_parse_strict_i686_64
+Lvjson_parse_strict_i686_63:
+    mov edx, dword ptr [esp + 36]
+    cmp edx, 240
+    jae Lvjson_parse_strict_i686_65
+    mov edx, dword ptr [esp + 36]
+    and edx, 15
+    mov dword ptr [esp + 36], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 6
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 6
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    jmp Lvjson_parse_strict_i686_66
+Lvjson_parse_strict_i686_65:
+    mov edx, dword ptr [esp + 36]
+    and edx, 7
+    mov dword ptr [esp + 36], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 6
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 6
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 6
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+Lvjson_parse_strict_i686_66:
+Lvjson_parse_strict_i686_64:
+Lvjson_parse_strict_i686_62:
+    mov edx, dword ptr [esp + 32]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    mov edi, dword ptr [esp + 36]
+    sub edx, edi
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    cmp edx, 0
+    jne Lvjson_parse_strict_i686_67
+    jmp Lvjson_parse_strict_i686_68
+Lvjson_parse_strict_i686_67:
+    mov edx, dword ptr [esp + 20]
+    mov ecx, edx
+Lvjson_parse_strict_i686_68:
+    jmp Lvjson_parse_strict_i686_69
+Lvjson_parse_strict_i686_46:
+    mov edx, 1
+    mov dword ptr [esp + 32], edx
+    mov edx, 0
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 20]
+    mov ecx, edx
+Lvjson_parse_strict_i686_69:
+    mov edx, ecx
+    mov edi, dword ptr [esp + 20]
+Lvjson_parse_strict_i686_45:
+    cmp edx, edi
+    jb Lvjson_parse_strict_i686_44
+    mov edx, dword ptr [esp + 32]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    mov edi, dword ptr [esp + 36]
+    sub edx, edi
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    cmp edx, 0
+    jne Lvjson_parse_strict_i686_70
+    mov edx, dword ptr [esp + 24]
+    mov edi, dword ptr [esp + 28]
+    cmp edx, edi
+    jae Lvjson_parse_strict_i686_71
+    mov edx, 1
+    mov dword ptr [esp + 36], edx
+    mov edx, 0
+    mov dword ptr [esp + 32], edx
+Lvjson_parse_strict_i686_71:
+Lvjson_parse_strict_i686_70:
+    mov edx, dword ptr [esp + 32]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    mov edi, dword ptr [esp + 36]
+    sub edx, edi
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    cmp edx, 0
+    jne Lvjson_parse_strict_i686_72
+    mov edx, dword ptr [esp + 60]
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 0]
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 64]
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 0]
+    mov dword ptr [esp + 36], edx
+Lvjson_parse_strict_i686_72:
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 32]
+    cmp edx, edi
+    jae Lvjson_parse_strict_i686_73
+    mov edx, dword ptr [esp + 64]
+    mov ecx, edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 0]
+    mov dword ptr [esp + 20], edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 4]
+    mov dword ptr [esp + 24], edx
+    mov edx, dword ptr [esp + 68]
+    mov dword ptr [esp + 28], edx
+    mov edx, dword ptr [esp + 28]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [esp + 20]
+    mov dword ptr [edi + 0], edx
+    mov edx, dword ptr [esp + 28]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [esp + 24]
+    mov dword ptr [edi + 4], edx
+    mov edx, dword ptr [esp + 28]
+    add edx, 1
+    mov dword ptr [esp + 28], edx
+    mov edx, dword ptr [esp + 28]
+    mov dword ptr [esp + 68], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edx, ecx
+    mov dword ptr [esp + 64], edx
+    jmp Lvjson_parse_strict_i686_74
+Lvjson_parse_strict_i686_73:
+    mov edx, dword ptr [esp + 60]
+    mov ecx, edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 0]
+    mov dword ptr [esp + 20], edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 4]
+    mov dword ptr [esp + 24], edx
+    mov edx, dword ptr [esp + 68]
+    mov dword ptr [esp + 28], edx
+    mov edx, dword ptr [esp + 28]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [esp + 20]
+    mov dword ptr [edi + 0], edx
+    mov edx, dword ptr [esp + 28]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [esp + 24]
+    mov dword ptr [edi + 4], edx
+    mov edx, dword ptr [esp + 28]
+    add edx, 1
+    mov dword ptr [esp + 28], edx
+    mov edx, dword ptr [esp + 28]
+    mov dword ptr [esp + 68], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edx, ecx
+    mov dword ptr [esp + 60], edx
+Lvjson_parse_strict_i686_74:
+    jmp Lvjson_parse_strict_i686_75
+Lvjson_parse_strict_i686_43:
+    mov edx, dword ptr [esp + 60]
+    mov ecx, edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 0]
+    mov dword ptr [esp + 20], edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 4]
+    mov dword ptr [esp + 24], edx
+    mov edx, dword ptr [esp + 68]
+    mov dword ptr [esp + 28], edx
+    mov edx, dword ptr [esp + 28]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [esp + 20]
+    mov dword ptr [edi + 0], edx
+    mov edx, dword ptr [esp + 28]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [esp + 24]
+    mov dword ptr [edi + 4], edx
+    mov edx, dword ptr [esp + 28]
+    add edx, 1
+    mov dword ptr [esp + 28], edx
+    mov edx, dword ptr [esp + 28]
+    mov dword ptr [esp + 68], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edx, ecx
+    mov dword ptr [esp + 60], edx
+Lvjson_parse_strict_i686_75:
+    jmp Lvjson_parse_strict_i686_76
+Lvjson_parse_strict_i686_42:
+    mov edx, dword ptr [esp + 64]
+    mov ecx, edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 0]
+    mov dword ptr [esp + 20], edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 4]
+    mov dword ptr [esp + 24], edx
+    mov edx, dword ptr [esp + 68]
+    mov dword ptr [esp + 28], edx
+    mov edx, dword ptr [esp + 28]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [esp + 20]
+    mov dword ptr [edi + 0], edx
+    mov edx, dword ptr [esp + 28]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [esp + 24]
+    mov dword ptr [edi + 4], edx
+    mov edx, dword ptr [esp + 28]
+    add edx, 1
+    mov dword ptr [esp + 28], edx
+    mov edx, dword ptr [esp + 28]
+    mov dword ptr [esp + 68], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edx, ecx
+    mov dword ptr [esp + 64], edx
+Lvjson_parse_strict_i686_76:
+    mov edx, ebp
+    mov dword ptr [esp + 20], edx
+    mov edx, dword ptr [esp + 56]
+    mov dword ptr [esp + 24], edx
+    mov edx, dword ptr [esp + 20]
+    mov edi, dword ptr [esp + 24]
+    add edx, edi
+    mov dword ptr [esp + 20], edx
+    mov edx, dword ptr [esp + 72]
+    mov dword ptr [esp + 24], edx
+    mov edx, dword ptr [esp + 24]
+    mov edi, dword ptr [esp + 20]
+    cmp edx, edi
+    jae Lvjson_parse_strict_i686_77
+    mov edx, dword ptr [esp + 24]
+    mov dword ptr [esp + 20], edx
+Lvjson_parse_strict_i686_77:
+    mov edx, dword ptr [esp + 20]
+    mov edi, ebp
+    add edx, edi
+    mov dword ptr [esp + 20], edx
+    mov edx, dword ptr [esp + 60]
+    mov ecx, edx
+    mov edx, dword ptr [esp + 64]
+    mov dword ptr [esp + 24], edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 24]
+    add edx, edi
+    mov ecx, edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 20]
+Lvjson_parse_strict_i686_41:
+    cmp edx, edi
+    jb Lvjson_parse_strict_i686_40
+    mov edx, dword ptr [esp + 64]
+    mov ecx, edx
+    mov edx, ecx
+    mov dword ptr [esp + 60], edx
+    mov edx, dword ptr [esp + 72]
+    mov dword ptr [esp + 20], edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 20]
+Lvjson_parse_strict_i686_37:
+    cmp edx, edi
+    jb Lvjson_parse_strict_i686_36
+    mov edx, dword ptr [esp + 72]
+    mov ecx, edx
+    mov edx, dword ptr [esp + 68]
+    mov dword ptr [esp + 20], edx
+    mov edx, dword ptr [esp + 20]
+    mov dword ptr [esp + 72], edx
+    mov edx, dword ptr [esp + 44]
+    mov dword ptr [esp + 24], edx
+    mov edx, dword ptr [esp + 20]
+    mov edi, ecx
+    cmp edx, edi
+    jae Lvjson_parse_strict_i686_78
+    mov edx, dword ptr [esp + 24]
+    mov dword ptr [esp + 60], edx
+    jmp Lvjson_parse_strict_i686_79
+Lvjson_parse_strict_i686_78:
+    mov edx, ecx
+    mov dword ptr [esp + 60], edx
+    mov edx, dword ptr [esp + 24]
+    mov dword ptr [esp + 68], edx
+Lvjson_parse_strict_i686_79:
+    mov edx, dword ptr [esp + 56]
+    mov ecx, edx
+    mov edx, ecx
+    mov edi, ecx
+    add edx, edi
+    mov ecx, edx
+    mov edx, ecx
+    mov dword ptr [esp + 56], edx
+    mov edx, dword ptr [esp + 72]
+    mov dword ptr [esp + 20], edx
+    mov edx, dword ptr [esp + 60]
+    mov dword ptr [esp + 24], edx
+    mov edx, dword ptr [esp + 20]
+    mov edi, dword ptr [esp + 24]
+    sub edx, edi
+    mov dword ptr [esp + 20], edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 20]
+Lvjson_parse_strict_i686_35:
+    cmp edx, edi
+    jb Lvjson_parse_strict_i686_34
+    mov edx, dword ptr [esp + 60]
+    mov ecx, edx
+    mov edx, dword ptr [esp + 72]
+    mov dword ptr [esp + 20], edx
+    mov edx, 0
+    mov ebp, edx
+    mov edx, ebp
+    sub edx, 1
+    mov ebp, edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 20]
+    jmp Lvjson_parse_strict_i686_81
+.p2align 4
+Lvjson_parse_strict_i686_80:
+    mov edx, ecx
+    mov dword ptr [esp + 64], edx
+    mov edx, ecx
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    sub edx, 1
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 0]
+    mov ecx, edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edx, dword ptr [esp + 40]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 4]
+    mov dword ptr [esp + 20], edx
+    mov edx, dword ptr [esp + 20]
+    sub edx, 1
+    mov dword ptr [esp + 20], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 0]
+    mov dword ptr [esp + 24], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 4]
+    mov dword ptr [esp + 28], edx
+    mov edx, dword ptr [esp + 28]
+    sub edx, 1
+    mov dword ptr [esp + 28], edx
+    mov edx, 0
+    mov dword ptr [esp + 32], edx
+    mov edx, 0
+    mov dword ptr [esp + 36], edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 20]
+    jmp Lvjson_parse_strict_i686_83
+.p2align 4
+Lvjson_parse_strict_i686_82:
+    mov edx, dword ptr [esp + 24]
+    mov edi, dword ptr [esp + 28]
+    cmp edx, edi
+    jae Lvjson_parse_strict_i686_84
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edx, dword ptr [esp + 32]
+    cmp edx, 128
+    jae Lvjson_parse_strict_i686_85
+    mov edx, dword ptr [esp + 32]
+    cmp edx, 92
+    jne Lvjson_parse_strict_i686_86
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edx, dword ptr [esp + 32]
+    cmp edx, 117
+    jne Lvjson_parse_strict_i686_87
+    mov edx, 0
+    mov dword ptr [esp + 32], edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 4
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 4
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 4
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 4
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edx, 55296
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    mov eax, edx
+    mov edx, eax
+    mov edi, dword ptr [esp + 40]
+    sub edx, edi
+    mov eax, edx
+    mov edx, eax
+    cmp edx, 1024
+    jae Lvjson_parse_strict_i686_88
+    mov edx, ecx
+    add edx, 2
+    mov ecx, edx
+    mov edx, 0
+    mov dword ptr [esp + 32], edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 4
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 4
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 4
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 4
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edx, eax
+    shl edx, 10
+    mov eax, edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, eax
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, 9216
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+Lvjson_parse_strict_i686_88:
+    jmp Lvjson_parse_strict_i686_89
+Lvjson_parse_strict_i686_87:
+    mov edx, dword ptr [esp + 32]
+    add edx, 3136
+    mov dword ptr [esp + 32], edx
+    mov edi, dword ptr [esp + 32]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 32], edx
+Lvjson_parse_strict_i686_89:
+Lvjson_parse_strict_i686_86:
+    jmp Lvjson_parse_strict_i686_90
+Lvjson_parse_strict_i686_85:
+    mov edx, dword ptr [esp + 32]
+    cmp edx, 224
+    jae Lvjson_parse_strict_i686_91
+    mov edx, dword ptr [esp + 32]
+    and edx, 31
+    mov dword ptr [esp + 32], edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 6
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    jmp Lvjson_parse_strict_i686_92
+Lvjson_parse_strict_i686_91:
+    mov edx, dword ptr [esp + 32]
+    cmp edx, 240
+    jae Lvjson_parse_strict_i686_93
+    mov edx, dword ptr [esp + 32]
+    and edx, 15
+    mov dword ptr [esp + 32], edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 6
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 6
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    jmp Lvjson_parse_strict_i686_94
+Lvjson_parse_strict_i686_93:
+    mov edx, dword ptr [esp + 32]
+    and edx, 7
+    mov dword ptr [esp + 32], edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 6
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 6
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 6
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+Lvjson_parse_strict_i686_94:
+Lvjson_parse_strict_i686_92:
+Lvjson_parse_strict_i686_90:
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edx, dword ptr [esp + 36]
+    cmp edx, 128
+    jae Lvjson_parse_strict_i686_95
+    mov edx, dword ptr [esp + 36]
+    cmp edx, 92
+    jne Lvjson_parse_strict_i686_96
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edx, dword ptr [esp + 36]
+    cmp edx, 117
+    jne Lvjson_parse_strict_i686_97
+    mov edx, 0
+    mov dword ptr [esp + 36], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 4
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 4
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 4
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 4
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edx, 55296
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    mov eax, edx
+    mov edx, eax
+    mov edi, dword ptr [esp + 40]
+    sub edx, edi
+    mov eax, edx
+    mov edx, eax
+    cmp edx, 1024
+    jae Lvjson_parse_strict_i686_98
+    mov edx, dword ptr [esp + 24]
+    add edx, 2
+    mov dword ptr [esp + 24], edx
+    mov edx, 0
+    mov dword ptr [esp + 36], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 4
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 4
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 4
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 4
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edx, eax
+    shl edx, 10
+    mov eax, edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, eax
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, 9216
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+Lvjson_parse_strict_i686_98:
+    jmp Lvjson_parse_strict_i686_99
+Lvjson_parse_strict_i686_97:
+    mov edx, dword ptr [esp + 36]
+    add edx, 3136
+    mov dword ptr [esp + 36], edx
+    mov edi, dword ptr [esp + 36]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 36], edx
+Lvjson_parse_strict_i686_99:
+Lvjson_parse_strict_i686_96:
+    jmp Lvjson_parse_strict_i686_100
+Lvjson_parse_strict_i686_95:
+    mov edx, dword ptr [esp + 36]
+    cmp edx, 224
+    jae Lvjson_parse_strict_i686_101
+    mov edx, dword ptr [esp + 36]
+    and edx, 31
+    mov dword ptr [esp + 36], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 6
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    jmp Lvjson_parse_strict_i686_102
+Lvjson_parse_strict_i686_101:
+    mov edx, dword ptr [esp + 36]
+    cmp edx, 240
+    jae Lvjson_parse_strict_i686_103
+    mov edx, dword ptr [esp + 36]
+    and edx, 15
+    mov dword ptr [esp + 36], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 6
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 6
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    jmp Lvjson_parse_strict_i686_104
+Lvjson_parse_strict_i686_103:
+    mov edx, dword ptr [esp + 36]
+    and edx, 7
+    mov dword ptr [esp + 36], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 6
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 6
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+    mov edi, dword ptr [esp + 24]
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 36]
+    shl edx, 6
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 36]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 24]
+    add edx, 1
+    mov dword ptr [esp + 24], edx
+Lvjson_parse_strict_i686_104:
+Lvjson_parse_strict_i686_102:
+Lvjson_parse_strict_i686_100:
+    mov edx, dword ptr [esp + 32]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    mov edi, dword ptr [esp + 36]
+    sub edx, edi
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    cmp edx, 0
+    jne Lvjson_parse_strict_i686_105
+    jmp Lvjson_parse_strict_i686_106
+Lvjson_parse_strict_i686_105:
+    mov edx, dword ptr [esp + 20]
+    mov ecx, edx
+Lvjson_parse_strict_i686_106:
+    jmp Lvjson_parse_strict_i686_107
+Lvjson_parse_strict_i686_84:
+    mov edx, 1
+    mov dword ptr [esp + 32], edx
+    mov edx, 0
+    mov dword ptr [esp + 36], edx
+    mov edx, dword ptr [esp + 20]
+    mov ecx, edx
+Lvjson_parse_strict_i686_107:
+    mov edx, ecx
+    mov edi, dword ptr [esp + 20]
+Lvjson_parse_strict_i686_83:
+    cmp edx, edi
+    jb Lvjson_parse_strict_i686_82
+    mov edx, dword ptr [esp + 32]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    mov edi, dword ptr [esp + 36]
+    sub edx, edi
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    cmp edx, 0
+    jne Lvjson_parse_strict_i686_108
+    mov edx, dword ptr [esp + 24]
+    mov edi, dword ptr [esp + 28]
+    cmp edx, edi
+    jae Lvjson_parse_strict_i686_109
+    mov edx, 1
+    mov dword ptr [esp + 36], edx
+    mov edx, 0
+    mov dword ptr [esp + 32], edx
+Lvjson_parse_strict_i686_109:
+Lvjson_parse_strict_i686_108:
+    mov edx, dword ptr [esp + 32]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    mov edi, dword ptr [esp + 36]
+    sub edx, edi
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    cmp edx, 0
+    jne Lvjson_parse_strict_i686_110
+    mov edx, dword ptr [esp + 64]
+    mov ecx, edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 0]
+    mov ecx, edx
+    mov edx, ecx
+    mov edi, ebp
+    cmp edx, edi
+    jae Lvjson_parse_strict_i686_111
+    mov edx, ecx
+    mov ebp, edx
+Lvjson_parse_strict_i686_111:
+Lvjson_parse_strict_i686_110:
+    mov edx, dword ptr [esp + 64]
+    mov ecx, edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edx, dword ptr [esp + 72]
+    mov dword ptr [esp + 20], edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 20]
+Lvjson_parse_strict_i686_81:
+    cmp edx, edi
+    jb Lvjson_parse_strict_i686_80
+    mov edx, ebp
+    add edx, 1
+    mov ebp, edx
+    mov edx, ebp
+    cmp edx, 0
+    jne Lvjson_parse_strict_i686_112
+    mov edx, dword ptr [esp + 52]
+    mov ecx, edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edx, dword ptr [esp + 44]
+    mov dword ptr [esp + 24], edx
+    jmp Lvjson_parse_strict_i686_113
+Lvjson_parse_strict_i686_112:
+    mov edx, 0
+    mov dword ptr [esp + 24], edx
+    mov edx, dword ptr [esp + 24]
+    mov edi, ebp
+    sub edx, edi
+    mov dword ptr [esp + 24], edx
+    mov edx, dword ptr [esp + 24]
+    mov ecx, edx
+Lvjson_parse_strict_i686_113:
+Lvjson_parse_strict_i686_33:
+    jmp Lvjson_parse_strict_i686_114
+Lvjson_parse_strict_i686_25:
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+Lvjson_parse_strict_i686_114:
+    mov edx, ecx
+    mov edi, dword ptr [esp + 24]
+Lvjson_parse_strict_i686_24:
+    cmp edx, edi
+    jb Lvjson_parse_strict_i686_23
+    jmp Lvjson_parse_strict_i686_115
+Lvjson_parse_strict_i686_22:
+    mov edx, dword ptr [esp + 32]
+    cmp edx, 50
+    jne Lvjson_parse_strict_i686_116
+    mov edx, 0
+    mov dword ptr [esp + 24], edx
+    mov edx, dword ptr [esp + 24]
+    mov edi, ecx
+    sub edx, edi
+    mov dword ptr [esp + 24], edx
+    jmp Lvjson_parse_strict_i686_117
+Lvjson_parse_strict_i686_116:
+    mov edx, 0
+    mov dword ptr [esp + 24], edx
+Lvjson_parse_strict_i686_117:
+Lvjson_parse_strict_i686_115:
+    mov eax, dword ptr [esp + 24]
+    mov ebx, dword ptr [esp + 0]
+    mov esi, dword ptr [esp + 4]
+    mov edi, dword ptr [esp + 8]
+    mov ebp, dword ptr [esp + 12]
+    add esp, 76
+    ret
+.p2align 6
+Ltable_vjson_parse_strict_i686:
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x1, 0x1, 0x0, 0x0, 0x1, 0x0, 0x0
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x2, 0x21, 0x3, 0x21, 0x21, 0x21, 0x21, 0x21, 0x21, 0x21, 0x21, 0xd, 0xa, 0xc, 0xe, 0x5
+.byte 0xf, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x11, 0x11, 0xb, 0x21, 0x21, 0x21, 0x21, 0x21
+.byte 0x21, 0x12, 0x12, 0x13, 0x14, 0x15, 0x13, 0x21, 0x21, 0x21, 0x21, 0x21, 0x21, 0x21, 0x21, 0x21
+.byte 0x21, 0x21, 0x21, 0x21, 0x21, 0x21, 0x21, 0x21, 0x21, 0x21, 0x21, 0x6, 0x4, 0x7, 0x21, 0x21
+.byte 0x21, 0x16, 0x17, 0x13, 0x18, 0x19, 0x1a, 0x21, 0x21, 0x21, 0x21, 0x21, 0x1b, 0x21, 0x1c, 0x21
+.byte 0x21, 0x21, 0x1d, 0x1e, 0x1f, 0x20, 0x21, 0x21, 0x21, 0x21, 0x21, 0x8, 0x21, 0x9, 0x21, 0x21
+.byte 0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22
+.byte 0x23, 0x23, 0x23, 0x23, 0x23, 0x23, 0x23, 0x23, 0x23, 0x23, 0x23, 0x23, 0x23, 0x23, 0x23, 0x23
+.byte 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24
+.byte 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24
+.byte 0x0, 0x0, 0x25, 0x25, 0x25, 0x25, 0x25, 0x25, 0x25, 0x25, 0x25, 0x25, 0x25, 0x25, 0x25, 0x25
+.byte 0x25, 0x25, 0x25, 0x25, 0x25, 0x25, 0x25, 0x25, 0x25, 0x25, 0x25, 0x25, 0x25, 0x25, 0x25, 0x25
+.byte 0x26, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x28, 0x27, 0x27
+.byte 0x29, 0x2a, 0x2a, 0x2a, 0x2b, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x32, 0x4, 0x4, 0x4c, 0x32, 0x32, 0x45, 0x32, 0x46, 0x32, 0x32, 0x32, 0x60, 0x32, 0x32, 0x61
+.byte 0x62, 0x62, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x6b, 0x32, 0x6e, 0x32, 0x32, 0x68
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x5, 0x5, 0x4c, 0x32, 0x32, 0x45, 0x82, 0x46, 0x32, 0x32, 0x32, 0x60, 0x32, 0x32, 0x61
+.byte 0x62, 0x62, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x6b, 0x32, 0x6e, 0x32, 0x32, 0x68
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x6, 0x6, 0x4c, 0x32, 0x32, 0x32, 0x32, 0x32, 0x82, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x7, 0x7, 0x4c, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x8, 0x8, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x83, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x9, 0x9, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x31
+.byte 0x32, 0xa, 0xa, 0x32, 0x32, 0x32, 0x32, 0x82, 0x32, 0x32, 0x4, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0xb, 0xb, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x82, 0x84, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0xc, 0x80, 0xd, 0xc, 0xc, 0xc, 0xc, 0xc, 0xc, 0xc, 0xc, 0xc, 0xc, 0xc
+.byte 0xc, 0xc, 0xc, 0xc, 0xc, 0xc, 0xc, 0xc, 0xc, 0xc, 0xc, 0xc, 0xc, 0xc, 0xc, 0xc
+.byte 0xc, 0xc, 0x32, 0x32, 0x32, 0x19, 0x1c, 0x1a, 0x1d, 0x1e, 0x1b, 0x1f, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0xc, 0xc, 0xc, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0xc, 0x32, 0x32, 0xc, 0x32, 0xc, 0xc, 0x32, 0xc
+.byte 0xe, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x10
+.byte 0x10, 0x10, 0x10, 0x10, 0xf, 0x10, 0x10, 0x10, 0xf, 0x10, 0x10, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x11
+.byte 0x11, 0x13, 0x13, 0x32, 0x32, 0x32, 0x13, 0x13, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x11
+.byte 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x12
+.byte 0x12, 0x12, 0x12, 0x12, 0x12, 0x12, 0x12, 0x12, 0x12, 0x12, 0x12, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0xc
+.byte 0xc, 0xc, 0xc, 0xc, 0xc, 0xc, 0xc, 0xc, 0xc, 0xc, 0xc, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x14
+.byte 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x15
+.byte 0x15, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x16, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x17, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x18, 0x32, 0x32, 0x32, 0x18, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x11, 0x11, 0x11, 0x32, 0x32, 0x11, 0x11, 0x11, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0xc, 0xc, 0xc, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x19, 0x19, 0x19, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x1a, 0x1a, 0x1a, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x19, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x19, 0x19, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x1a, 0x1a, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x1a, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x21
+.byte 0x22, 0x22, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x81, 0x81, 0x32, 0x32, 0x32, 0x32, 0x81, 0x32, 0x81, 0x81, 0x32, 0x32, 0x32, 0x23, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x25, 0x32, 0x32, 0x32, 0x25, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x81
+.byte 0x32, 0x81, 0x81, 0x32, 0x32, 0x32, 0x32, 0x81, 0x32, 0x81, 0x81, 0x32, 0x32, 0x32, 0x23, 0x22
+.byte 0x22, 0x22, 0x32, 0x32, 0x32, 0x25, 0x32, 0x32, 0x32, 0x25, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x81
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x24
+.byte 0x24, 0x24, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x81, 0x81, 0x32, 0x32, 0x32, 0x32, 0x81, 0x32, 0x81, 0x81, 0x32, 0x32, 0x32, 0x32, 0x24
+.byte 0x24, 0x24, 0x32, 0x32, 0x32, 0x25, 0x32, 0x32, 0x32, 0x25, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x81
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x26, 0x26, 0x32, 0x27
+.byte 0x27, 0x27, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x27
+.byte 0x27, 0x27, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x81, 0x81, 0x32, 0x32, 0x32, 0x32, 0x81, 0x32, 0x81, 0x81, 0x32, 0x32, 0x32, 0x32, 0x27
+.byte 0x27, 0x27, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x81
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x29, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x2a, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x80, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x2c, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x2d, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x2a, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x2f, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x30, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x80, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x22, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x2f
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x5c, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x8, 0x0, 0x0, 0x0, 0xc, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0xa, 0x0
+.byte 0x0, 0x0, 0xd, 0x0, 0x9, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8, 0x9, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0xa, 0xb, 0xc, 0xd, 0xe, 0xf, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0xa, 0xb, 0xc, 0xd, 0xe, 0xf, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+.byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
+
+.text
+.p2align 4
 .globl SYM(vjson_unescape_i686)
 HIDDEN(vjson_unescape_i686)
 FUNCTION(vjson_unescape_i686)
 SYM(vjson_unescape_i686):
-    sub esp, 44
+    sub esp, 76
     mov dword ptr [esp + 0], ebx
     mov dword ptr [esp + 4], esi
     mov dword ptr [esp + 8], edi
@@ -489,12 +3093,12 @@ Ltable_vjson_unescape_i686_here:
     pop ebx
 .set Ltable_vjson_unescape_i686_offset, Ltable_vjson_unescape_i686 - Ltable_vjson_unescape_i686_here
     add ebx, offset Ltable_vjson_unescape_i686_offset
-    mov edx, dword ptr [esp + 48]
+    mov edx, dword ptr [esp + 80]
     mov dword ptr [esp + 16], edx
-    mov esi, dword ptr [esp + 52]
-    mov edx, dword ptr [esp + 56]
+    mov esi, dword ptr [esp + 84]
+    mov edx, dword ptr [esp + 88]
     mov dword ptr [esp + 20], edx
-    mov edx, dword ptr [esp + 56]
+    mov edx, dword ptr [esp + 88]
     mov dword ptr [esp + 28], edx
     mov edx, 0
     mov ecx, edx
@@ -1101,7 +3705,7 @@ Lvjson_unescape_i686_1:
     mov esi, dword ptr [esp + 4]
     mov edi, dword ptr [esp + 8]
     mov ebp, dword ptr [esp + 12]
-    add esp, 44
+    add esp, 76
     ret
 .p2align 6
 Ltable_vjson_unescape_i686:

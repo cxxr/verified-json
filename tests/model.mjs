@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 
 const dir = process.argv[2];
-const SLOTS = 32, WINDOW = 256, BASE = 1024;
+const LOCALS = 20, SLOTS = 32, WINDOW = 256, BASE = 1024;
 const module = new WebAssembly.Module(readFileSync(`${dir}/wasm_cases.wasm`));
 const exports = new WebAssembly.Instance(module).exports;
 const labels = readFileSync(`${dir}/wasm.txt`, "utf8").split("\n");
@@ -19,11 +19,11 @@ for (let n = 0; n < count && failures < 10; n++) {
   const which = view.getUint32(at, true);
   const taken = view.getUint32(at + 4, true);
   const slot = (start, i) => view.getUint32(start + 8 * i, true);
-  const before = Array.from({ length: 12 }, (_, i) => slot(at + 8, i) | 0);
+  const before = Array.from({ length: LOCALS }, (_, i) => slot(at + 8, i) | 0);
   const memBefore = file.subarray(at + 8 + 16 * SLOTS, at + 8 + 16 * SLOTS + WINDOW);
   const memAfter = file.subarray(at + 8 + 16 * SLOTS + WINDOW, at + record);
   const fail = (what) => { failures++; console.error(`${labels[which]}\n  ${what}`); };
-  for (let l = 0; l < 12; l++) {
+  for (let l = 0; l < LOCALS; l++) {
     memory.set(memBefore, BASE);
     const got = exports[`c${which}_${l}`](...before) >>> 0;
     const want = slot(at + 8 + 8 * SLOTS, l);

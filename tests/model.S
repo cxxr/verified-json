@@ -32,6 +32,9 @@
   ldp x12, x13, [x28, #96]
   ldp x14, x15, [x28, #112]
   ldp x16, x17, [x28, #128]
+  .irp i, 16, 17, 18, 19, 20, 21, 22, 23
+  ldr s\i, [x28, #8 * \i + 16]
+  .endr
 .endm
 .macro LEAVE
   stp x0, x1, [x28, #0]
@@ -43,6 +46,9 @@
   stp x12, x13, [x28, #96]
   stp x14, x15, [x28, #112]
   stp x16, x17, [x28, #128]
+  .irp i, 16, 17, 18, 19, 20, 21, 22, 23
+  str s\i, [x28, #8 * \i + 16]
+  .endr
   stp x27, x26, [x28, #256]
   ldp x19, x20, [sp, #16]
   ldp x21, x22, [sp, #32]
@@ -71,10 +77,9 @@
   push r14
   push r15
   mov r15, rdi
-  movq xmm0, qword ptr [r15 + 128]
-  movq xmm1, qword ptr [r15 + 136]
-  movq xmm2, qword ptr [r15 + 144]
-  movq xmm3, qword ptr [r15 + 152]
+  .irp i, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
+  movq xmm\i, qword ptr [r15 + 128 + 8 * \i]
+  .endr
   mov rax, [r15]
   mov rcx, [r15 + 8]
   mov rdx, [r15 + 16]
@@ -101,10 +106,9 @@
   mov [r15 + 80], r10
   mov [r15 + 88], r11
   mov [r15 + 96], r12
-  movq qword ptr [r15 + 128], xmm0
-  movq qword ptr [r15 + 136], xmm1
-  movq qword ptr [r15 + 144], xmm2
-  movq qword ptr [r15 + 152], xmm3
+  .irp i, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
+  movq qword ptr [r15 + 128 + 8 * \i], xmm\i
+  .endr
   mov [r15 + 256], r14
   mov [r15 + 264], r13
   pop r15
@@ -131,10 +135,9 @@
 .macro ENTER
   push {r4-r11, lr}
   mov lr, r0
-  vldr d0, [lr, #128]
-  vldr d1, [lr, #136]
-  vldr d2, [lr, #144]
-  vldr d3, [lr, #152]
+  .irp i, 0, 1, 2, 3, 4, 5, 6, 7
+  vldr d\i, [lr, #128 + 8 * \i]
+  .endr
   .irp i, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
   ldr r\i, [lr, #8 * \i]
   .endr
@@ -143,10 +146,9 @@
   .irp i, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
   str r\i, [lr, #8 * \i]
   .endr
-  vstr d0, [lr, #128]
-  vstr d1, [lr, #136]
-  vstr d2, [lr, #144]
-  vstr d3, [lr, #152]
+  .irp i, 0, 1, 2, 3, 4, 5, 6, 7
+  vstr d\i, [lr, #128 + 8 * \i]
+  .endr
   pop {r4-r11, pc}
 .endm
 .macro SET_IF value

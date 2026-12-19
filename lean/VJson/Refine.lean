@@ -1,5 +1,5 @@
 import VJson.Contract
-import VJson.Core.UnescapeProof
+import VJson.Core.StrictProof
 import VJson.Lower
 
 /-! How a target's flat memory represents the portable program's three
@@ -187,6 +187,13 @@ theorem parseOK (h : MemRel L m₀ src tab size out m) {cap : Nat} (hs : size = 
     (hr : ParseResult src cap (L.before m₀) out r) : ParseOK src cap m₀ m L.out.base r := by
   rcases hr with ⟨h1, t, h2, h3, h4, h5, h6⟩ | h' | h'
   · exact .inl ⟨h1, t, h2, h3, h4, h.tape h5 (by omega), fun n a b => (h.out n (by omega)).trans (h6 n a)⟩
+  · exact .inr (.inl h')
+  · exact .inr (.inr h')
+
+theorem strictOK (h : MemRel L m₀ src tab size out m) {cap : Nat} (hs : size = 8 * cap) {r : BitVec 32}
+    (hr : StrictResult src cap out r) : StrictOK src cap m L.out.base r := by
+  rcases hr with ⟨h1, t, h2, h3, h4, h5, h6⟩ | h' | h'
+  · exact .inl ⟨h1, t, h2, h3, h4, h.tape h5 (by omega), h6⟩
   · exact .inr (.inl h')
   · exact .inr (.inr h')
 

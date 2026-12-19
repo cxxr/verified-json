@@ -15,7 +15,7 @@ import VJson.Mem
 
 namespace VJson.Wasm
 
-abbrev Local := Fin 12
+abbrev Local := Fin 20
 
 structure State where
   l : Local → BitVec 32
@@ -168,15 +168,16 @@ def section' (id : UInt8) (content : List UInt8) : List UInt8 := id :: uleb cont
 def name (s : String) : List UInt8 := uleb s.utf8ByteSize ++ s.toUTF8.toList
 def i32 : UInt8 := 0x7F
 
-/-- The module: one type per function, one exported memory, and the tables as data. -/
+/-- The module: the types in use, the functions, one exported memory, and the tables as data. -/
 def encodeModule (fs : List Func) : List UInt8 :=
   let placed := tableOffsets fs 0
+  let types := (fs.map (·.params)).eraseDups
   let code := placed.map fun (f, a) =>
-    let c := vec [uleb (12 - f.params) ++ [i32]] ++ (body f a).flatMap Code.bytes
+    let c := vec [uleb (20 - f.params) ++ [i32]] ++ (body f a).flatMap Code.bytes
     uleb c.length ++ c
   [0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00] ++
-  section' 1 (vec (fs.map fun f => 0x60 :: vec (List.replicate f.params [i32]) ++ vec [[i32]])) ++
-  section' 3 (vec ((List.range fs.length).map uleb)) ++
+  section' 1 (vec (types.map fun params => 0x60 :: vec (List.replicate params [i32]) ++ vec [[i32]])) ++
+  section' 3 (vec (fs.map fun f => uleb (types.idxOf f.params))) ++
   section' 5 (vec [0x00 :: uleb 1]) ++
   section' 7 (vec ((name "memory" ++ [0x02, 0x00]) :: fs.zipIdx.map fun (f, i) => name f.name ++ 0x00 :: uleb i)) ++
   section' 10 (vec code) ++
@@ -202,7 +203,7 @@ def printModule (fs : List Func) : String :=
      "  (memory (export \"memory\") 1)"] ++
     placed.flatMap (fun (f, a) =>
       [s!"  (func (export \"{f.name}\") (param{String.join (List.replicate f.params " i32")}) (result i32)",
-       s!"    (local{String.join (List.replicate (12 - f.params) " i32")})"] ++
+       s!"    (local{String.join (List.replicate (20 - f.params) " i32")})"] ++
       indent ((body f a).dropLast) 2 ++ ["  )"]) ++
     placed.map (fun (f, a) => s!"  (data (i32.const {a}) \"{escaped f.table}\")") ++ [")", ""])
 

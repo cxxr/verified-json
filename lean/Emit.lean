@@ -19,20 +19,29 @@ def header (arch : String) : String :=
 def footer : String :=
   "#if defined(__linux__) && defined(__ELF__)\n.section .note.GNU-stack,\"\",%progbits\n#endif\n#endif\n"
 
+/-- The TypeScript wrapper puts its buffers from this address on (`HEAP` in `index.ts`). -/
+def wasmHeap : Nat := 8192
+
 def main (args : List String) : IO Unit := do
   let dir := args.headD "../asm"
   IO.FS.createDirAll dir
   IO.FS.writeFile s!"{dir}/aarch64.S" <| header "aarch64" ++
     Arm.printFunction "vjson_parse_aarch64" Arm.parse parseTable ++ "\n" ++
+    Arm.printFunction "vjson_parse_strict_aarch64" Arm.strict strictTable ++ "\n" ++
     Arm.printFunction "vjson_unescape_aarch64" Arm.unescape unescapeTable ++ "\n" ++ footer
   IO.FS.writeFile s!"{dir}/x86_64.S" <| header "x86_64" ++ ".intel_syntax noprefix\n" ++
     X86.printFunction "vjson_parse_x86_64" X86.parse parseTable ++ "\n" ++
+    X86.printFunction "vjson_parse_strict_x86_64" X86.strict strictTable ++ "\n" ++
     X86.printFunction "vjson_unescape_x86_64" X86.unescape unescapeTable ++ "\n" ++ footer
   IO.FS.writeFile s!"{dir}/armv7.S" <| header "arm" ++ ".syntax unified\n.arm\n.fpu vfp\n" ++
     Arm32.printFunction "vjson_parse_armv7" Arm32.parse parseTable ++ "\n" ++
+    Arm32.printFunction "vjson_parse_strict_armv7" Arm32.strict strictTable ++ "\n" ++
     Arm32.printFunction "vjson_unescape_armv7" Arm32.unescape unescapeTable ++ "\n" ++ footer
   IO.FS.writeFile s!"{dir}/i686.S" <| header "i386" ++ ".intel_syntax noprefix\n" ++
     X86_32.printFunction "vjson_parse_i686" X86_32.parse parseTable ++ "\n" ++
+    X86_32.printFunction "vjson_parse_strict_i686" X86_32.strict strictTable ++ "\n" ++
     X86_32.printFunction "vjson_unescape_i686" X86_32.unescape unescapeTable ++ "\n" ++ footer
+  let tables := (Wasm.funcs.map (·.table.length)).sum
+  if tables > wasmHeap then throw (IO.userError s!"the tables take {tables} bytes, more than HEAP in typescript/src/index.ts")
   IO.FS.writeFile s!"{dir}/vjson.wat" (Wasm.printModule Wasm.funcs)
   IO.FS.writeBinFile s!"{dir}/vjson.wasm" ⟨(Wasm.encodeModule Wasm.funcs).toArray⟩

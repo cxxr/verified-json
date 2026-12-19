@@ -6,7 +6,8 @@ import VJson.Print
   ARMv7-A (A32 encoding) subset model and printer (TRUSTED).
 
   `r` holds r0–r15 and `d` the VFP registers d0–d15, each as a low and a high
-  word. `confined` rules out any use of sp, lr, pc and d4–d15.
+  word, which are also called s0–s31. `confined` rules out any use of sp, lr,
+  pc and d8–d15.
 -/
 
 namespace VJson.Arm32
@@ -48,6 +49,10 @@ inductive Instr where
   | save (d : Fin 16) (n m : Reg)
   /-- `vmov rn, rm, dd` (`n ≠ m`) -/
   | restore (n m : Reg) (d : Fin 16)
+  /-- `vmov s(2d + h), rn`: `h` picks the low or the high word of `d` -/
+  | park (d : Fin 16) (h : Bool) (n : Reg)
+  /-- `vmov rn, s(2d + h)` -/
+  | fetch (n : Reg) (d : Fin 16) (h : Bool)
 
 /-- Unsigned comparisons. -/
 inductive Cond where
@@ -75,6 +80,8 @@ def step : Instr → State → State
   | .strb t n off, s => { s with mem := s.mem.store8 (s.r n + .ofNat 32 off) ((s.r t).setWidth 8) }
   | .save d n m, s => { s with d := fun x => if x = d then (s.r n, s.r m) else s.d x }
   | .restore n m d, s => (s.set n (s.d d).1).set m (s.d d).2
+  | .park d h n, s => { s with d := fun x => if x = d then (if h then ((s.d d).1, s.r n) else (s.r n, (s.d d).2)) else s.d x }
+  | .fetch n d h, s => s.set n (if h then (s.d d).2 else (s.d d).1)
 
 def test : Cond → State → Bool
   | .lt n m, s => decide (s.r n < s.r m)
@@ -92,13 +99,15 @@ def ok (L : Layout 32) : Instr → State → Prop
   | _, _ => True
 
 /-- sp, lr and pc may not even be named, because reading or writing them does
-    more than the model says, and d4–d15 may not be written. -/
+    more than the model says, and d8–d15 may not be written. -/
 def confined : Instr → Bool
   | .movi d _ | .adr d => d.val < 13
   | .mov d n | .addi d n _ | .subi d n _ | .lsl d n _ | .lsr d n _ | .low d n _ | .ldr d n _ | .str d n _ | .strb d n _ => d.val < 13 && n.val < 13
   | .add d n m | .sub d n m | .lea d n m _ | .ldrb d n m => d.val < 13 && n.val < 13 && m.val < 13
-  | .save d n m => d.val < 4 && n.val < 13 && m.val < 13
+  | .save d n m => d.val < 8 && n.val < 13 && m.val < 13
   | .restore n m _ => n.val < 13 && m.val < 13
+  | .park d _ n => d.val < 8 && n.val < 13
+  | .fetch n _ _ => n.val < 13
 
 /-- What every single step of a routine has to respect. -/
 def safe (L : Layout 32) (i : Instr) (s : State) : Prop := ok L i s ∧ confined i = true
@@ -148,6 +157,8 @@ def printInstr (table : String) : Instr → List String
   | .strb t n off => [s!"strb {r t}, [{r n}, #{off}]"]
   | .save d n m => [s!"vmov d{d.val}, {r n}, {r m}"]
   | .restore n m d => [s!"vmov {r n}, {r m}, d{d.val}"]
+  | .park d h n => [s!"vmov s{2 * d.val + h.toNat}, {r n}"]
+  | .fetch n d h => [s!"vmov {r n}, s{2 * d.val + h.toNat}"]
 
 def compare : Cond → String
   | .lt n m => s!"cmp {r n}, {r m}"

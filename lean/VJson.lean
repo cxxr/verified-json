@@ -12,6 +12,10 @@ import VJson.Unescape
 import VJson.Viable
 import VJson.Tape
 import VJson.Outcome
+import VJson.Keys
+import VJson.Dup
+import VJson.KeyFacts
+import VJson.Strict
 import VJson.Utf8
 import VJson.Eval
 import VJson.Core.Isa
@@ -20,6 +24,11 @@ import VJson.Core.Memory
 import VJson.Core.TableProof
 import VJson.Core.ParseProof
 import VJson.Core.UnescapeProof
+import VJson.Core.Rules
+import VJson.Core.StrictCode
+import VJson.Core.StrictText
+import VJson.Core.StrictSort
+import VJson.Core.StrictProof
 import VJson.Lower
 import VJson.Refine
 import VJson.Arm.Isa

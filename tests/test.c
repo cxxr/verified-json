@@ -50,26 +50,34 @@ static void show(const uint8_t *s, size_t n) {
 }
 
 /* Parse with a tape of exactly cap entries, both buffers against a guard page. */
-static int32_t parse_at(const uint8_t *in, size_t n, size_t cap, int low, vjson_entry **tape) {
+typedef int32_t (*parser)(vjson_entry *, size_t, const uint8_t *, size_t);
+static int32_t parse_at(parser f, const uint8_t *in, size_t n, size_t cap, int low, vjson_entry **tape) {
   uint8_t *src = low ? src_arena.data : arena_end(src_arena, n);
   vjson_entry *t = (vjson_entry *)(low ? tape_arena.data : arena_end(tape_arena, cap * sizeof *t));
   memcpy(src, in, n);
   if (n < 4096) read_only(src_arena.data, src_arena.len); /* catch even a write that restores the byte */
-  int32_t r = vjson_parse(t, cap, src, n);
+  int32_t r = f(t, cap, src, n);
   if (n < 4096) read_write(src_arena.data, src_arena.len);
   *tape = t;
   return r;
 }
 
-static int32_t check(const uint8_t *in, size_t n) {
+/* Returns what the parser says with enough room. */
+static int32_t check_with(parser f, parser ref, const char *name, const uint8_t *in, size_t n) {
   vjson_entry *t;
-  int32_t full = ref_parse(want, n, in, n);
-  size_t used = full > 0 ? (size_t)full : 0;
-  size_t caps[] = {n, used, used ? used - 1 : 0, n ? rnd() % n : 0};
+  int32_t full = ref(want, n, in, n);
+  /* the smallest capacity that gives the full answer, and one less */
+  size_t lo = 0, hi = n;
+  while (lo < hi && n < 4096) {
+    size_t mid = lo + (hi - lo) / 2;
+    if (ref(want, mid, in, n) == full) hi = mid;
+    else lo = mid + 1;
+  }
+  size_t caps[] = {n, hi, hi ? hi - 1 : 0, n ? rnd() % n : 0};
   for (int i = 0; i < 4; i++) {
-    int32_t w = i ? ref_parse(want, caps[i], in, n) : full;
-    int32_t r = parse_at(in, n, caps[i], i & 1, &t);
-    CHECK(r == w, "cap=%zu got %d want %d", caps[i], r, w);
+    int32_t w = ref(want, caps[i], in, n);
+    int32_t r = parse_at(f, in, n, caps[i], i & 1, &t);
+    CHECK(r == w, "%s cap=%zu got %d want %d", name, caps[i], r, w);
     if (r != w) show(in, n);
     else if (r > 0) {
       int same = !memcmp(t, want, (size_t)r * sizeof *t);
@@ -80,13 +88,17 @@ static int32_t check(const uint8_t *in, size_t n) {
   CHECK(full != 0 || n == 0, "a tape as long as the input was too short");
   return full;
 }
+static int32_t check(const uint8_t *in, size_t n) {
+  return check_with(vjson_parse_allow_duplicates, ref_parse, "allow_duplicates", in, n);
+}
+static int32_t check_strict(const uint8_t *in, size_t n) { return check_with(vjson_parse, ref_parse_strict, "strict", in, n); }
 
 /* Decode every string on the tape and compare. */
 static void check_strings(const uint8_t *in, size_t n) {
   static vjson_entry tape[1 << 16];
   static uint8_t ref_out[1 << 16];
   if (n >= sizeof ref_out) return;
-  int32_t k = vjson_parse(tape, n, in, n);
+  int32_t k = vjson_parse_allow_duplicates(tape, n, in, n);
   for (int32_t i = 0; i < k; i++) {
     if (in[tape[i].start] != '"') continue;
     size_t len = tape[i].stop - tape[i].start - 2;
@@ -102,18 +114,26 @@ static void check_strings(const uint8_t *in, size_t n) {
 static void accepts(const char *s) {
   int32_t r = check((const uint8_t *)s, strlen(s));
   CHECK(r > 0, "rejected: %s", s);
+  CHECK(check_strict((const uint8_t *)s, strlen(s)) == r, "strict parser rejected: %s", s);
   check_strings((const uint8_t *)s, strlen(s));
 }
 static void rejects(const char *s, size_t offset) {
   int32_t r = check((const uint8_t *)s, strlen(s));
   CHECK(r < 0 && vjson_error_offset(r) == offset, "expected an error at %zu, got %d: %s", offset, r, s);
+  CHECK(check_strict((const uint8_t *)s, strlen(s)) == r, "strict parser disagrees: %s", s);
+}
+static void repeats(const char *s, size_t offset) {
+  int32_t r = check_strict((const uint8_t *)s, strlen(s));
+  CHECK(r < 0 && vjson_error_offset(r) == offset, "expected a repeat at %zu, got %d: %s", offset, r, s);
+  CHECK(check((const uint8_t *)s, strlen(s)) > 0, "a repeat is not a syntax error: %s", s);
 }
 
 static void cases(void) {
   static const char *good[] = {
     "null", "true", "false", "0", "-0", "1", "-1", "10", "0.0", "1.50", "0e0", "1E+9", "1e-9", "-0.1e10",
     "123456789012345678901234567890", "\"\"", "\"a\"", "[]", "{}", " [ ] ", "\t{\n}\r ", "[[]]", "[{}]",
-    "[1,2,3]", "[ 1 , 2 ]", "{\"a\":1}", "{ \"a\" : 1 , \"b\" : [ ] }", "{\"\":{\"\":{}}}", "{\"a\":1,\"a\":2}",
+    "[1,2,3]", "[ 1 , 2 ]", "{\"a\":1}", "{ \"a\" : 1 , \"b\" : [ ] }", "{\"\":{\"\":{}}}", "{\"a\":{\"a\":[{\"a\":1},{\"a\":2}]}}",
+    "{\"a\":\"b\",\"b\":\"a\",\"A\":0,\"\":0,\"aa\":0}", "{\"\\u00e9\":0,\"e\\u0301\":0}", "[\"a\",\"a\"]",
     "[0,-0,1e1,\"x\",null,true,false,[],{}]", "\"\\\"\\\\\\/\\b\\f\\n\\r\\t\"", "\"\\u0000\\u0041\\uFFFF\\uD7FF\\uE000\"",
     "\"\\uD834\\uDD1E\\udbff\\udfff\\ud800\\udc00\"", "\"\x7f\"", "\"\xC2\x80\xDF\xBF\"", "\"\xE0\xA0\x80\xED\x9F\xBF\xEE\x80\x80\xEF\xBF\xBF\"",
     "\"\xF0\x90\x80\x80\xF4\x8F\xBF\xBF\"", "\"\xEF\xBB\xBF\"", "[true]", "[1]\n", "-9.99E-99"};
@@ -131,18 +151,27 @@ static void cases(void) {
     {"\"\xF4\x90\x80\x80\"", 2}, {"\"\xF5\x80\x80\x80\"", 1}, {"\"\xFF\"", 1}, {"\xEF\xBB\xBF{}", 0}, {"\xFE\xFF", 0},
     {"[1]//", 3}, {"/**/1", 0}, {"[1]\f", 3}, {"\v1", 0}, {"\xC2\xA0" "1", 0}, {"\"a\" \"b\"", 4}, {"nullnull", 4}, {"[true false]", 6}};
   for (size_t i = 0; i < sizeof bad / sizeof *bad; i++) rejects(bad[i].s, bad[i].at);
+  static const struct { const char *s; size_t at; } twice[] = {
+    {"{\"a\":1,\"a\":2}", 7}, {"{\"\":1,\"\":2}", 6}, {"{\"a\":1,\"\\u0061\":2}", 7}, {"[{\"b\":{\"x\":0,\"y\":0,\"x\":0}}]", 19},
+    {"{\"b\":1,\"a\":1,\"a\":1,\"b\":1}", 13}, {"{\"a\":[{\"b\":1,\"b\":1}],\"a\":1}", 21}, {"{\"/\":0,\"\\/\":0}", 7},
+    {"{\"\\n\":0,\"\\u000a\":0}", 8}, {"{\"\xC3\xA9\":0,\"\\u00E9\":0}", 8}, {"{\"\xF0\x9F\x98\x80\":0,\"\\ud83d\\uDE00\":0}", 10}};
+  for (size_t i = 0; i < sizeof twice / sizeof *twice; i++) repeats(twice[i].s, twice[i].at);
   /* NUL is not white space and does not end the input. */
   CHECK(check((const uint8_t *)"1\0", 2) == -2, "trailing NUL");
   CHECK(check((const uint8_t *)"\"\0\"", 3) == -2, "NUL in a string");
 }
 
 /* Fast comparison for the exhaustive loops. */
-static void quick(const uint8_t *s, size_t n) {
-  vjson_entry a[16], b[16];
-  int32_t r = vjson_parse(a, 16, s, n), w = ref_parse(b, 16, s, n);
+static void quick_with(parser f, parser ref, const uint8_t *s, size_t n) {
+  vjson_entry a[24], b[24];
+  int32_t r = f(a, 24, s, n), w = ref(b, 24, s, n);
   int same = r == w && (r <= 0 || !memcmp(a, b, (size_t)r * sizeof *a));
   CHECK(same, "got %d want %d", r, w);
   if (!same) show(s, n);
+}
+static void quick(const uint8_t *s, size_t n) {
+  quick_with(vjson_parse_allow_duplicates, ref_parse, s, n);
+  quick_with(vjson_parse, ref_parse_strict, s, n);
 }
 
 static void exhaustive(void) {
@@ -181,6 +210,88 @@ static void exhaustive(void) {
       quick((uint8_t *)s, (size_t)n);
       if (u % 97 == 0 || (u >= 0xD800 && u < 0xDC00)) check_strings((uint8_t *)s, (size_t)n);
     }
+  }
+}
+
+/* Every way to write a character is the same key, and no two characters are. */
+static size_t utf8(uint8_t *d, uint32_t c) {
+  if (c < 0x80) { d[0] = (uint8_t)c; return 1; }
+  size_t more = c < 0x800 ? 1 : c < 0x10000 ? 2 : 3;
+  d[0] = (uint8_t)((0xFF80 >> more) | c >> (6 * more));
+  for (size_t i = 1; i <= more; i++) d[i] = (uint8_t)(0x80 | (c >> (6 * (more - i)) & 0x3F));
+  return more + 1;
+}
+static size_t two_keys(uint8_t *d, const uint8_t *a, size_t na, const uint8_t *b, size_t nb) {
+  uint8_t *p = d;
+  memcpy(p, "{\"", 2); p += 2; memcpy(p, a, na); p += na;
+  memcpy(p, "\":0,\"", 5); p += 5; memcpy(p, b, nb); p += nb;
+  memcpy(p, "\":0}", 4);
+  return (size_t)(p + 4 - d);
+}
+static void spellings(int step) {
+  vjson_entry t[24];
+  for (uint32_t c = 0; c < 0x110000; c += (uint32_t)step) {
+    if (c >= 0xD800 && c < 0xE000) continue;
+    char escape[16];
+    uint8_t raw[4], next[16], doc[64];
+    size_t ne = (size_t)(c < 0x10000 ? snprintf(escape, sizeof escape, "\\u%04x", c)
+                                     : snprintf(escape, sizeof escape, "\\u%04X\\u%04x", 0xD7C0 + (c >> 10), 0xDC00 + (c & 0x3FF)));
+    size_t nr = utf8(raw, c), n;
+    if (c >= 0x20 && c != '"' && c != '\\') {
+      n = two_keys(doc, (uint8_t *)escape, ne, raw, nr);
+      CHECK(vjson_parse(t, 24, doc, n) == -(int32_t)(ne + 6) - 1, "U+%04X and its escape differ", c);
+    }
+    uint32_t other = c ^ (1u << (rnd() % 17));
+    if (other >= 0x110000 || (other >= 0xD800 && other < 0xE000) || other < 0x20 || other == '"' || other == '\\') continue;
+    n = two_keys(doc, (uint8_t *)escape, ne, next, utf8(next, other));
+    CHECK(vjson_parse(t, 24, doc, n) == 5, "U+%04X and U+%04X are the same key", c, other);
+  }
+  /* every three of these as the keys of one object */
+  static const char *word[] = {"", "a", "\\u0061", "b", "ab", "a\\u0062", "aa", "\\\\", "\\u005c", "\\/", "/", "\\t", "\\u0009", "\\\"", "\\u0022", "\\u0000",
+                               "\x7f", "\xC2\x80", "\\u0080", "\xDF\xBF", "\\u07ff", "\xE0\xA0\x80", "\xEF\xBF\xBF", "\\uFFFF", "\xF0\x90\x80\x80", "\\uD800\\uDC00", "\xF4\x8F\xBF\xBF", "\\uDBFF\\uDFFF", "a\xF0\x90\x80\x80"};
+  enum { WORDS = sizeof word / sizeof *word };
+  for (int a = 0; a < WORDS; a++)
+    for (int b = 0; b < WORDS; b++)
+      for (int c = 0; c < WORDS; c++) {
+        char s[80];
+        int n = snprintf(s, sizeof s, "{\"%s\":0,\"%s\":[],\"%s\":{}}", word[a], word[b], word[c]);
+        quick((uint8_t *)s, (size_t)n);
+      }
+}
+
+/* Objects of every size around the powers of two that the sort works in, with
+   few enough names that repeats are common. */
+static void many_keys(int rounds) {
+  static uint8_t buf[1 << 14];
+  for (int i = 0; i < rounds; i++) {
+    size_t n = 0, keys = rnd() % (i % 8 ? 20 : 140), names = 1 + rnd() % (rnd() % 2 ? 1000000 : 4 * keys + 1);
+    int shape = (int)(rnd() % 4);
+    buf[n++] = '{';
+    for (size_t k = 0; k < keys; k++) {
+      unsigned long long v = shape == 0 ? k : shape == 1 ? keys - k : rnd() % names;
+      n += (size_t)snprintf((char *)buf + n, sizeof buf - n, "%s\"%s%llu\":%s", k ? "," : "", shape == 3 ? "a common beginning " : "", v, rnd() % 8 ? "0" : "{\"0\":[1]}");
+    }
+    buf[n++] = '}';
+    check_strict(buf, n);
+  }
+  /* large ones, and the answer known in advance */
+  uint8_t *big = src_arena.data;
+  for (int shape = 0; shape < 3; shape++) {
+    enum { KEYS = 100000 };
+    size_t n = 0, last = 0;
+    big[n++] = '{';
+    for (uint32_t k = 0; k < KEYS; k++) {
+      uint32_t v = shape == 0 ? k : shape == 1 ? KEYS - 1 - k : (uint32_t)(k * 7919ull % KEYS);
+      last = n;
+      n += (size_t)snprintf((char *)big + n, BIG - n, "\"key%06u\":0,", v);
+    }
+    big[n - 1] = '}';
+    vjson_entry *t = (vjson_entry *)tape_arena.data;
+    CHECK(vjson_parse(t, BIG, big, n) == 2 * KEYS + 1, "large object, shape %d", shape);
+    CHECK(vjson_parse(t, 4 * KEYS + 1, big, n) == 2 * KEYS + 1, "large object, least capacity");
+    CHECK(vjson_parse(t, 4 * KEYS, big, n) == 0, "large object, one entry short");
+    memcpy(big + last, big + 1, 11);
+    CHECK(vjson_parse(t, BIG, big, n) == -(int32_t)last - 1, "large object with a repeat, shape %d", shape);
   }
 }
 
@@ -223,6 +334,7 @@ static void random_documents(int rounds) {
     size_t n = (size_t)(gen_p - buf);
     if (n == sizeof buf) continue;
     CHECK(check(buf, n) > 0, "generated document rejected");
+    check_strict(buf, n);
     check_strings(buf, n);
     for (int j = 0; j < 4; j++) {
       size_t at = rnd() % (n + 1), m = n;
@@ -235,6 +347,7 @@ static void random_documents(int rounds) {
       }
       n = m;
       if (check(buf, n) > 0) { valid++; check_strings(buf, n); } else invalid++;
+      check_strict(buf, n);
     }
   }
   printf("random damage: %d still valid, %d rejected\n", valid, invalid);
@@ -286,8 +399,9 @@ static void limits(void) {
   uint8_t *bad = src_arena.data - 1;
   CHECK(vjson_parse((vjson_entry *)bad, SIZE_MAX, bad, VJSON_MAX_INPUT + 1) == VJSON_TOO_LARGE, "parse limit");
   CHECK(vjson_parse((vjson_entry *)bad, SIZE_MAX, bad, SIZE_MAX) == VJSON_TOO_LARGE, "parse SIZE_MAX");
+  CHECK(vjson_parse_allow_duplicates((vjson_entry *)bad, SIZE_MAX, bad, VJSON_MAX_INPUT + 1) == VJSON_TOO_LARGE, "allow_duplicates limit");
   CHECK(vjson_unescape(bad, bad, VJSON_MAX_INPUT + 1) == VJSON_TOO_LARGE, "unescape limit");
-  CHECK(vjson_parse(NULL, 0, NULL, 0) == -1, "empty input");
+  CHECK(vjson_parse(NULL, 0, NULL, 0) == -1 && vjson_parse_allow_duplicates(NULL, 0, NULL, 0) == -1, "empty input");
   CHECK(vjson_unescape(NULL, NULL, 0) == 0, "empty string");
   vjson_entry e;
   CHECK(vjson_parse(&e, SIZE_MAX, (const uint8_t *)"1", 1) == 1, "huge capacity");
@@ -303,6 +417,8 @@ int main(void) {
   limits();
   nesting();
   exhaustive();
+  spellings(quick_run ? 97 : 1);
+  many_keys(quick_run ? 500 : 20000);
   random_documents(quick_run ? 1000 : 20000);
   unescape_garbage(quick_run ? 5000 : 200000);
   if (failures) { fprintf(stderr, "%d failures\n", failures); return 1; }

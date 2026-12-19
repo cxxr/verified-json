@@ -49,6 +49,10 @@ inductive Instr where
   | save (x : Fin 16) (n : Reg)
   /-- `movq r64, xmm` -/
   | restore (d : Reg) (x : Fin 16)
+  /-- `movd xmm, r32`, which clears the rest of the register -/
+  | park (x : Fin 16) (n : Reg)
+  /-- `movd r32, xmm` -/
+  | fetch (d : Reg) (x : Fin 16)
 
 /-- Unsigned comparisons of 32-bit registers. -/
 inductive Cond where
@@ -77,6 +81,8 @@ def step : Instr → State → State
   | .storeb b i off n, s => { s with mem := s.mem.store8 (s.r b + s.r i + .ofNat 64 off) ((s.e n).setWidth 8) }
   | .save x n, s => { s with v := fun y => if y = x then s.r n else s.v y }
   | .restore d x, s => s.set d (s.v x)
+  | .park x n, s => { s with v := fun y => if y = x then (s.e n).setWidth 64 else s.v y }
+  | .fetch d x, s => s.set32 d ((s.v x).setWidth 32)
 
 def test : Cond → State → Bool
   | .lt a b, s => decide (s.e a < s.e b)
@@ -96,8 +102,8 @@ def ok (L : Layout 64) : Instr → State → Prop
 /-- The general register an instruction writes. -/
 def dest : Instr → Option Reg
   | .movi d _ | .mov d _ | .addi d _ | .subi d _ | .add d _ | .sub d _ | .shl d _ | .shr d _ | .low d _ | .lea d
-  | .loadb d _ _ | .load d _ _ _ | .restore d _ => some d
-  | .store .. | .storeb .. | .save .. => none
+  | .loadb d _ _ | .load d _ _ _ | .restore d _ | .fetch d _ => some d
+  | .store .. | .storeb .. | .save .. | .park .. => none
 
 /-- rsp and r13–r15 may never be written, not even for a moment. -/
 def confined (i : Instr) : Bool := match dest i with
@@ -149,6 +155,8 @@ def printInstr (table : String) : Instr → List String
   | .storeb b i off n => [s!"mov byte ptr [{r64 b} + {r64 i} + {off}], {r8 n}"]
   | .save x n => [s!"movq xmm{x.val}, {r64 n}"]
   | .restore d x => [s!"movq {r64 d}, xmm{x.val}"]
+  | .park x n => [s!"movd xmm{x.val}, {r32 n}"]
+  | .fetch d x => [s!"movd {r32 d}, xmm{x.val}"]
 
 def compare : Cond → String
   | .lt a b => s!"cmp {r32 a}, {r32 b}"

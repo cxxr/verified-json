@@ -10,7 +10,7 @@
 #error "vjson does not support Windows yet"
 #endif
 
-/* The ARMv7 routines keep the caller's registers in d0-d3. */
+/* The ARMv7 routines keep values in d0-d7. */
 #if defined(__arm__) && !defined(__ARM_FP)
 #error "vjson requires VFP registers on 32-bit Arm"
 #endif
@@ -20,18 +20,22 @@
 #if defined(__aarch64__)
 #define NAME "aarch64"
 #define PARSE vjson_parse_aarch64
+#define PARSE_STRICT vjson_parse_strict_aarch64
 #define UNESCAPE vjson_unescape_aarch64
 #elif defined(__x86_64__)
 #define NAME "x86_64"
 #define PARSE vjson_parse_x86_64
+#define PARSE_STRICT vjson_parse_strict_x86_64
 #define UNESCAPE vjson_unescape_x86_64
 #elif defined(__arm__)
 #define NAME "armv7"
 #define PARSE vjson_parse_armv7
+#define PARSE_STRICT vjson_parse_strict_armv7
 #define UNESCAPE vjson_unescape_armv7
 #elif defined(__i386__)
 #define NAME "i686"
 #define PARSE vjson_parse_i686
+#define PARSE_STRICT vjson_parse_strict_i686
 #define UNESCAPE vjson_unescape_i686
 #else
 #error "vjson has no implementation for this architecture"
@@ -49,12 +53,22 @@
 
 /* Internal: these need n <= VJSON_MAX_INPUT, which the functions below check. */
 ASM_ABI int32_t PARSE(vjson_entry *tape, const uint8_t *src, uint32_t n, uint32_t capacity);
+ASM_ABI int32_t PARSE_STRICT(vjson_entry *tape, const uint8_t *src, uint32_t n, uint32_t capacity);
 ASM_ABI int32_t UNESCAPE(uint8_t *dst, const uint8_t *src, uint32_t n);
+
+/* No tape is longer than its input (Document.length_le), and no object needs
+   more spare entries than that leaves (Document.spare), so a larger capacity
+   changes nothing. */
+static uint32_t useful(size_t capacity, size_t n) { return (uint32_t)(capacity < n ? capacity : n); }
 
 int32_t vjson_parse(vjson_entry *tape, size_t capacity, const uint8_t *src, size_t n) {
   if (n > VJSON_MAX_INPUT) return VJSON_TOO_LARGE;
-  /* No tape is longer than its input (Document.length_le), so a larger capacity changes nothing. */
-  return PARSE(tape, src, (uint32_t)n, (uint32_t)(capacity < n ? capacity : n));
+  return PARSE_STRICT(tape, src, (uint32_t)n, useful(capacity, n));
+}
+
+int32_t vjson_parse_allow_duplicates(vjson_entry *tape, size_t capacity, const uint8_t *src, size_t n) {
+  if (n > VJSON_MAX_INPUT) return VJSON_TOO_LARGE;
+  return PARSE(tape, src, (uint32_t)n, useful(capacity, n));
 }
 
 int32_t vjson_unescape(uint8_t *dst, const uint8_t *src, size_t n) {

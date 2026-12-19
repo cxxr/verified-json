@@ -3,8 +3,9 @@
 [Quick start](README.md) · [Source map](#source-map) · [The tape](#the-tape) · [Buffer contract](#buffer-contract) · [Proofs](#reading-the-proofs) · [Targets](#target-guide) · [Trust boundary](#trust-boundary) · [Tests](#building-and-testing) · [Performance](#performance)
 
 **Edit the programs in Lean.** [Core/Code.lean](lean/VJson/Core/Code.lean)
-holds the parser and the string decoder, written once for a small portable
-instruction set. Each target translates that set one instruction at a time.
+holds the parser and the string decoder, and
+[Core/StrictCode.lean](lean/VJson/Core/StrictCode.lean) the check for repeated
+keys, written once for a small portable instruction set. Each target translates that set one instruction at a time.
 [Emit.lean](lean/Emit.lean) passes the translated programs to the printers,
 which produce the files in [asm/](asm/).
 
@@ -24,8 +25,10 @@ edit a program and run only `make test`, you may still be testing the old code.
 | Change | Start here | Check alongside it |
 | --- | --- | --- |
 | What counts as JSON, or the tape's meaning | [Spec.lean](lean/VJson/Spec.lean) | [Automaton.lean](lean/VJson/Automaton.lean), [Lexical.lean](lean/VJson/Lexical.lean), [Complete.lean](lean/VJson/Complete.lean), [Sound.lean](lean/VJson/Sound.lean) |
-| What callers are promised | [Contract.lean](lean/VJson/Contract.lean), [Tape.lean](lean/VJson/Tape.lean) | [Viable.lean](lean/VJson/Viable.lean), [Outcome.lean](lean/VJson/Outcome.lean), [Refine.lean](lean/VJson/Refine.lean), the header comments |
+| What a repeated key is | [Keys.lean](lean/VJson/Keys.lean) | [Dup.lean](lean/VJson/Dup.lean), [KeyFacts.lean](lean/VJson/KeyFacts.lean), [Strict.lean](lean/VJson/Strict.lean) |
+| What callers are promised | [Contract.lean](lean/VJson/Contract.lean), [Tape.lean](lean/VJson/Tape.lean) | [Viable.lean](lean/VJson/Viable.lean), [Outcome.lean](lean/VJson/Outcome.lean), [Strict.lean](lean/VJson/Strict.lean), [Refine.lean](lean/VJson/Refine.lean), the header comments |
 | Parser or decoder instructions, lookup tables | [Core/Code.lean](lean/VJson/Core/Code.lean) | [ParseProof.lean](lean/VJson/Core/ParseProof.lean), [UnescapeProof.lean](lean/VJson/Core/UnescapeProof.lean), [TableProof.lean](lean/VJson/Core/TableProof.lean) |
+| The check for repeated keys | [Core/StrictCode.lean](lean/VJson/Core/StrictCode.lean) | [StrictText.lean](lean/VJson/Core/StrictText.lean), [StrictSort.lean](lean/VJson/Core/StrictSort.lean), [StrictProof.lean](lean/VJson/Core/StrictProof.lean) |
 | New portable instruction | [Core/Isa.lean](lean/VJson/Core/Isa.lean) | `lower` and `sound` in every target |
 | How a target spells or executes an instruction | Target `Isa.lean` in the [target guide](#target-guide) | `step`, `ok`, `confined`, `encodable`, printer, [the model tests](#checking-the-instruction-models) |
 | Execution or permission semantics | [Machine.lean](lean/VJson/Machine.lean), [Mem.lean](lean/VJson/Mem.lean) | [Lower.lean](lean/VJson/Lower.lean), [Regression.lean](lean/VJson/Regression.lean) |
@@ -34,7 +37,7 @@ edit a program and run only `make test`, you may still be testing the old code.
 
 ### Changing a program
 
-1. Edit [Core/Code.lean](lean/VJson/Core/Code.lean) and repair its proof. The
+1. Edit the program under [Core/](lean/VJson/Core) and repair its proof. The
    target proofs only need attention if you add an instruction. If you use a
    larger immediate, the `encodable_all` theorems report targets that cannot
    hold it.
@@ -69,6 +72,24 @@ length of the tape. [Invariant.lean](lean/VJson/Invariant.lean) proves that
 these links are intact after every step on every input, so an error can happen
 at any point without leaving anything to unwind.
 
+### Repeated keys
+
+Once the whole input is accepted, `vjson_parse` looks at each object in turn. It
+copies the object's key entries to the unused end of the tape, sorts the copies
+by the text they stand for, and compares neighbours. Equal keys end up side by
+side, so that finds every repeat. Ties keep the order of the input, which is
+how the first repeat is known.
+
+The sort is a merge sort, so the work grows as `n log n` whatever the keys
+are. A hash table would be faster on average, but whoever writes the input could
+make it slow. Keys are compared one character at a time straight from the
+input, reading escapes on the way, so nothing is decoded into a buffer. No
+comparison costs more than the shorter key does.
+
+The copies need two spare tape entries for each key of an object. A key, its
+colon and its value take at least four bytes, plus a comma or bracket, so a tape
+as long as the input always has room. `Document.spare` proves it.
+
 ## Buffer contract
 
 The [C API](include/vjson.h) takes lengths in bytes and tape capacity in
@@ -80,17 +101,25 @@ entries hold links that the parser follows without checking them again.
 
 | Operation on `n` input bytes | Space to reserve | Return value |
 | --- | --- | --- |
-| `vjson_parse(tape, capacity, src, n)` | `capacity` entries of 8 bytes | Entries written if positive, `0` if the tape is too short, `-(offset + 1)` if malformed |
+| `vjson_parse(tape, capacity, src, n)` | `capacity` entries of 8 bytes | Entries on the tape if positive, `0` if it is too short, `-(offset + 1)` if malformed or a key is repeated |
+| `vjson_parse_allow_duplicates(...)` | The same | The same, but a repeated key is no error |
 | `vjson_unescape(dst, src, n)` | `n` bytes | Bytes written |
 
 **Parse.** A capacity of `n` entries always suffices, and then the result is
 never `0`. Real documents usually need fewer than `n / 4`. The bindings try
-`n / 4 + 16` first and `n` if that fails. On success nothing after the last
-entry is written. `vjson_error_offset` gives the offset of the first byte that
-no valid document could have there, or `n` if the input ended too early. Both
-are proven. A result of `0` says nothing about the rest of the input.
+`n / 4 + 64` first and `n` if that fails. What follows the last entry is
+unspecified, because the keys were sorted there. A result of `0` says nothing
+about the rest of the input.
 
-Both functions return `VJSON_TOO_LARGE` for more than `VJSON_MAX_INPUT`
+`vjson_error_offset` gives the offset of the first byte that no valid document
+could have there, or `n` if the input ended too early. If the input is valid
+apart from repeated keys, it is where the first repeated key starts, in the first
+object that has one. To tell the two apart, see whether
+`vjson_parse_allow_duplicates` accepts the input, as the bindings do for their
+error messages. That variant needs no spare entries and writes nothing after
+the last one. All of this is proven.
+
+Every function returns `VJSON_TOO_LARGE` for more than `VJSON_MAX_INPUT`
 (2,147,483,646) bytes, without reading them. The assembly routines and the
 WebAssembly exports behind them don't check this, and need it. They are
 internal. On 32-bit targets a tape can also be too large for the address space:
@@ -117,36 +146,50 @@ the heap. Deep nesting cannot exhaust the call stack.
   An instance that grew past 64 MiB is dropped, because WebAssembly memory
   cannot shrink.
 
-All three reject duplicate keys after decoding escapes, so `"a"` and `"\u0061"`
-are the same key. Python and TypeScript also reject numbers that round to
+All three use `vjson_parse`, so they never see an object that repeats a key and
+don't check again. Python and TypeScript also reject numbers that round to
 infinity.
 
 ## Reading the proofs
 
 Read them from the outside in.
 
-1. **The promise.** `parse_correct` and `unescape_correct` in each target's
-   `Proof.lean` say what holds for any call that satisfies `Call`.
-   [Contract.lean](lean/VJson/Contract.lean) defines the result, `ParseOK` and
-   `UnescapeOK`. [Outcome.lean](lean/VJson/Outcome.lean) proves that `ParseOK`
-   leaves exactly one answer for each input and capacity.
+1. **The promise.** `strict_correct`, `parse_correct` and `unescape_correct` in
+   each target's `Proof.lean` say what holds for any call that satisfies `Call`.
+   The first is `vjson_parse`, the second `vjson_parse_allow_duplicates`.
+   [Contract.lean](lean/VJson/Contract.lean) defines their results, `StrictOK`,
+   `ParseOK` and `UnescapeOK`. [Strict.lean](lean/VJson/Strict.lean) and
+   [Outcome.lean](lean/VJson/Outcome.lean) prove that the first two leave exactly
+   one answer for each input and capacity. `StrictOK.iff` is the short version:
+   with enough room, the result is positive exactly for the documents in which
+   no object repeats a key.
 2. **The meaning.** [Spec.lean](lean/VJson/Spec.lean) defines JSON as grammar
    rules close to those of RFC 8259. Each rule also gives the tape of what it
    describes. `Document src t` says that `src` is a document with tape `t`.
    `Document.wellFormed` in [Tape.lean](lean/VJson/Tape.lean) lists what a
    reader of the tape may rely on, and `Document.utf8` in
    [Utf8.lean](lean/VJson/Utf8.lean) says that documents are valid UTF-8.
+   `Repeats` in [Keys.lean](lean/VJson/Keys.lean) says what a repeated key is.
+   `Document.keys` and `Document.sameText` in [Strict.lean](lean/VJson/Strict.lean)
+   show that this covers every object, and that keys are the same exactly when
+   they decode to the same bytes.
 3. **The mathematics.** [Automaton.lean](lean/VJson/Automaton.lean) is the
    parser as a function on lists. `sound` proves that what it accepts is a
    document. `complete_run` proves that it accepts every document whose tape
    fits. `Document.unique` follows: a document has exactly one tape.
    [Viable.lean](lean/VJson/Viable.lean) proves that whatever a running
    automaton has read can still become a document, by constructing one. That is
-   what makes error offsets exact.
+   what makes error offsets exact. [Dup.lean](lean/VJson/Dup.lean) proves that
+   equal neighbours in sorted order are all the repeats there are, and
+   [KeyFacts.lean](lean/VJson/KeyFacts.lean) bounds how many keys there can be
+   and how long they are together.
 4. **The program.** `parse_runs` in
    [ParseProof.lean](lean/VJson/Core/ParseProof.lean) proves that each turn of
    the portable loop is one step of the automaton, in bounds. `unescape_runs`
-   does the same for the string decoder.
+   does the same for the string decoder. `parseStrict_runs` in
+   [StrictProof.lean](lean/VJson/Core/StrictProof.lean) adds the check for
+   repeated keys, built on `next_runs` (reading a character), `compare_runs`,
+   `mergeLoop_runs` and `sort_runs`.
 5. **The targets.** [Lower.lean](lean/VJson/Lower.lean) proves once that
    translating every instruction correctly translates every program correctly.
    Each target's `sound` supplies that for its instructions.
@@ -173,16 +216,18 @@ no execution.
 
 A step is one modeled instruction or branch.
 
-| Target | Parser, at most | String decoder, at most |
-| --- | --- | --- |
-| x86-64 | 46n + 75 | 99n + 20 |
-| WebAssembly | 46n + 60 | 99n + 5 |
-| AArch64 | 92n + 118 | 198n + 8 |
-| ARMv7 | 92n + 126 | 198n + 16 |
-| i686 | 230n + 309 | 495n + 34 |
+| Target | `vjson_parse`, at most | Allowing duplicates | String decoder |
+| --- | --- | --- | --- |
+| x86-64 | S(n) + 17 | 46n + 75 | 99n + 20 |
+| WebAssembly | S(n) + 2 | 46n + 60 | 99n + 5 |
+| AArch64 | 2 S(n) + 2 | 92n + 118 | 198n + 8 |
+| ARMv7 | 2 S(n) + 10 | 92n + 126 | 198n + 16 |
+| i686 | 5 S(n) + 19 | 230n + 309 | 495n + 34 |
 
-These are proof bounds, not measurements. They show that no input takes
-more than linear time.
+S(n) is `strictSteps` in Lean: `(56 (log₂ n + 2) + 63) n + 60`, with the
+logarithm rounded down. These are proof bounds, not measurements. They show that
+no input takes longer than that, not how long a typical one takes. On random
+objects the largest share of S(n) used was about a quarter.
 
 ## Target guide
 
@@ -190,27 +235,30 @@ All native targets require little-endian byte order. Each has one
 implementation, so there is no CPU detection. `vjson_impl()`, `vjson.Impl()` in
 Go and `vjson.impl()` in Python return its name.
 
-| Target | Symbols after `vjson_parse_` or `vjson_unescape_` | Lean namespace |
+| Target | Symbols after `vjson_parse_strict_`, `vjson_parse_` or `vjson_unescape_` | Lean namespace |
 | --- | --- | --- |
 | [AArch64](lean/VJson/Arm/Code.lean) | `aarch64` | `VJson.Arm` |
 | [ARMv7-A](lean/VJson/Arm32/Code.lean) | `armv7` | `VJson.Arm32` |
 | [x86-64](lean/VJson/X86/Code.lean) | `x86_64` | `VJson.X86` |
 | [i686](lean/VJson/X86_32/Code.lean) | `i686` | `VJson.X86_32` |
-| [WebAssembly](lean/VJson/Wasm/Code.lean) | exports `parse` and `unescape` | `VJson.Wasm` |
+| [WebAssembly](lean/VJson/Wasm/Code.lean) | exports `parse_strict`, `parse` and `unescape` | `VJson.Wasm` |
 
-- **AArch64.** Writes only x0–x13, all caller-saved, and never uses the stack.
+- **AArch64.** Writes only x0–x13 and v16–v23, all caller-saved, and never uses
+  the stack.
 - **ARMv7-A.** A32 code for systems with VFP registers. It borrows r4–r11 and
-  keeps the caller's values in d0–d3, so it never uses the stack.
+  keeps the caller's values in d0–d3 and its own in d4–d7, so it never uses the
+  stack.
 - **x86-64.** System V arguments. It borrows rbx, rbp and r12 and keeps the
-  caller's values in xmm0–xmm2, so it never reads or writes the stack.
+  caller's values in xmm0–xmm2 and its own in xmm3–xmm10, so it never reads or
+  writes the stack.
 - **i686.** Integer instructions only. Most portable registers live in a
-  44-byte stack frame, and are only written at or above the stack pointer. Both
-  buffers must be disjoint from the 48 bytes below the stack pointer at entry,
+  76-byte stack frame, and are only written at or above the stack pointer. Both
+  buffers must be disjoint from the 80 bytes below the stack pointer at entry,
   the return address and the arguments.
 - **WebAssembly.** The emitter writes the binary module directly.
   [vjson.wat](asm/vjson.wat) is the same module as text, and `make check-wat`
   checks that another assembler turns it into the same bytes. The tables occupy
-  the first 3,648 bytes of memory.
+  the first 7,296 bytes of memory.
 
 ## Trust boundary
 
@@ -233,13 +281,13 @@ wherever the buffers are. For kernel replay of all modules, run
 
 `make model-vectors` uses the models to predict what instructions do.
 `make test-model` runs the real ones and compares every register and every byte
-of memory. For each target there are about 20,000 random machine states. They
+of memory. For each target there are 21,000 to 26,000 random machine states. They
 cover every instruction and comparison in the shipped programs, about 250
 random variants, and 150 random programs with branches and loops.
 
 The predictions come from an interpreter that
 [Eval.lean](lean/VJson/Eval.lean) proves equivalent to `Exec`, so the tests
-exercise the semantics the theorems use. Nine deliberate mistakes in the models
+exercise the semantics the theorems use. Eleven deliberate mistakes in the models
 and printers, such as a swapped operand or a missing shift mask, were all
 caught.
 
@@ -294,8 +342,10 @@ TypeScript package on Linux and Windows.
   parser](tests/ref.h) on result, error offset and tape. It covers every byte
   value at every position of five documents, every two-byte UTF-8 prefix,
   every `\u` escape, 100,000 random and damaged documents, and nesting a
-  million levels deep, both intact and broken. Each runs with several tape
-  sizes. Buffers sit against inaccessible pages, and the source is read-only.
+  million levels deep, both intact and broken. For repeated keys it covers every
+  Unicode character against its escaped form, every triple of 29 awkward keys,
+  20,000 objects of up to 140 keys, and objects of 100,000 keys. Each runs with
+  several tape sizes, including the smallest that is enough. Buffers sit against inaccessible pages, and the source is read-only.
 - [Go tests](go/vjson_test.go) compare with `encoding/json`, and include a fuzz
   target. [Python tests](python/tests/test_vjson.py) compare with `json`, and
   cover leaks and callbacks that change the input.
@@ -308,12 +358,16 @@ TypeScript package on Linux and Windows.
 Measured on an Apple M5 Pro. This version is plain scalar code. The C column
 is the [reference parser](tests/ref.h) from the tests, compiled with `-O2`.
 
-| Document, about 4 KiB | vjson, GB/s | C reference, GB/s |
-| --- | ---: | ---: |
-| Records | 1.19 | 1.31 |
-| Numbers | 1.29 | 1.06 |
-| English prose | 0.76 | 1.92 |
-| Multilingual text | 1.13 | 2.39 |
+| Document, about 4 KiB | `vjson_parse`, GB/s | Allowing duplicates, GB/s | C reference, GB/s |
+| --- | ---: | ---: | ---: |
+| Records | 0.68 | 1.17 | 1.34 |
+| Numbers | 1.20 | 1.28 | 1.07 |
+| English prose | 0.70 | 0.77 | 1.89 |
+| Multilingual text | 1.20 | 1.19 | 2.19 |
+
+The reference allows duplicates too. Looking for them costs the most on small
+objects with short values, as in the records. A single object with 60,000 keys
+that all begin alike, about 1 MB, still ran at 0.10 GB/s.
 
 Long strings are the weak spot, because every byte waits for the lookup
 before it. The best next step is a portable instruction that skips ordinary
@@ -324,10 +378,10 @@ The packages also build objects. These runs parse about 100 KB of records.
 
 | Package | vjson, MB/s | Built-in, MB/s |
 | --- | ---: | ---: |
-| Go, `encoding/json` 1.27 | 266 | 105 |
-| Python 3.15, `json` | 282 | 316 |
-| TypeScript on Node 26, `JSON.parse` | 284 | 670 |
+| Go, `encoding/json` 1.27 | 244 | 102 |
+| Python 3.15, `json` | 232 | 276 |
+| TypeScript on Node 26, `JSON.parse` | 201 | 670 |
 
-On prose, Python reached 616 MB/s against 1,602 for `json`, and TypeScript 598
-against 2,913 for `JSON.parse`. On short multilingual and escape-heavy
+None of the built-in parsers rejects repeated keys. On prose, Python reached 678
+MB/s against 1,547 for `json`, and TypeScript 537 against 2,925 for `JSON.parse`. On short multilingual and escape-heavy
 documents, TypeScript was 8 to 9 times slower than `JSON.parse`.

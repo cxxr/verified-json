@@ -19,7 +19,6 @@ static module_state *get_state(PyObject *module) {
 typedef struct {
   PyObject *box;
   PyObject *key; /* the key waiting for its value, or NULL */
-  uint32_t key_start;
   uint32_t end; /* tape index just past the contents */
 } frame;
 
@@ -91,13 +90,8 @@ static PyObject *make_value(builder *b, vjson_entry e) {
 static int attach(builder *b, PyObject *value) {
   frame *f = &b->stack[b->depth - 1];
   if (f->key == NULL) return PyList_Append(f->box, value);
-  Py_ssize_t before = PyDict_GET_SIZE(f->box);
   int r = PyDict_SetItem(f->box, f->key, value);
   Py_CLEAR(f->key);
-  if (r == 0 && PyDict_GET_SIZE(f->box) == before) {
-    fail(b->error, "duplicate object key", f->key_start);
-    return -1;
-  }
   return r;
 }
 
@@ -109,7 +103,7 @@ static int push(builder *b, PyObject *box, uint32_t end) {
     b->stack = stack;
     b->room = room;
   }
-  b->stack[b->depth++] = (frame){Py_NewRef(box), NULL, 0, end};
+  b->stack[b->depth++] = (frame){Py_NewRef(box), NULL, end};
   return 0;
 }
 
@@ -119,7 +113,8 @@ static void pop(builder *b) {
   Py_DECREF(f->box);
 }
 
-/* Walk the tape once. Nesting lives in b->stack, not in C recursion. */
+/* Walk the tape once. Nesting lives in b->stack, not in C recursion. The parser
+   has already rejected objects that repeat a key. */
 static PyObject *build(builder *b, const vjson_entry *tape, uint32_t count) {
   PyObject *root = NULL;
   for (uint32_t i = 0; i < count; i++) {
@@ -127,7 +122,6 @@ static PyObject *build(builder *b, const vjson_entry *tape, uint32_t count) {
     frame *f = b->depth ? &b->stack[b->depth - 1] : NULL;
     if (f != NULL && f->key == NULL && PyDict_CheckExact(f->box)) {
       f->key = make_string(b, tape[i]);
-      f->key_start = tape[i].start;
       if (f->key == NULL) goto error;
       continue;
     }
@@ -189,7 +183,7 @@ static PyObject *vjson_py_loads(PyObject *module, PyObject *args, PyObject *kwar
   }
 
   /* Most documents need far fewer entries than bytes. */
-  size_t size = (size_t)n, capacity = size / 4 + 16;
+  size_t size = (size_t)n, capacity = size / 4 + 64;
   if (size > VJSON_MAX_INPUT) {
     PyErr_SetString(b.error, "input is too large");
     goto done;
@@ -201,11 +195,15 @@ static PyObject *vjson_py_loads(PyObject *module, PyObject *args, PyObject *kwar
     PyMem_Free(tape);
     tape = PyMem_New(vjson_entry, size);
     if (tape == NULL) { PyErr_NoMemory(); goto done; }
-    r = run_parse(tape, size, b.src, size);
+    capacity = size;
+    r = run_parse(tape, capacity, b.src, size);
   }
   if (r <= 0) { /* not zero: a tape as long as the input is never too short */
     size_t at = vjson_error_offset(r);
-    fail(b.error, at == size ? "unexpected end of JSON" : "invalid JSON", at);
+    const char *message = "invalid JSON";
+    if (at == size) message = "unexpected end of JSON";
+    else if (b.src[at] == '"' && vjson_parse_allow_duplicates(tape, capacity, b.src, size) > 0) message = "duplicate object key";
+    fail(b.error, message, at);
     goto done;
   }
   b.scratch = PyMem_Malloc(size + 1);

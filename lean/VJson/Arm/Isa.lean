@@ -5,6 +5,7 @@ import VJson.Print
 /-
   AArch64 subset model and printer (TRUSTED).
 
+  `s` holds the low words of the vector registers v0–v31.
   `x` holds the 64-bit registers. An instruction that names a `w` register
   works on its low 32 bits and clears the high 32 when it writes one.
 -/
@@ -15,6 +16,7 @@ abbrev Reg := Fin 32
 
 structure State where
   x : Reg → BitVec 64
+  s : Fin 32 → BitVec 32
   mem : Mem 64
   /-- address of the function's table -/
   table : BitVec 64
@@ -50,6 +52,10 @@ inductive Instr where
   | str (t n : Reg) (off : Nat)
   /-- `strb wt, [xn, #off]` -/
   | strb (t n : Reg) (off : Nat)
+  /-- `fmov sv, wn` -/
+  | park (v : Fin 32) (n : Reg)
+  /-- `fmov wd, sv` -/
+  | fetch (d : Reg) (v : Fin 32)
 
 /-- Unsigned comparisons of `w` registers. -/
 inductive Cond where
@@ -80,6 +86,8 @@ def step : Instr → State → State
   | .ldr d n off, s => s.setW d (s.mem.load32 (s.x n + .ofNat 64 off))
   | .str t n off, s => { s with mem := s.mem.store32 (s.x n + .ofNat 64 off) (s.w t) }
   | .strb t n off, s => { s with mem := s.mem.store8 (s.x n + .ofNat 64 off) ((s.w t).setWidth 8) }
+  | .park v n, s => { s with s := fun u => if u = v then s.w n else s.s u }
+  | .fetch d v, s => s.setW d (s.s v)
 
 def test : Cond → State → Bool
   | .lt n m, s => decide (s.w n < s.w m)
@@ -99,14 +107,16 @@ def ok (L : Layout 64) : Instr → State → Prop
 /-- The register an instruction writes. Number 31 would mean sp or xzr. -/
 def dest : Instr → Option Reg
   | .movi d _ | .mov d _ | .addi d _ _ | .subi d _ _ | .add d _ _ | .sub d _ _ | .lsl d _ _ | .lsr d _ _
-  | .low d _ _ | .adr d | .lea d _ _ _ | .ldrb d _ _ | .ldr d _ _ => some d
-  | .str .. | .strb .. => none
+  | .low d _ _ | .adr d | .lea d _ _ _ | .ldrb d _ _ | .ldr d _ _ | .fetch d _ => some d
+  | .str .. | .strb .. | .park .. => none
 
 /-- Only x0–x17 may ever be written: not the platform register x18, the
-    callee-saved x19–x28, the frame pointer, the link register or sp. -/
-def confined (i : Instr) : Bool := match dest i with
-  | some d => d.val < 18
-  | none => true
+    callee-saved x19–x28, the frame pointer, the link register or sp. Of the
+    vector registers only v16–v31, which are all caller-saved. -/
+def confined (i : Instr) : Bool := match i, dest i with
+  | .park v _, _ => 16 ≤ v.val
+  | _, some d => d.val < 18
+  | _, none => true
 
 /-- What every single step of a routine has to respect. -/
 def safe (L : Layout 64) (i : Instr) (s : State) : Prop := ok L i s ∧ confined i = true
@@ -149,6 +159,8 @@ def printInstr (table : String) : Instr → List String
   | .ldr d n off => [s!"ldr {w d}, [{x n}, #{off}]"]
   | .str t n off => [s!"str {w t}, [{x n}, #{off}]"]
   | .strb t n off => [s!"strb {w t}, [{x n}, #{off}]"]
+  | .park v n => [s!"fmov s{v.val}, {w n}"]
+  | .fetch d v => [s!"fmov {w d}, s{v.val}"]
 
 def compare : Cond → String
   | .lt n m => s!"cmp {w n}, {w m}"

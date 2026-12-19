@@ -2,6 +2,7 @@
    none of the automaton, tables or parent links of the proven parser. */
 #include <stddef.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 #include "vjson.h"
 
@@ -141,4 +142,33 @@ __attribute__((unused)) static size_t ref_unescape(uint8_t *d, const uint8_t *s,
     }
   }
   return (size_t)(o - d);
+}
+
+/* The strict parser: compare every pair of keys of every object, in order. */
+__attribute__((unused)) static int32_t ref_parse_strict(vjson_entry *t, size_t cap, const uint8_t *s, size_t n) {
+  int32_t r = ref_parse(t, cap, s, n);
+  for (int32_t j = 0; j < r; j++) {
+    if (s[t[j].start] != '{') continue;
+    size_t keys = 0, total = 0, repeat = 0;
+    for (uint32_t i = j + 1, next; i < t[j].stop; i = next) {
+      next = strchr("[{", s[t[i + 1].start]) ? t[i + 1].stop : i + 2;
+      total += t[i].stop - t[i].start;
+      keys++;
+    }
+    if ((size_t)r + 2 * keys > cap) return 0;
+    uint8_t *text = malloc(total + 1), *p = text;
+    size_t *length = malloc((keys + 1) * sizeof *length), k = 0;
+    for (uint32_t i = j + 1, next; i < t[j].stop && !repeat; i = next, k++) {
+      next = strchr("[{", s[t[i + 1].start]) ? t[i + 1].stop : i + 2;
+      length[k] = ref_unescape(p, s + t[i].start + 1, t[i].stop - t[i].start - 2);
+      const uint8_t *q = text;
+      for (size_t e = 0; e < k && !repeat; q += length[e++])
+        if (length[e] == length[k] && !memcmp(q, p, length[k])) repeat = t[i].start; /* never 0 */
+      p += length[k];
+    }
+    free(length);
+    free(text);
+    if (repeat) return -(int32_t)repeat - 1;
+  }
+  return r;
 }
