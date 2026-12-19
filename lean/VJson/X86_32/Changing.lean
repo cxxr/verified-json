@@ -17,11 +17,13 @@ noncomputable def input (L : Layout 32) : Isa.Swaps isa (Mem 32) where
 theorem quiet (v : L.Valid) (i : Instr) (t : State) (h : ok L.blind i t) (a : Mem 32) :
     ok L i ((input L).sw a t) ∧ ∃ b, step i ((input L).sw a t) = (input L).sw b (step i t) := by
   cases i with
-  | loadb d b i => exact ⟨(blind_read (by decide) h).1, a, congrArg (fun x : Byte => (input L).sw a (t.set d (x.setWidth 32))) (over_load8 v h)⟩
-  | load d b off => exact ⟨(blind_read (by decide) h).1, a, congrArg (fun x => (input L).sw a (t.set d x)) (over_load32 v h)⟩
+  | loadb d b i => exact ⟨⟨(blind_read (by decide) h.1).1, h.2⟩, a, congrArg (fun x : Byte => (input L).sw a (t.set d (x.setWidth 32))) (over_load8 v h.1)⟩
+  | load d b off => exact ⟨⟨(blind_read (by decide) h.1).1, h.2⟩, a, congrArg (fun x => (input L).sw a (t.set d x)) (over_load32 v h.1)⟩
   | store b off n => obtain ⟨c, e⟩ := over_store32 (L := L) a t.mem (t.r b + .ofNat 32 off) (t.r n); exact ⟨h, c, congrArg (fun m => { t with mem := m }) e⟩
   | storeb b off n => obtain ⟨c, e⟩ := over_store8 (L := L) a t.mem (t.r b + .ofNat 32 off) ((t.r n).setWidth 8); exact ⟨h, c, congrArg (fun m => { t with mem := m }) e⟩
   | getTable d => obtain ⟨c, e⟩ := over_store32 (L := L) a t.mem (t.r 4 - .ofNat 32 4) t.here; exact ⟨h, c, congrArg (fun m => { t.set d t.table with mem := m }) e⟩
+  | addi d imm => exact ⟨h, a, rfl⟩
+  | subi d imm => exact ⟨h, a, rfl⟩
   | _ => exact ⟨trivial, a, rfl⟩
 
 /-- A frame word is not part of the input. -/
@@ -77,8 +79,9 @@ theorem read (v : L.Valid) (d q : Core.Reg) (s : Core.State) (t : State) (hi : �
   refine .instr ?_ ?_ <;> rintro t' ⟨a, rfl⟩ <;> rw [(input L).sw_sw] <;> obtain ⟨l, c', h1, h2, h3, h4⟩ := now a
   · have hs := hi _ (Core.any_withSrc s h1)
     have := (h4.load_src (i := (s.r q).toNat) hs).2
-    show L.CanRead (((input L).sw a u).r 6 + ((input L).sw a u).r 7).toNat 1
-    rw [addr]; exact this
+    show L.CanRead (((input L).sw a u).r 6 + ((input L).sw a u).r 7).toNat 1 ∧ live L _ (((input L).sw a u).r 6 + ((input L).sw a u).r 7).toNat 1
+    rw [addr]
+    exact ⟨this, input_not_frame v.src_fits v.frame_src (by rw [← h1.trans hl, BitVec.ofNat_toNat, BitVec.setWidth_eq]; exact hs)⟩
   · have hs := hi _ (Core.any_withSrc s h1)
     have e := (h4.load_src (i := (s.r q).toNat) hs).1
     -- and stored where the portable register lives
@@ -145,7 +148,7 @@ theorem routine_changing {src tab : List Byte} (h : Call L args src tab t) (harg
   obtain ⟨d, hd⟩ := (input L).own w
   rw [hd]
   refine Isa.quiet_block (M := isa) (ok' := ok L.blind) (is := leave) (P := fun u : State => (∃ c out, MemRel L.blind (over L c t.mem) [] tab L.out.size out u.mem ∧ Q out (u.r 0)) ∧ ∀ x : Reg, 3 ≤ x.val → u.r x = t.r x)
-    (quiet v) (Isa.Block.mono (leave_block hw hsp) fun u ⟨u1, u2, u3⟩ => ⟨⟨c, s.out, ?_, by rw [u2]; exact hq⟩, u3⟩) (fun u b hu => .done ?_) d
+    (quiet v) (Isa.Block.mono (leave_block hw hsp h.room) fun u ⟨u1, u2, u3⟩ => ⟨⟨c, s.out, ?_, by rw [u2]; exact hq⟩, u3⟩) (fun u b hu => .done ?_) d
   · have := hw.mem; rw [show s.blind.tab = tab from h1, show s.blind.size = L.out.size from h2] at this; rw [u1]; exact this
   · obtain ⟨⟨c, out, h1, h2⟩, h3⟩ := hu
     refine ⟨⟨b, out, ?_, h2⟩, h3⟩

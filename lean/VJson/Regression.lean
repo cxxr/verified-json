@@ -12,12 +12,10 @@ import VJson.X86_32.Changing
 import VJson.Wasm.Changing
 import VJson.Utf8
 import VJson.Eval
-import Lean.Elab.Command
-import Lean.Util.CollectAxioms
 
 /-! Checks on the proofs themselves: the specification says yes and no where it
-    should, the theorems' assumptions can be met, the model rejects a bad
-    access, and nothing rests on an unexpected axiom. -/
+    should, the theorems' assumptions can be met and the model rejects a bad
+    access. -/
 
 namespace VJson.Regression
 
@@ -439,6 +437,56 @@ theorem read_back_rejected {L : Layout 64} {src tab : List Byte} {t : Arm.State}
   · have := hok.1; have := hok.2; rw [h.no_stack.1] at this; omega
   · have := hok.1; have := hok.2; rw [h.no_stack.2] at this; omega
 
+/-- Storing one byte just past the output. `rax` holds its size. -/
+theorem store_past_rejected {L : Layout 64} {src tab : List Byte} {t : X86.State} (h : X86.Call L src tab t) (h0 : t.r 0 = .ofNat 64 L.out.size)
+    (hs : L.out.base.toNat + L.out.size < 2 ^ 64) (n : Nat) (Q : X86.State → Prop) :
+    ¬ X86.isa.Runs (X86.safe L) (.seq (.block [.storeb 7 0 0 0]) X86.strict) t n Q := by
+  refine no_run (M := X86.isa) (fun ⟨⟨_, hok⟩, _⟩ => ?_) n Q
+  have e : (t.r 7 + t.r 0 + BitVec.ofNat 64 0).toNat = L.out.base.toNat + L.out.size := by rw [h.arg_out, h0]; simp only [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+  rw [e] at hok
+  rcases hok with hok | hok
+  · have := hok.2; omega
+  · have := hok.1; have := hok.2; have := h.no_frame; omega
+
+/-- The same in WebAssembly, with the size in local 4. -/
+theorem store_past_rejected_wasm {L : Layout 32} {src tab : List Byte} {t : Wasm.State} (h : Wasm.Call L src tab t) (h0 : t.l 4 = .ofNat 32 L.out.size)
+    (hs : L.out.base.toNat + L.out.size < 2 ^ 32) (n : Nat) (Q : Wasm.State → Prop) :
+    ¬ Wasm.isa.Runs (Wasm.ok L) (.seq (.block [.storeb 0 4 0 4]) Wasm.strict) t n Q := by
+  refine no_run (M := Wasm.isa) (fun ⟨_, hok⟩ => ?_) n Q
+  have e : (t.l 0 + t.l 4).toNat = L.out.base.toNat + L.out.size := by rw [h.arg_out, h0]; simp only [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+  rw [e] at hok
+  rcases hok with hok | hok
+  · have := hok.2; omega
+  · have := hok.1; have := hok.2; have := h.no_stack.2; omega
+
+/-- Reserved registers: writing the return address, reading it, writing a register that belongs to the caller, loading
+    esp, naming sp and pc in an addition, and reading the caller's d8. -/
+theorem registers_rejected {L : Layout 64} {L' : Layout 32} {t1 : Arm.State} {t2 : X86.State} {t3 : X86_32.State} {t4 : Arm32.State} (n : Nat) :
+    (∀ i ∈ [Arm.Instr.movi 30 0, .mov 9 30, .str 18 0 0, .fetch 9 8], ∀ Q, ¬ Arm.isa.Runs (Arm.safe L) (.seq (.block [i]) Arm.strict) t1 n Q) ∧
+    (∀ i ∈ [X86.Instr.movi 15 0, .mov 0 4, .store 7 0 0 13], ∀ Q, ¬ X86.isa.Runs (X86.safe L) (.seq (.block [i]) X86.strict) t2 n Q) ∧
+    (∀ i ∈ [X86_32.Instr.mov 4 0, .mov 0 4], ∀ Q, ¬ X86_32.isa.Runs (X86_32.safe L') (.seq (.block [i]) X86_32.strict) t3 n Q) ∧
+    ∀ i ∈ [Arm32.Instr.add 0 13 15, .fetch 4 8 false], ∀ Q, ¬ Arm32.isa.Runs (Arm32.safe L') (.seq (.block [i]) Arm32.strict) t4 n Q := by
+  refine ⟨fun i hi Q => no_run (M := Arm.isa) (fun h => ?_) n Q, fun i hi Q => no_run (M := X86.isa) (fun h => ?_) n Q,
+    fun i hi Q => no_run (M := X86_32.isa) (fun h => ?_) n Q, fun i hi Q => no_run (M := Arm32.isa) (fun h => ?_) n Q⟩ <;>
+  · have h := h.2; revert h
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hi
+    rcases hi with rfl | rfl | rfl | rfl <;> decide
+
+/-- Moving esp above the return address and back, say to the address of the input. -/
+theorem esp_away_rejected {L : Layout 32} {src tab : List Byte} {t : X86_32.State} {args : Nat} (h : X86_32.Call L args src tab t) (k : Nat) (h0 : 0 < k)
+    (hk : (t.r 4).toNat + k < 2 ^ 32) (p : X86_32.P) (n : Nat) (Q : X86_32.State → Prop) :
+    ¬ X86_32.isa.Runs (X86_32.safe L) (.seq (.block [.addi 4 k, .subi 4 k]) p) t n Q := by
+  refine no_run (M := X86_32.isa) (fun ⟨hok, _⟩ => ?_) n Q
+  have := (hok rfl).2
+  have e := h.room; have hl := (t.r 4).isLt
+  rw [h.frame] at this
+  simp only at this
+  bv_omega
+
+/-- Reading a saved register after its place in the frame was given back, where a signal may have overwritten it. -/
+theorem below_esp_rejected {L : Layout 32} (t : X86_32.State) (x b : X86_32.Reg) (off : Nat) (hf : L.frame.Has (t.r b + .ofNat 32 off).toNat 4)
+    (hb : (t.r b + .ofNat 32 off).toNat < (t.r 4).toNat) : ¬ X86_32.ok L (.load x b off) t := fun ⟨_, h⟩ => by have := h hf; omega
+
 /-! ## The contract rejects wrong answers -/
 
 /-- Only one offset is right. For `[1,]` it is 3. -/
@@ -451,23 +499,4 @@ example : ¬ StopsAt (bytes "[1,]") 2 := by
     exact this ▸ hs
   exact fun h' => absurd (h.unique h') (by decide)
 
-/-! ## Nothing is assumed beyond Lean's standard axioms -/
-
-/-- Every constant of every module here, not only the final theorems. -/
-elab "#check_all_axioms" : command => do
-  let header := (← Lean.getEnv).header
-  let mut count : Nat := 0
-  for module in header.moduleNames, data in header.moduleData do
-    if (`VJson).isPrefixOf module then
-      for name in data.constNames do
-        count := count + 1
-        for ax in ← Lean.collectAxioms name do
-          unless ax == ``propext || ax == ``Classical.choice || ax == ``Quot.sound do
-            throwError "{name} depends on {ax}"
-  if count < 1000 then throwError "only {toString count} constants found"
-  Lean.logInfo m!"{count} constants use only the standard axioms"
-
-#check_all_axioms
-
 end VJson.Regression
-

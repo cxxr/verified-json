@@ -227,6 +227,9 @@ theorem unescape_correct {src : List Byte} (h : Call L src unescapeTable t) (hn 
   rintro u ⟨⟨⟨out, hm, hq⟩, hs⟩, hk⟩
   exact ⟨hm.unescapeOK out_size (by omega) hq, hm.same, hs⟩
 
+/-- No instruction and no comparison names a register it may not. -/
+theorem confined_all : parse.all confined confinedCond = true ∧ strict.all confined confinedCond = true ∧ unescape.all confined confinedCond = true := by decide
+
 /-- The assembler can encode every instruction. -/
 theorem encodable_all : parse.all encodable encodableCond = true ∧ strict.all encodable encodableCond = true ∧ unescape.all encodable encodableCond = true := by decide
 

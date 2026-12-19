@@ -29,7 +29,15 @@ try {
 A `"__proto__"` key becomes an ordinary property and never changes a prototype.
 
 By default numbers are converted with `Number`, so integers above 2^53 are
-rounded, as with `JSON.parse`. The `number` option receives the exact text.
+rounded, as with `JSON.parse`. The `number` option receives the exact text. An
+error it throws reaches you as it is. `{ number: BigInt }` throws a plain
+`SyntaxError` for `1.5`, for example, so don't assume that every error is a
+`VJsonError`.
+
+A call copies the input into WebAssembly memory and adds 2 to 8 bytes there for
+each byte of input. It throws a `RangeError` if that comes to more than 4 GiB or
+the engine has no more to give. Limit the size of what you accept before parsing
+it.
 
 It is slower than the engine's built-in `JSON.parse`, by about 3 to 10 times in
 [our measurements](../IMPLEMENTATION.md#performance). It is meant for input

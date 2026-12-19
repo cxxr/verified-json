@@ -99,16 +99,18 @@ def ok (L : Layout 64) : Instr → State → Prop
   | .storeb b i off _, s => L.CanWrite (s.r b + s.r i + .ofNat 64 off).toNat 1
   | _, _ => True
 
-/-- The general register an instruction writes. -/
-def dest : Instr → Option Reg
-  | .movi d _ | .mov d _ | .addi d _ | .subi d _ | .add d _ | .sub d _ | .shl d _ | .shr d _ | .low d _ | .lea d
-  | .loadb d _ _ | .load d _ _ _ | .restore d _ | .fetch d _ => some d
-  | .store .. | .storeb .. | .save .. | .park .. => none
+/-- The general registers an instruction names. -/
+def names : Instr → List Reg
+  | .movi d _ | .addi d _ | .subi d _ | .shl d _ | .shr d _ | .low d _ | .lea d | .save _ d | .restore d _ | .park _ d | .fetch d _ => [d]
+  | .mov d n | .add d n | .sub d n => [d, n]
+  | .loadb d b i | .load d b i _ | .store b i _ d | .storeb b i _ d => [d, b, i]
 
-/-- rsp and r13–r15 may never be written, not even for a moment. -/
-def confined (i : Instr) : Bool := match dest i with
-  | some d => d != 4 && d.val < 13
-  | none => true
+/-- rsp and r13–r15 may not be read or written, not even for a moment. -/
+def confined (i : Instr) : Bool := (names i).all fun r => r != 4 && r.val < 13
+
+def confinedCond : Cond → Bool
+  | .lt a b => a != 4 && a.val < 13 && b != 4 && b.val < 13
+  | .lti a _ | .eqi a _ => a != 4 && a.val < 13
 
 /-- What every single step of a routine has to respect. -/
 def safe (L : Layout 64) (i : Instr) (s : State) : Prop := ok L i s ∧ confined i = true
@@ -168,6 +170,6 @@ def printer (table : String) : Print.Printer Instr Cond where
   branchUnless c l := [compare c, match c with | .eqi .. => s!"jne {l}" | _ => s!"jae {l}"]
 
 def printFunction (name : String) (p : P) (tab : List Byte) : String :=
-  Print.function (printer s!"Ltable_{name}") name "jmp" "ret" p tab
+  Print.function (printer s!"Ltable_{name}") name "jmp" "ret" p tab ["endbr64"]
 
 end VJson.X86

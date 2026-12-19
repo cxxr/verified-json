@@ -125,7 +125,7 @@ theorem Rel.fetch (h : Rel L t₀ s t) (x : Reg) (q : Core.Reg) :
     replace hi : i ≤ 18 := by omega
     have hs := h.slots q i hq
     unfold State.word at hs
-    exact ⟨⟨(h.slot hi).2.2.1, .inr (.inr (.inr (.inr (h.slot hi).2.1)))⟩, by simp only [step, hs]⟩
+    exact ⟨⟨⟨(h.slot hi).2.2.1, .inr (.inr (.inr (.inr (h.slot hi).2.1)))⟩, fun _ => (h.slot hi).2.2.2⟩, by simp only [step, hs]⟩
 
 /-- Writing a frame slot changes only that slot. -/
 theorem Rel.word_store (h : Rel L t₀ s t) {i j : Nat} (hi : i ≤ 18) (hj : j ≤ 18) (v : BitVec 32) :
@@ -214,6 +214,13 @@ theorem output_not_frame (hv : L.Valid) {a k : Nat} (hk : 0 < k) (ha : L.out.Has
   obtain ⟨h1, h2⟩ := ha; obtain ⟨h3, h4⟩ := hf
   exact absurd (⟨h3, by omega⟩ : L.frame.Has a 1) (hv.out_frame a ⟨h1, by omega⟩)
 
+theorem input_not_frame {r : Region 32} (hr : r.base.toNat + r.size ≤ 2 ^ 32) (hd : L.frame.Disjoint r) {v : BitVec 32} (hv : v.toNat < r.size) {P : Prop} :
+    L.frame.Has (r.base + v).toNat 1 → P := by
+  intro hf
+  have e := addr_toNat hr hv
+  rw [BitVec.ofNat_toNat, BitVec.setWidth_eq] at e
+  exact absurd (⟨by omega, by omega⟩ : r.Has (r.base + v).toNat 1) (hd _ hf)
+
 theorem set_get (t : State) (x y : Reg) (v : BitVec 32) : (t.set x v).r y = if y = x then v else t.r y := rfl
 
 /-- Every arithmetic instruction is: fetch, compute in edx, put back. -/
@@ -249,7 +256,7 @@ theorem shift_index (v : BitVec 32) (k : Nat) : v <<< k = BitVec.ofNat 32 (2 ^ k
 theorem Rel.base (h : Rel L t₀ s t) : ok L (.load 7 4 16) t ∧ step (.load 7 4 16) t = t.set 7 L.out.base := by
   have := h.out
   unfold State.word at this
-  exact ⟨⟨(h.slot (i := 4) (by omega)).2.2.1, .inr (.inr (.inr (.inr (h.slot (i := 4) (by omega)).2.1)))⟩, by simp only [step]; rw [this]⟩
+  exact ⟨⟨⟨(h.slot (i := 4) (by omega)).2.2.1, .inr (.inr (.inr (.inr (h.slot (i := 4) (by omega)).2.1)))⟩, fun _ => (h.slot (i := 4) (by omega)).2.2.2⟩, by simp only [step]; rw [this]⟩
 
 theorem sound (L : Layout 32) (t₀ : State) :
     lower.Sound Core.ok (ok L) (Rel L t₀) (Core.readable L) (fun _ => true) 5 := by
@@ -262,8 +269,8 @@ theorem sound (L : Layout 32) (t₀ : State) :
       refine ⟨o1, ?_⟩
       simp only [e1]
       exact (h.scratch (.inl rfl) _).put (by simp only [set_get, ite_true])
-    | addi d imm => exact h.unary (i := .addi 2 imm) d (· + .ofNat 32 imm) (fun _ => trivial) (fun _ => rfl)
-    | subi d imm => exact h.unary (i := .subi 2 imm) d (· - .ofNat 32 imm) (fun _ => trivial) (fun _ => rfl)
+    | addi d imm => exact h.unary (i := .addi 2 imm) d (· + .ofNat 32 imm) (fun _ h => absurd h (by decide)) (fun _ => rfl)
+    | subi d imm => exact h.unary (i := .subi 2 imm) d (· - .ofNat 32 imm) (fun _ h => absurd h (by decide)) (fun _ => rfl)
     | shl d k => exact h.unary (i := .shl 2 k) d (· <<< k) (fun _ => trivial) (fun _ => rfl)
     | shr d k => exact h.unary (i := .shr 2 k) d (· >>> k) (fun _ => trivial) (fun _ => rfl)
     | low d k => exact h.unary (i := .low 2 k) d (· &&& .ofNat 32 (2 ^ k - 1)) (fun _ => trivial) (fun _ => rfl)
@@ -277,7 +284,7 @@ theorem sound (L : Layout 32) (t₀ : State) :
       refine ⟨o1, ?_⟩
       simp only [e1]
       simp +decide only [Isa.Block, ok, step, set_get, ite_true, ite_false, h.src]
-      refine ⟨hr, ?_⟩
+      refine ⟨⟨hr, input_not_frame h.mem.valid.src_fits h.mem.valid.frame_src (by rw [h.mem.src_size]; exact hi)⟩, ?_⟩
       have : (t.set 7 (s.r i)).mem (L.src.base + s.r i) = s.src.getD (s.r i).toNat 0 := e
       rw [this]
       exact (h1.scratch (.inl rfl) _).put (by simp only [set_get, ite_true])
@@ -289,7 +296,7 @@ theorem sound (L : Layout 32) (t₀ : State) :
       refine ⟨o1, ?_⟩
       simp only [e1]
       simp +decide only [Isa.Block, ok, step, set_get, ite_true, ite_false, h.tab]
-      refine ⟨hr, ?_⟩
+      refine ⟨⟨hr, input_not_frame h.mem.valid.tab_fits h.mem.valid.frame_tab (by rw [h.mem.tab_size]; exact hi)⟩, ?_⟩
       have : (t.set 7 (s.r i)).mem (L.tab.base + s.r i) = s.tab.getD (s.r i).toNat 0 := e
       rw [this]
       exact (h1.scratch (.inl rfl) _).put (by simp only [set_get, ite_true])
@@ -308,7 +315,7 @@ theorem sound (L : Layout 32) (t₀ : State) :
       have ha : L.out.base + s.r k <<< 3 + BitVec.ofNat 32 (4 * f.val) = L.out.base + .ofNat 32 (8 * (s.r k).toNat + 4 * f.val) := by
         rw [shift_index, BitVec.add_assoc, ← BitVec.ofNat_add]
       simp +decide only [Isa.Block, ok, step, set_get, ite_true, ite_false, ha]
-      refine ⟨trivial, hr, ?_⟩
+      refine ⟨trivial, ⟨hr, output_not_frame h.mem.valid (by decide) (h.mem.out_addr (by decide) (by simp only [Core.ok] at hi; omega)).2⟩, ?_⟩
       have : (((t.set 2 (s.r k)).set 7 L.out.base).set 7 (L.out.base + s.r k <<< 3)).mem.load32
           (L.out.base + .ofNat 32 (8 * (s.r k).toNat + 4 * f.val)) = rd32 s.out (8 * (s.r k).toNat + 4 * f.val) := e
       rw [this]
@@ -376,7 +383,7 @@ theorem sound (L : Layout 32) (t₀ : State) :
       have hv := h.vars i
       have hi : 11 + i.val ≤ 18 := by omega
       unfold State.word at hv
-      refine ⟨⟨(h.slot hi).2.2.1, .inr (.inr (.inr (.inr (h.slot hi).2.1)))⟩, ?_⟩
+      refine ⟨⟨⟨(h.slot hi).2.2.1, .inr (.inr (.inr (.inr (h.slot hi).2.1)))⟩, fun _ => (h.slot hi).2.2.2⟩, ?_⟩
       simp only [step, hv]
       exact (h.scratch (.inl rfl) _).put (by simp only [set_get, ite_true])
     | stv i a =>
@@ -525,9 +532,10 @@ theorem Mid.arg (h : Mid L t₀ src tab size o r f u) {len : BitVec 32} (c : Ent
     exact load32_congr (by omega) fun y h1 h2 => h.mem.same.region c.layout.out_args c.layout.frame_args (by constructor <;> omega)
   refine ⟨?_, ?_⟩
   · simp only [ok, e]
-    refine ⟨fun hal => ?_, .inr (.inr (.inr (.inl hr)))⟩
-    have := (c.layout.starts_aligned hal).2.1
-    rw [en]; omega
+    refine ⟨⟨fun hal => ?_, .inr (.inr (.inr (.inl hr)))⟩, fun hf => ?_⟩
+    · have := (c.layout.starts_aligned hal).2.1
+      rw [en]; omega
+    · exact absurd (⟨hr.1, by have := hr.2; omega⟩ : L.args.Has _ 1) (c.layout.frame_args _ ⟨hf.1, by have := hf.2; omega⟩)
   · simp only [step, e, hl]; exact h.set hx v
 
 theorem Mid.getTable (h : Mid L t₀ src tab size o r f u) :
@@ -593,7 +601,9 @@ theorem enter_block {len : BitVec 32} (h : Enters L args src tab len t) (hargs :
   obtain ⟨k10, m10⟩ := m9.store (i := 5) (by omega) 2
   obtain ⟨k11, m11⟩ := m10.arg h (x := 2) (by decide) hlast rfl
   obtain ⟨k12, m12⟩ := m11.store (i := 7) (by omega) 2
-  refine ⟨trivial, k1, k2, k3, k4, k5, k6, k7, k8, k9, k10, k11, k12, ?_⟩
+  refine ⟨fun _ => ?_, k1, k2, k3, k4, k5, k6, k7, k8, k9, k10, k11, k12, ?_⟩
+  · show L.frame.base.toNat ≤ (t.r 4 - .ofNat 32 76).toNat ∧ (t.r 4 - .ofNat 32 76).toNat ≤ L.frame.base.toNat + L.frame.size
+    rw [hsp, addr_toNat h.layout.frame_fits (by omega)]; omega
   obtain ⟨r, hr⟩ : ∃ r, r = upd (upd (upd (upd (upd (upd t.r 4 (t.r 4 - .ofNat 32 76)) 3 t.table) 2 L.out.base) 6 L.src.base) 2
     len) 2 (t.mem.load32 (t.r 4 + .ofNat 32 (4 * last + 4))) := ⟨_, rfl⟩
   obtain ⟨f, hf⟩ : ∃ f, f = upd (upd (upd (upd (upd (upd (upd (step (.subi 4 76) t).word 0 (t.r 3)) 1 (t.r 6)) 2 (t.r 7)) 3 (t.r 5)) 4
@@ -611,7 +621,7 @@ theorem enter_block {len : BitVec 32} (h : Enters L args src tab len t) (hargs :
   exact ⟨s, rel, rfl, rfl, rfl, rfl, e1, e3⟩
 
 /-- The way out moves the result to eax, brings the caller's registers back and closes the frame. -/
-theorem leave_block {v : State} (h : Rel L t₀ s v) (hsp : t₀.r 4 - BitVec.ofNat 32 76 = L.frame.base + .ofNat 32 4) : Isa.Block (M := isa) (ok L) leave v (fun w =>
+theorem leave_block {v : State} (h : Rel L t₀ s v) (hsp : t₀.r 4 - BitVec.ofNat 32 76 = L.frame.base + .ofNat 32 4) (hroom : 80 ≤ (t₀.r 4).toNat) : Isa.Block (M := isa) (ok L) leave v (fun w =>
     w.mem = v.mem ∧ w.r 0 = s.r 2 ∧ ∀ x : Reg, 3 ≤ x.val → w.r x = t₀.r x) := by
   obtain ⟨o0, e0⟩ := h.fetch 0 2
   obtain ⟨w0, w1, w2, w3⟩ := h.saved
@@ -619,7 +629,7 @@ theorem leave_block {v : State} (h : Rel L t₀ s v) (hsp : t₀.r 4 - BitVec.of
       ok L (.load x 4 (4 * i)) z ∧ step (.load x 4 (4 * i)) z = z.set x (v.word i) := by
     intro z x i hz hz' hi
     refine ⟨?_, ?_⟩
-    · simp only [ok, hz']; exact ⟨(h.slot hi).2.2.1, .inr (.inr (.inr (.inr (h.slot hi).2.1)))⟩
+    · simp only [ok, hz']; exact ⟨⟨(h.slot hi).2.2.1, .inr (.inr (.inr (.inr (h.slot hi).2.1)))⟩, fun _ => by rw [hz']; exact (h.slot hi).2.2.2⟩
     · simp only [step, hz, hz', State.word]
   refine ⟨o0, ?_⟩
   simp only [e0]
@@ -639,11 +649,20 @@ theorem leave_block {v : State} (h : Rel L t₀ s v) (hsp : t₀.r 4 - BitVec.of
   refine ⟨b5, ?_⟩
   show Isa.Block (M := isa) (ok L) _ (step (.load 5 4 (4 * 3)) _) _
   rw [b5', w0, w1, w2, w3]
-  refine ⟨trivial, rfl, ?_, fun x hx => ?_⟩
+  have hsp' : v.r 4 + BitVec.ofNat 32 76 = t₀.r 4 := by
+    rw [h.sp, ← hsp, BitVec.sub_add_cancel]
+  refine ⟨fun _ => ?_, rfl, ?_, fun x hx => ?_⟩
+  · have e : t₀.r 4 = L.frame.base + .ofNat 32 80 := by
+      rw [← hsp', h.sp, BitVec.add_assoc, ← BitVec.ofNat_add]
+    show L.frame.base.toNat ≤ (v.r 4 + .ofNat 32 76).toNat ∧ (v.r 4 + .ofNat 32 76).toNat ≤ L.frame.base.toNat + L.frame.size
+    have := h.mem.valid.frame_fits
+    rw [h.size] at this ⊢
+    rw [hsp']
+    rw [e] at hroom ⊢
+    generalize L.frame.base = b at this hroom ⊢
+    bv_omega
   · simp +decide only [step, set_get, ite_true, ite_false]
-  · have hsp' : v.r 4 + BitVec.ofNat 32 76 = t₀.r 4 := by
-      rw [h.sp, ← hsp, BitVec.sub_add_cancel]
-    rcases high_regs x hx with rfl | rfl | rfl | rfl | rfl <;> simp +decide only [step, set_get, ite_true, ite_false]
+  · rcases high_regs x hx with rfl | rfl | rfl | rfl | rfl <;> simp +decide only [step, set_get, ite_true, ite_false]
     exact hsp'
 
 theorem routine_runs (h : Call L args src tab t) (hargs : 3 ≤ args) {last : Nat} (hlast : last < args) {p : Core.P} {n : Nat}
@@ -664,7 +683,7 @@ theorem routine_runs (h : Call L args src tab t) (hargs : 3 ≤ args) {last : Na
   -- the result moves to eax, and the caller's registers come back
   rintro v ⟨u, ⟨hq, h1, h2, h3⟩, hv⟩
   have hvm := hv.mem; rw [h1, h2, h3, a1, a2, a3] at hvm
-  refine .block (Isa.Block.mono (leave_block hv hsp) fun w ⟨w1, w2, w3⟩ => ⟨⟨u.out, w1 ▸ hvm, w2 ▸ hq⟩, w3, fun i hi => ?_⟩)
+  refine .block (Isa.Block.mono (leave_block hv hsp h.room) fun w ⟨w1, w2, w3⟩ => ⟨⟨u.out, w1 ▸ hvm, w2 ▸ hq⟩, w3, fun i hi => ?_⟩)
   rw [w1]
   by_cases h4 : i < 4
   · -- the return address
@@ -721,6 +740,9 @@ theorem unescape_correct (h : Call L 3 src unescapeTable t) (hn : src.length ≤
     Core.unescape_runs (by omega) ⟨e.input, e.tab, e.size.trans out_size, e.n, e.out⟩).checked (fun _ => ()) (fun _ _ _ => rfl) (by decide)).mono (by omega) ?_
   rintro u ⟨⟨⟨out, hm, hq⟩, hs⟩, _⟩
   exact ⟨hm.unescapeOK out_size (by omega) hq, hm.same, hs⟩
+
+/-- No instruction and no comparison names a register it may not. -/
+theorem confined_all : parse.all confined confinedCond = true ∧ strict.all confined confinedCond = true ∧ unescape.all confined confinedCond = true := by decide
 
 /-- The assembler can encode every instruction. -/
 theorem encodable_all : parse.all encodable encodableCond = true ∧ strict.all encodable encodableCond = true ∧ unescape.all encodable encodableCond = true := by decide

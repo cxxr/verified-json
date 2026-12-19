@@ -110,13 +110,22 @@ def dest : Instr → Option Reg
   | .low d _ _ | .adr d | .lea d _ _ _ | .ldrb d _ _ | .ldr d _ _ | .fetch d _ => some d
   | .str .. | .strb .. | .park .. => none
 
-/-- Only x0–x17 may ever be written: not the platform register x18, the
+/-- The general registers an instruction names. -/
+def names : Instr → List Reg
+  | .movi d _ | .adr d | .park _ d | .fetch d _ => [d]
+  | .mov d n | .addi d n _ | .subi d n _ | .lsl d n _ | .lsr d n _ | .low d n _ | .ldr d n _ | .str d n _ | .strb d n _ => [d, n]
+  | .add d n m | .sub d n m | .lea d n m _ | .ldrb d n m => [d, n, m]
+
+/-- Only x0–x17 may be read or written: not the platform register x18, the
     callee-saved x19–x28, the frame pointer, the link register or sp. Of the
     vector registers only v16–v31, which are all caller-saved. -/
-def confined (i : Instr) : Bool := match i, dest i with
-  | .park v _, _ => 16 ≤ v.val
-  | _, some d => d.val < 18
-  | _, none => true
+def confined (i : Instr) : Bool := (names i).all (·.val < 18) && match i with
+  | .park v _ | .fetch _ v => 16 ≤ v.val
+  | _ => true
+
+def confinedCond : Cond → Bool
+  | .lt n m => n.val < 18 && m.val < 18
+  | .lti n _ | .eqi n _ => n.val < 18
 
 /-- What every single step of a routine has to respect. -/
 def safe (L : Layout 64) (i : Instr) (s : State) : Prop := ok L i s ∧ confined i = true
@@ -172,6 +181,6 @@ def printer (table : String) : Print.Printer Instr Cond where
   branchUnless c l := [compare c, match c with | .eqi .. => s!"b.ne {l}" | _ => s!"b.hs {l}"]
 
 def printFunction (name : String) (p : P) (tab : List Byte) : String :=
-  Print.function (printer s!"Ltable_{name}") name "b" "ret" p tab
+  Print.function (printer s!"Ltable_{name}") name "b" "ret" p tab ["hint #34"] -- bti c, for assemblers that do not know it
 
 end VJson.Arm

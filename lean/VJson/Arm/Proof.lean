@@ -126,7 +126,9 @@ structure Call (L : Layout 64) (src tab : List Byte) (t : State) : Prop where
   tab_mem : t.mem.Holds L.tab.base tab
 
 /-- x14 and up are preserved, which include every callee-saved register, the
-    link register and the platform register, and so are v0–v15. -/
+    link register and the platform register, and so are v0–v15. The model has
+    only the low 32 bits of those. The rest are safe because `confined` does not
+    let them be named at all. -/
 def Saved (t u : State) : Prop := (∀ r : Reg, 14 ≤ r.val → u.x r = t.x r) ∧ ∀ v : Fin 32, v.val < 16 → u.s v = t.s v
 
 /-- The vector registers no confined instruction writes. -/
@@ -135,7 +137,7 @@ def lowVectors (s : State) : Fin 32 → BitVec 32 := fun v => if v.val < 16 then
 theorem lowVectors_kept (i : Instr) (s : State) (h : confined i = true) : lowVectors (step i s) = lowVectors s := by
   cases i <;> try rfl
   rename_i v n
-  have hv : 16 ≤ v.val := by simpa [confined] using h
+  have hv : 16 ≤ v.val := by simp only [confined, Bool.and_eq_true, decide_eq_true_eq] at h; exact h.2
   funext u
   simp only [lowVectors, step]
   split
@@ -217,6 +219,9 @@ theorem unescape_correct {src : List Byte} (h : Call L src unescapeTable t) (hn 
     Core.unescape_runs (by omega) ⟨e.input, e.tab, e.size.trans out_size, e.n, e.out⟩).checked lowVectors lowVectors_kept (by decide)).mono (by omega) ?_
   rintro u ⟨⟨⟨out, hm, hq⟩, hs⟩, hk⟩
   exact ⟨hm.unescapeOK out_size (by omega) hq, hm.same, hs, lowVectors_same hk⟩
+
+/-- No instruction and no comparison names a register it may not. -/
+theorem confined_all : parse.all confined confinedCond = true ∧ strict.all confined confinedCond = true ∧ unescape.all confined confinedCond = true := by decide
 
 /-- The assembler can encode every instruction. -/
 theorem encodable_all : parse.all encodable encodableCond = true ∧ strict.all encodable encodableCond = true ∧ unescape.all encodable encodableCond = true := by decide

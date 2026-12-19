@@ -36,7 +36,7 @@ def Untouched (m₀ m : Mem w) (a : BitVec w) (i j : Nat) : Prop := ∀ n, i ≤
     `a`, and memory went from `m₀` to `m`. -/
 def ParseOK (src : List Byte) (cap : Nat) (m₀ m : Mem w) (a : BitVec w) (r : BitVec 32) : Prop :=
   -- positive: `src` is a document, `r` is the length of its tape, the tape is
-  -- in memory, and nothing after it was written
+  -- in memory, and what follows it is as it was
   (0 < r.toInt ∧ ∃ t, Document src t ∧ t.length ≤ cap ∧ r = .ofNat 32 t.length ∧ TapeIn m a t ∧
     Untouched m₀ m a (8 * t.length) (8 * cap)) ∨
   -- zero: some beginning of `src` already needs a longer tape
@@ -64,7 +64,7 @@ def StrictOK (src : List Byte) (cap : Nat) (m : Mem w) (a : BitVec w) (r : BitVe
     ∃ t j i e, Document src t ∧ FirstRepeat src t j i ∧ (∀ j' ≤ j, Spare src t cap j') ∧ t[i]? = some e ∧ off = e.start))
 
 /-- `r` is what the string decoder returned for `src`, writing at `a`. It wrote
-    `r` bytes and nothing after them. If `src` is the inside of a valid string,
+    `r` bytes and leaves the rest as it was. If `src` is the inside of a valid string,
     they are the text it stands for. For any other `src` they are `unesc src`,
     whose exact value is of no interest, except that it depends on nothing but
     `src`. -/

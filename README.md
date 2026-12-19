@@ -9,7 +9,9 @@ parser accepts exactly RFC 8259 in well-formed UTF-8. It rejects trailing
 commas, `NaN`, leading zeros, comments, a byte order mark, half of a surrogate
 pair and anything after the value. It also rejects objects that repeat a key,
 such as `{"admin":false,"admin":true}`, which other parsers silently resolve in
-different ways. `"a"` and `"\u0061"` count as the same key.
+different ways. `"a"` and `"\u0061"` count as the same key, but `"a"` and `"A"`
+do not. The language packages also refuse [numbers they cannot
+hold](IMPLEMENTATION.md#numbers).
 
 The idea came from [CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability).
 V8 built objects while it parsed, and some errors in nested input returned
@@ -133,7 +135,7 @@ checks that the parser
   which no object [repeats a key](lean/VJson/Keys.lean), and returns the tape
   the specification gives them, or reports that the caller's tape is too short
 - rejects everything else, and says where: the first byte that no document could
-  have there, or the first repeated key
+  have there, or the first repeated key in the first object that has one
 - has only one possible answer for each input and tape length, so nothing left
   over in memory can influence it
 - only makes memory accesses it is allowed to, on valid and invalid input, and
@@ -142,21 +144,24 @@ checks that the parser
   bytes, even if someone chose the keys to be slow to compare
 - stays in bounds and finishes even if something else changes the input while it
   runs, as can happen with shared memory, though its answer then means nothing
-- never touches the stack pointer, return address or other reserved registers,
-  except to open and close a stack frame on i686, and returns with every
-  register the calling convention protects unchanged
+- never reads or writes the stack pointer, return address or other reserved
+  registers, except for a stack frame on i686, and returns with every register
+  the calling convention protects unchanged
 
 The variant that accepts repeated keys takes linear time and leaves the tape
-after its last entry untouched. The decoder for string escapes has matching guarantees. Its text is right for
-every string the parser accepts, and it stays in bounds on anything else.
+after its last entry as it was. The decoder for string escapes has matching
+guarantees. Its text is right for every string the parser accepts, and it stays
+in bounds on anything else.
 
 Lean also checks what the language packages rely on: that a tape's entries
 nest properly, that object keys are strings, and that every offset is in range.
 
-The proofs stop at the instruction model. That model is
-[checked against real processors](IMPLEMENTATION.md#checking-the-instruction-models)
-on 120,000 random machine states. The printers, toolchain, C entry points and
-the code that builds objects in each language are tested, not proven. Unlike [verified-base64](https://github.com/plaid/verified-base64),
+The proofs stop at the instruction model. That model is [compared with the
+real thing](IMPLEMENTATION.md#checking-the-instruction-models) on 120,000 random
+machine states: with processors for AArch64 and x86-64, QEMU for ARMv7 and i686,
+and Node for WebAssembly. The printers, toolchain, C entry points and the code
+that builds objects in each language are tested, not proven. Unlike
+[verified-base64](https://github.com/plaid/verified-base64),
 the running time depends on the input's contents, so don't use this parser
 where timing must not reveal a secret.
 

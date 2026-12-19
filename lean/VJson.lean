@@ -16,6 +16,7 @@ import VJson.Keys
 import VJson.Dup
 import VJson.KeyFacts
 import VJson.Strict
+import VJson.Plain
 import VJson.Utf8
 import VJson.Eval
 import VJson.Core.Isa
@@ -58,3 +59,4 @@ import VJson.Wasm.Code
 import VJson.Wasm.Proof
 import VJson.Wasm.Changing
 import VJson.Regression
+import VJson.Satisfiable

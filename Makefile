@@ -51,13 +51,16 @@ $(BUILD)/test: tests/test.c tests/ref.h $(BUILD)/libvjson.a
 	$(CC) $(TARGET) $(CFLAGS) -Iinclude -o $@ tests/test.c $(BUILD)/libvjson.a
 $(BUILD)/changing: tests/changing.c $(BUILD)/libvjson.a
 	$(CC) $(TARGET) $(CFLAGS) -pthread -Iinclude -o $@ $^
+$(BUILD)/registers: tests/registers.c tests/registers.S $(BUILD)/libvjson.a
+	$(CC) $(TARGET) $(CFLAGS) -Iinclude -o $@ $^
 $(BUILD)/bench: bench/bench.c tests/ref.h $(BUILD)/libvjson.a
 	$(CC) $(TARGET) $(CFLAGS) -Iinclude -Itests -o $@ bench/bench.c $(BUILD)/libvjson.a
 $(BUILD):
 	mkdir -p $@
 
-test: $(BUILD)/test $(BUILD)/changing test-assembly
+test: $(BUILD)/test $(BUILD)/registers $(BUILD)/changing test-assembly
 	$(RUN) $(BUILD)/test
+	$(RUN) $(BUILD)/registers
 	$(RUN) $(BUILD)/changing
 test-assembly:
 	CC="$(CC)" sh tests/assembly.sh
@@ -132,10 +135,12 @@ proofs:
 asm:
 	cd lean && lake build && lake exe emit ../asm
 	$(MAKE) sync-go sync-ts
-# Fails if the checked-in code is not what the proven Lean programs print.
+# Fails if the checked-in code is not what the proven Lean programs print, or a
+# second checker does not accept the proofs.
 check-asm:
 	rm -rf build/asm-check
 	cd lean && lake build && lake exe emit ../build/asm-check
 	diff -r asm build/asm-check
+	cd lean && lake env leanchecker VJson Axioms
 clean:
 	rm -rf build

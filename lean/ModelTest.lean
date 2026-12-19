@@ -446,12 +446,15 @@ def aim (i : Instr) (r : Array UInt64) : Gen (Array UInt64) := do
   | .loadb _ n m => pure ((r.set! m.val (← signedIndex)).set! n.val b)
   | .load _ n _ | .store n _ _ | .storeb n _ _ => pure (r.set! n.val b)
   | _ => pure r
-instance (L : Layout 32) (i : Instr) (s : State) : Decidable (ok L i s) := by cases i <;> (simp only [ok]; infer_instance)
+instance (L : Layout 32) (i : Instr) (s : State) : Decidable (ok L i s) := by cases i <;> (simp only [ok, inFrame, live]; infer_instance)
 def target : Target Instr Cond State where
   name := "i686"
   step := step
   test := test
-  allowed i s := decide (ok (window base) i s)
+  -- the window has no frame for the stack pointer to stay in
+  allowed i s := match i with
+    | .addi .. | .subi .. => true
+    | _ => decide (ok (window base) i s)
   base := base
   -- the stack pointer always has to be usable
   make r mem := { r := fun i => if i = 4 then .ofNat 32 (base + 64 + 4 * ((at' r 4).toNat % 16)) else low32 r i.val

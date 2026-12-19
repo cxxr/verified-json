@@ -23,8 +23,10 @@ subclass of `ValueError`, on
 - numbers too large for a `float`, and integers with more digits than
   [CPython converts](https://docs.python.org/3/library/stdtypes.html#int-max-str-digits)
 
-The error's `offset` attribute is a byte offset into the UTF-8 input.
-`parse_int` and `parse_float` receive the exact text of each number.
+The error's `offset` attribute is a byte offset into the UTF-8 input. It is
+`None` for a `str` with an unpaired surrogate, which has no UTF-8 form.
+`parse_int` and `parse_float` receive the exact text of each number. An error they
+raise reaches you as it is.
 
 At 64 KiB and above the extension releases the GIL while it validates.
 Building objects needs it. Inputs that could change during the call, such as
