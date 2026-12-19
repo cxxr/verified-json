@@ -18,12 +18,25 @@ import (
 var paired = regexp.MustCompile(`(?s)^(?:[^\\]|\\[^u]|\\u[^dD]|\\u[dD][0-7]|\\u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F])*` +
 	`(?:\\(?:u(?:[dD](?:[89abAB](?:[0-9a-fA-F](?:[0-9a-fA-F](?:\\(?:u[dD]?)?)?)?)?)?)?)?)?$`)
 
+func jsonError(src string) error { return json.Unmarshal([]byte(src), &json.RawMessage{}) }
+
+// Before Go 1.27 encoding/json said that input like 1e has a wrong space at its
+// end, not that the end came too early.
+var namesEnd = strings.Contains(jsonError("1e").Error(), "unexpected end")
+
 // viable reports whether src could be the start of a document. encoding/json
 // tells the end of the input from a wrong byte, but lets malformed Unicode by.
 func viable(src []byte) bool {
-	var v json.RawMessage
-	if err := json.Unmarshal(src, &v); err != nil && !strings.Contains(err.Error(), "unexpected end") {
-		return false
+	if namesEnd {
+		if err := jsonError(string(src)); err != nil && !strings.Contains(err.Error(), "unexpected end") {
+			return false
+		}
+	} else {
+		// No document contains the byte 1, so it is the first error if src is fine.
+		var e *json.SyntaxError
+		if !errors.As(jsonError(string(src)+"\x01"), &e) || e.Offset <= int64(len(src)) {
+			return false
+		}
 	}
 	for s := src; len(s) > 0; {
 		r, n := utf8.DecodeRune(s)
