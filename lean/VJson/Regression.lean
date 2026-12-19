@@ -509,6 +509,10 @@ theorem esp_away_rejected {L : Layout 32} {src tab : List Byte} {t : X86_32.Stat
 theorem below_esp_rejected {L : Layout 32} (t : X86_32.State) (x b : X86_32.Reg) (off : Nat) (hf : L.frame.Has (t.r b + .ofNat 32 off).toNat 4)
     (hb : (t.r b + .ofNat 32 off).toNat < (t.r 4).toNat) : ¬ X86_32.ok L (.load x b off) t := fun ⟨_, h⟩ => by have := h hf; omega
 
+/-- Saving the caller's registers, closing the frame and opening it again. `safe` accepts this and `framed` does not. -/
+example : X86_32.framed (.seq (.block ((X86_32.enter 92).take 5 ++ [.addi 4 76, .subi 4 76] ++ (X86_32.enter 92).drop 5))
+    (.seq (X86_32.lower.prog (Core.parseStrict false)) (.block X86_32.leave))) = false := by decide
+
 /-! ## The contract rejects wrong answers -/
 
 /-- Only one offset is right. For `[1,]` it is 3. -/

@@ -193,4 +193,81 @@ theorem arm32_limit {L : Layout 32} {src : List Byte} {t : Arm32.State} (c : Arm
         refine Nat.le_of_not_lt fun h' => this ⟨by omega, by omega⟩ ⟨Nat.le_refl _, by omega⟩
       omega
 
+/-! ## The same for input that changes
+
+Something else overwrites the whole input before every single instruction. -/
+
+namespace Changing
+
+noncomputable def scribble {w : Nat} (L : Layout w) (b : Nat → Byte) : Nat → Mem w → Mem w := open Classical in fun k m a => if L.Shared a then b k else m a
+theorem scribble_ok {w : Nat} (L : Layout w) (b : Nat → Byte) (k : Nat) (m : Mem w) : L.InputChanged m (scribble L b k m) := by
+  intro a h; simp only [scribble, h, ite_false]
+
+theorem arm_strict (src : List Byte) (hn : src.length ≤ maxInput) (b : Nat → Byte) : ∃ L t,
+    (Arm.isa.disturbed (Arm.onMem (scribble L b))).Runs (Isa.okDisturbed Arm.isa (Arm.safe L) (Arm.onMem (scribble L b))) Arm.strict (0, t) (2 * changingSteps true src.length src.length + 2) (fun u => ParseInRange src.length src.length u.2.mem L.out.base (u.2.w 0) ∧ Arm.Saved t u.2) := by
+  obtain ⟨L, t, c, h1, h2, h3, _⟩ := arm src strictTable len_strict hn src.length (8 * src.length) (by unfold maxInput at hn; omega) (fun _ => 0xAB) (fun _ => 7) (fun _ _ => 9)
+  exact ⟨L, t, (Arm.strict_changing c hn (by unfold maxInput at hn; omega) h1 h2 h3 (scribble_ok L b)).mono (Nat.le_refl _) fun u h => ⟨h.1, h.2.2⟩⟩
+theorem arm_parse (src : List Byte) (hn : src.length ≤ maxInput) (cap : Nat) (hc : cap < 2 ^ 32) (b : Nat → Byte) : ∃ L t,
+    (Arm.isa.disturbed (Arm.onMem (scribble L b))).Runs (Isa.okDisturbed Arm.isa (Arm.safe L) (Arm.onMem (scribble L b))) Arm.parse (0, t) (2 * parseSteps true src.length + 2) (fun u => ParseInRange src.length cap u.2.mem L.out.base (u.2.w 0) ∧ Arm.Saved t u.2) := by
+  obtain ⟨L, t, c, h1, h2, h3, _⟩ := arm src parseTable len_parse hn cap (8 * cap) (by omega) (fun _ => 0xAB) (fun _ => 7) (fun _ _ => 9)
+  exact ⟨L, t, (Arm.parse_changing c hn hc h1 h2 h3 (scribble_ok L b)).mono (Nat.le_refl _) fun u h => ⟨h.1, h.2.2⟩⟩
+theorem arm_unescape (src : List Byte) (hn : src.length ≤ maxInput) (b : Nat → Byte) : ∃ L t,
+    (Arm.isa.disturbed (Arm.onMem (scribble L b))).Runs (Isa.okDisturbed Arm.isa (Arm.safe L) (Arm.onMem (scribble L b))) Arm.unescape (0, t) (208 * src.length + 8) (fun u => UnescapeInRange src.length t.mem u.2.mem L.out.base (u.2.w 0) ∧ Arm.Saved t u.2) := by
+  obtain ⟨L, t, c, h1, h2, h3, _⟩ := arm src unescapeTable len_unesc hn 0 src.length (by unfold maxInput at hn; omega) (fun _ => 0xAB) (fun _ => 7) (fun _ _ => 9)
+  exact ⟨L, t, (Arm.unescape_changing c hn h2 (scribble_ok L b)).mono (Nat.le_refl _) fun u h => ⟨h.1, h.2.2⟩⟩
+
+theorem x86_strict (src : List Byte) (hn : src.length ≤ maxInput) (b : Nat → Byte) : ∃ L t,
+    (X86.isa.disturbed (X86.onMem (scribble L b))).Runs (Isa.okDisturbed X86.isa (X86.safe L) (X86.onMem (scribble L b))) X86.strict (0, t) (changingSteps true src.length src.length + 17) (fun u => ParseInRange src.length src.length u.2.mem L.out.base (u.2.e 0) ∧ X86.Saved t u.2) := by
+  obtain ⟨L, t, c, h1, h2, h3, _⟩ := x86 src strictTable len_strict hn src.length (8 * src.length) (by unfold maxInput at hn; omega) (fun _ => 0xAB) (fun _ => 7) (fun _ _ => 9)
+  exact ⟨L, t, (X86.strict_changing c hn (by unfold maxInput at hn; omega) h1 h2 h3 (scribble_ok L b)).mono (Nat.le_refl _) fun u h => ⟨h.1, h.2.2⟩⟩
+theorem x86_parse (src : List Byte) (hn : src.length ≤ maxInput) (cap : Nat) (hc : cap < 2 ^ 32) (b : Nat → Byte) : ∃ L t,
+    (X86.isa.disturbed (X86.onMem (scribble L b))).Runs (Isa.okDisturbed X86.isa (X86.safe L) (X86.onMem (scribble L b))) X86.parse (0, t) (parseSteps true src.length + 17) (fun u => ParseInRange src.length cap u.2.mem L.out.base (u.2.e 0) ∧ X86.Saved t u.2) := by
+  obtain ⟨L, t, c, h1, h2, h3, _⟩ := x86 src parseTable len_parse hn cap (8 * cap) (by omega) (fun _ => 0xAB) (fun _ => 7) (fun _ _ => 9)
+  exact ⟨L, t, (X86.parse_changing c hn hc h1 h2 h3 (scribble_ok L b)).mono (Nat.le_refl _) fun u h => ⟨h.1, h.2.2⟩⟩
+theorem x86_unescape (src : List Byte) (hn : src.length ≤ maxInput) (b : Nat → Byte) : ∃ L t,
+    (X86.isa.disturbed (X86.onMem (scribble L b))).Runs (Isa.okDisturbed X86.isa (X86.safe L) (X86.onMem (scribble L b))) X86.unescape (0, t) (104 * src.length + 20) (fun u => UnescapeInRange src.length t.mem u.2.mem L.out.base (u.2.e 0) ∧ X86.Saved t u.2) := by
+  obtain ⟨L, t, c, h1, h2, h3, _⟩ := x86 src unescapeTable len_unesc hn 0 src.length (by unfold maxInput at hn; omega) (fun _ => 0xAB) (fun _ => 7) (fun _ _ => 9)
+  exact ⟨L, t, (X86.unescape_changing c hn h2 (scribble_ok L b)).mono (Nat.le_refl _) fun u h => ⟨h.1, h.2.2⟩⟩
+
+theorem arm32_strict (src : List Byte) (hn : 9 * src.length + 0x10004 ≤ 2 ^ 32) (b : Nat → Byte) : ∃ L t,
+    (Arm32.isa.disturbed (Arm32.onMem (scribble L b))).Runs (Isa.okDisturbed Arm32.isa (Arm32.safe L) (Arm32.onMem (scribble L b))) Arm32.strict (0, t) (2 * changingSteps false src.length src.length + 10) (fun u => ParseInRange src.length src.length u.2.mem L.out.base (u.2.r 0) ∧ Arm32.Saved t u.2) := by
+  obtain ⟨L, t, c, h1, h2, h3, _⟩ := arm32 src strictTable len_strict src.length (8 * src.length) (by omega) (fun _ => 0xAB) (fun _ => 7) (fun _ => (9, 9))
+  exact ⟨L, t, (Arm32.strict_changing c (by unfold maxInput; omega) (by omega) h1 h2 h3 (scribble_ok L b)).mono (Nat.le_refl _) fun u h => ⟨h.1, h.2.2⟩⟩
+theorem arm32_parse (src : List Byte) (hn : src.length ≤ maxInput) (cap : Nat) (hc : src.length + 8 * cap + 0x10004 ≤ 2 ^ 32) (b : Nat → Byte) : ∃ L t,
+    (Arm32.isa.disturbed (Arm32.onMem (scribble L b))).Runs (Isa.okDisturbed Arm32.isa (Arm32.safe L) (Arm32.onMem (scribble L b))) Arm32.parse (0, t) (2 * parseSteps false src.length + 10) (fun u => ParseInRange src.length cap u.2.mem L.out.base (u.2.r 0) ∧ Arm32.Saved t u.2) := by
+  obtain ⟨L, t, c, h1, h2, h3, _⟩ := arm32 src parseTable len_parse cap (8 * cap) hc (fun _ => 0xAB) (fun _ => 7) (fun _ => (9, 9))
+  exact ⟨L, t, (Arm32.parse_changing c hn (by omega) h1 h2 h3 (scribble_ok L b)).mono (Nat.le_refl _) fun u h => ⟨h.1, h.2.2⟩⟩
+theorem arm32_unescape (src : List Byte) (hn : 2 * src.length + 0x10004 ≤ 2 ^ 32) (b : Nat → Byte) : ∃ L t,
+    (Arm32.isa.disturbed (Arm32.onMem (scribble L b))).Runs (Isa.okDisturbed Arm32.isa (Arm32.safe L) (Arm32.onMem (scribble L b))) Arm32.unescape (0, t) (208 * src.length + 16) (fun u => UnescapeInRange src.length t.mem u.2.mem L.out.base (u.2.r 0) ∧ Arm32.Saved t u.2) := by
+  obtain ⟨L, t, c, h1, h2, h3, _⟩ := arm32 src unescapeTable len_unesc 0 src.length (by omega) (fun _ => 0xAB) (fun _ => 7) (fun _ => (9, 9))
+  exact ⟨L, t, (Arm32.unescape_changing c (by unfold maxInput; omega) h2 (scribble_ok L b)).mono (Nat.le_refl _) fun u h => ⟨h.1, h.2.2⟩⟩
+
+theorem wasm_strict (src : List Byte) (hn : 9 * src.length + 0x10004 ≤ 2 ^ 32) (b : Nat → Byte) : ∃ L t,
+    (Wasm.isa.disturbed (Wasm.onMem (scribble L b))).Runs (Isa.okDisturbed Wasm.isa (Wasm.ok L) (Wasm.onMem (scribble L b))) Wasm.strict (0, t) (changingSteps true src.length src.length + 2) (fun u => ParseInRange src.length src.length u.2.mem L.out.base (u.2.l 0)) := by
+  obtain ⟨L, t, c, h1, h2, h3, _⟩ := wasm src strictTable len_strict src.length (8 * src.length) (by omega) (fun _ => 0xAB) (fun _ => 7) (fun _ _ => 9)
+  exact ⟨L, t, (Wasm.strict_changing c (by unfold maxInput; omega) (by omega) h1 h2 h3 (scribble_ok L b)).mono (Nat.le_refl _) fun u h => h.1⟩
+theorem wasm_parse (src : List Byte) (hn : src.length ≤ maxInput) (cap : Nat) (hc : src.length + 8 * cap + 0x10004 ≤ 2 ^ 32) (b : Nat → Byte) : ∃ L t,
+    (Wasm.isa.disturbed (Wasm.onMem (scribble L b))).Runs (Isa.okDisturbed Wasm.isa (Wasm.ok L) (Wasm.onMem (scribble L b))) Wasm.parse (0, t) (parseSteps true src.length + 2) (fun u => ParseInRange src.length cap u.2.mem L.out.base (u.2.l 0)) := by
+  obtain ⟨L, t, c, h1, h2, h3, _⟩ := wasm src parseTable len_parse cap (8 * cap) hc (fun _ => 0xAB) (fun _ => 7) (fun _ _ => 9)
+  exact ⟨L, t, (Wasm.parse_changing c hn (by omega) h1 h2 h3 (scribble_ok L b)).mono (Nat.le_refl _) fun u h => h.1⟩
+theorem wasm_unescape (src : List Byte) (hn : 2 * src.length + 0x10004 ≤ 2 ^ 32) (b : Nat → Byte) : ∃ L t,
+    (Wasm.isa.disturbed (Wasm.onMem (scribble L b))).Runs (Isa.okDisturbed Wasm.isa (Wasm.ok L) (Wasm.onMem (scribble L b))) Wasm.unescape (0, t) (104 * src.length + 5) (fun u => UnescapeInRange src.length t.mem u.2.mem L.out.base (u.2.l 0)) := by
+  obtain ⟨L, t, c, h1, h2, h3, _⟩ := wasm src unescapeTable len_unesc 0 src.length (by omega) (fun _ => 0xAB) (fun _ => 7) (fun _ _ => 9)
+  exact ⟨L, t, (Wasm.unescape_changing c (by unfold maxInput; omega) h2 (scribble_ok L b)).mono (Nat.le_refl _) fun u h => h.1⟩
+
+theorem i686_strict (src : List Byte) (hn : 9 * src.length + 0x10004 ≤ 2 ^ 32) (b : Nat → Byte) : ∃ L t,
+    (X86_32.isa.disturbed (X86_32.onMem (scribble L b))).Runs (Isa.okDisturbed X86_32.isa (X86_32.safe L) (X86_32.onMem (scribble L b))) X86_32.strict (0, t) (5 * changingSteps false src.length src.length + 19) (fun u => ParseInRange src.length src.length u.2.mem L.out.base (u.2.r 0) ∧ X86_32.Saved 4 t u.2) := by
+  obtain ⟨L, t, c, h1, h2, h3, _⟩ := i686 src strictTable len_strict src.length (8 * src.length) (by omega) (fun _ => 0xAB) 4 (.inr rfl) (fun _ => 7) 9
+  exact ⟨L, t, (X86_32.strict_changing c (by unfold maxInput; omega) (by omega) h1 h2 h3 (scribble_ok L b)).mono (Nat.le_refl _) fun u h => ⟨h.1, h.2.2⟩⟩
+theorem i686_parse (src : List Byte) (hn : src.length ≤ maxInput) (cap : Nat) (hc : src.length + 8 * cap + 0x10004 ≤ 2 ^ 32) (b : Nat → Byte) : ∃ L t,
+    (X86_32.isa.disturbed (X86_32.onMem (scribble L b))).Runs (Isa.okDisturbed X86_32.isa (X86_32.safe L) (X86_32.onMem (scribble L b))) X86_32.parse (0, t) (5 * parseSteps false src.length + 19) (fun u => ParseInRange src.length cap u.2.mem L.out.base (u.2.r 0) ∧ X86_32.Saved 4 t u.2) := by
+  obtain ⟨L, t, c, h1, h2, h3, _⟩ := i686 src parseTable len_parse cap (8 * cap) hc (fun _ => 0xAB) 4 (.inr rfl) (fun _ => 7) 9
+  exact ⟨L, t, (X86_32.parse_changing c hn (by omega) h1 h2 h3 (scribble_ok L b)).mono (Nat.le_refl _) fun u h => ⟨h.1, h.2.2⟩⟩
+theorem i686_unescape (src : List Byte) (hn : 2 * src.length + 0x10004 ≤ 2 ^ 32) (b : Nat → Byte) : ∃ L t,
+    (X86_32.isa.disturbed (X86_32.onMem (scribble L b))).Runs (Isa.okDisturbed X86_32.isa (X86_32.safe L) (X86_32.onMem (scribble L b))) X86_32.unescape (0, t) (520 * src.length + 34) (fun u => UnescapeInRange src.length t.mem u.2.mem L.out.base (u.2.r 0) ∧ X86_32.Saved 3 t u.2) := by
+  obtain ⟨L, t, c, h1, h2, h3, _⟩ := i686 src unescapeTable len_unesc 0 src.length (by omega) (fun _ => 0xAB) 3 (.inl rfl) (fun _ => 7) 9
+  exact ⟨L, t, (X86_32.unescape_changing c (by unfold maxInput; omega) h2 (scribble_ok L b)).mono (Nat.le_refl _) fun u h => ⟨h.1, h.2.2⟩⟩
+
+end Changing
+
 end VJson.Satisfiable

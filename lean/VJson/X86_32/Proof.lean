@@ -743,6 +743,23 @@ theorem unescape_correct (h : Call L 3 src unescapeTable t) (hn : src.length ≤
   rintro u ⟨⟨⟨out, hm, hq⟩, hs⟩, _⟩
   exact ⟨hm.unescapeOK out_size (by omega) hq, hm.same, hs⟩
 
+/-- Whether an instruction leaves esp where it is. -/
+def still : Instr → Bool
+  | .addi d _ | .subi d _ => d != 4
+  | _ => true
+
+/-- The frame is opened by the first instruction and closed by the last, and esp stays put in between. `ok` looks at esp
+    only when the frame is used. It would allow giving the frame back and taking it again, but a signal in between can
+    overwrite what was saved there. -/
+def framed : P → Bool
+  | .seq (.block (.subi 4 k :: is)) (.seq p (.block js)) => is.all still && p.all still (fun _ => true) &&
+      match js.reverse with
+      | .addi 4 k' :: js => k == k' && js.all still
+      | _ => false
+  | _ => false
+
+theorem framed_all : framed parse = true ∧ framed strict = true ∧ framed unescape = true := by decide
+
 /-- No instruction and no comparison names a register it may not. -/
 theorem confined_all : parse.all confined confinedCond = true ∧ strict.all confined confinedCond = true ∧ unescape.all confined confinedCond = true := by decide
 

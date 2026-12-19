@@ -267,6 +267,8 @@ is never read back. Loads of 16 bytes may start anywhere. `confined` in each
 step, so a program cannot break a rule and then tidy up. On i686 the first part
 also covers the stack pointer. It has to stay inside the frame, and the frame
 may only be used at or above it, because a signal can overwrite what is below.
+That rule alone would allow giving the frame back and taking it again, so
+`framed_all` checks that it is opened once, first, and closed once, last.
 Comparisons touch no memory, and `confined_all` checks the registers in them.
 
 [Regression.lean](lean/VJson/Regression.lean) shows that this has teeth. It puts
@@ -295,10 +297,12 @@ logarithm rounded down. T(n), without vectors, is `strictSteps false`:
 `(62 (log₂ n + 2) + 67) n + 62`. These are proof bounds, not measurements. They
 show that no input takes longer than that, not how long a typical one takes. They
 charge every byte for a look at the 16 after it, although that look usually saves
-the next bytes their turn. If the input
-changes during the call, the bound for `vjson_parse` is `changingSteps`, which
-grows a little faster than n³, because an object can then seem to have the keys
-of others. On random objects the largest share of S(n) used was about a quarter.
+the next bytes their turn.
+
+If the input changes during the call, the bound for `vjson_parse` is
+`changingSteps`, which grows a little faster than n³, because an object can then
+seem to have the keys of others. The other parser's bound stays the same. The
+string decoder may take 5 percent more, such as 104n + 20 steps on x86-64.
 
 ## Target guide
 
@@ -321,7 +325,9 @@ landing pads do nothing in the model and are not part of it.
 | [WebAssembly](lean/VJson/Wasm/Code.lean) | exports `parse_strict`, `parse` and `unescape` | `VJson.Wasm` |
 
 - **AArch64.** Writes only x0–x13 and v16–v26, all caller-saved, and never uses
-  the stack. NEON is part of every AArch64 processor.
+  the stack. NEON is part of every AArch64 processor. The 16-byte loads need not
+  be aligned, which Linux, macOS and Windows allow. Firmware that turns on strict
+  alignment checking, or input in device memory, would fault.
 - **ARMv7-A.** A32 code for systems with VFP registers. It borrows r4–r11 and
   keeps the caller's values in d0–d3 and its own in d4–d7, so it never uses the
   stack.
@@ -354,9 +360,10 @@ library and fails the build if that changes, or if a definition is compiled as
 anything other than what the kernel checked. `make check-asm` also has
 `leanchecker`, a separate program, replay the proofs of every module.
 
-These definitions were reviewed in December 2026 by five AI agents. Each was
-told to find where the theorems say less than this guide does. That is not a
-substitute for a reviewer who knows Lean and did not write any of it.
+These definitions were reviewed in December 2026 by five AI agents, and the
+vector instructions by a sixth. Each was told to find where the definitions are
+wrong or the theorems say less than this guide does. That is not a substitute for
+a reviewer who knows Lean and did not write any of it.
 
 ### Checking the instruction models
 
@@ -464,7 +471,8 @@ Windows.
   objects of up to 140 keys, and objects of 100,000 keys. Each runs with several
   tape sizes, including the smallest that is enough. Buffers sit against
   inaccessible pages, and the source is read-only. On x86-64 Windows the suite
-  checks that calls preserve every register that Windows callers expect preserved.
+  checks that calls preserve rbx, rbp, rdi, rsi, r12 and xmm6–xmm15. The routines
+  cannot name r13–r15 at all.
 - [The register test](tests/registers.c) calls the routines 60,000 times without
   the C code in between, on valid, damaged and random input. It and the next one
   don't run on Windows.

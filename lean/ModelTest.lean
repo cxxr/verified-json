@@ -280,7 +280,7 @@ def cond : Gen Cond := do
 def aim (i : Instr) (r : Array UInt64) : Gen (Array UInt64) := do
   let b := (base + 64 + (← below 64)).toUInt64
   match i with
-  | .ldrb _ n m | .ldrq _ n m => pure ((r.set! m.val (((← bits) <<< 32) ||| (← small))).set! n.val b)
+  | .ldrb _ n m | .ldrq _ n m => do let i ← bits; pure ((r.set! m.val i).set! n.val (b - (i &&& 0xFFFFFFFF)))
   | .ctz _ n => pure (r.set! n.val (← zeros))
   | .ldr _ n _ | .str _ n _ | .strb _ n _ => pure (r.set! n.val b)
   | _ => pure r
@@ -350,7 +350,8 @@ def cond : Gen Cond := do
 def aim (i : Instr) (r : Array UInt64) : Gen (Array UInt64) := do
   let b := (base + 64 + (← below 64)).toUInt64
   match i with
-  | .loadb _ n m | .load _ n m _ | .store n m _ _ | .storeb n m _ _ | .movdqu _ n m => pure ((r.set! m.val (← signedIndex)).set! n.val b)
+  | .loadb _ n m | .storeb n m _ _ | .movdqu _ n m => do let i ← bits; pure ((r.set! m.val i).set! n.val (b - i))
+  | .load _ n m _ | .store n m _ _ => do let i ← bits; pure ((r.set! m.val i).set! n.val (b - i * 8))
   | .bsf _ n => pure (r.set! n.val (← zeros))
   | _ => pure r
 instance (L : Layout 64) (i : Instr) (s : State) : Decidable (ok L i s) := by cases i <;> (simp only [ok]; infer_instance)
