@@ -35,7 +35,7 @@ endif
 
 LIB_OBJS := $(BUILD)/asm.o $(BUILD)/dispatch.o
 
-.PHONY: all shared test test-asan test-assembly bench model-vectors test-model test-model-wasm go-test sync-go check-go py-test ts-test sync-ts check-ts check-wat proofs asm check-asm clean
+.PHONY: all shared test test-asan test-assembly bench fuzz fuzz-regress model-vectors test-model test-model-wasm go-test sync-go check-go py-test ts-test sync-ts check-ts check-wat proofs asm check-asm clean
 all: $(BUILD)/libvjson.a
 shared: $(SHARED)
 
@@ -71,6 +71,46 @@ test-asan: $(BUILD)/asm.o
 	VJSON_TEST_QUICK=1 $(RUN) $(BUILD)/test-asan
 bench: $(BUILD)/bench
 	$(RUN) $(BUILD)/bench
+
+# Fuzzing needs a Clang with libFuzzer, which Apple's is not. The C code is
+# instrumented by the compiler and a second copy of the assembly by cover.awk.
+# FUZZ_SECONDS is for each target. What it learns is kept in build/.
+FUZZ_CC ?= $(firstword $(wildcard /opt/homebrew/opt/llvm/bin/clang /usr/local/opt/llvm/bin/clang) clang)
+FUZZ_SECONDS ?= 60
+FUZZ_TARGETS ?= parse unescape
+FUZZ_FLAGS ?=
+FUZZ := $(BUILD)/fuzz
+FUZZ_SEEDS_parse := fuzz/corpus/parse
+FUZZ_SEEDS_unescape := fuzz/corpus/unescape
+FUZZ_SEEDS_simdjson = fuzz/corpus/parse $(wildcard $(FUZZ)/corpus/parse)
+FUZZ_SANITIZE := -fsanitize=address,undefined -fno-sanitize-recover=all
+FUZZ_HEADERS := fuzz/fuzz.h tests/ref.h include/vjson.h
+$(FUZZ)/cover.S: $(ASM) fuzz/cover.awk | $(FUZZ)
+	awk -f fuzz/cover.awk $(ASM) > $@ || { rm -f $@; exit 1; }
+$(FUZZ)/cover.c: src/dispatch.c | $(FUZZ)
+	sed 's/vjson_/cover_/g; s/cover_entry/vjson_entry/g' $< > $@
+$(FUZZ)/parse $(FUZZ)/unescape: $(FUZZ)/%: fuzz/%.c fuzz/mutate.c $(FUZZ)/cover.S $(FUZZ)/cover.c src/dispatch.c $(ASM) $(FUZZ_HEADERS)
+	$(FUZZ_CC) $(TARGET) -g -O2 -Wall -Wextra -fsanitize=fuzzer -fno-sanitize-coverage=trace-cmp $(FUZZ_SANITIZE) -DFUZZ_COVER -Iinclude \
+	  -o $@ $(filter-out %.h,$^)
+# Only on request: make fuzz FUZZ_TARGETS=simdjson. It must be installed.
+$(FUZZ)/simdjson: fuzz/simdjson.cpp fuzz/mutate.c $(BUILD)/libvjson.a $(FUZZ_HEADERS) | $(FUZZ)
+	$(FUZZ_CC) $(TARGET) -g -O1 -Wall -Wextra -fsanitize=fuzzer $(FUZZ_SANITIZE) -Iinclude $$(pkg-config --cflags simdjson) \
+	  -o $@ $(filter-out %.h,$^) $$(pkg-config --libs simdjson)
+fuzz: $(FUZZ_TARGETS:%=fuzz-%)
+fuzz-%: $(FUZZ)/%
+	mkdir -p $(FUZZ)/corpus/$* $(FUZZ)/found
+	$< -max_total_time=$(FUZZ_SECONDS) -timeout=60 -len_control=0 -dict=fuzz/json.dict -print_final_stats=1 \
+	  -artifact_prefix=$(FUZZ)/found/$*- $(FUZZ_FLAGS) $(FUZZ)/corpus/$* $(FUZZ_SEEDS_$*)
+# The same checks without libFuzzer, on any target. FUZZ_ROUNDS adds that many
+# mutations of each input, always the same ones.
+FUZZ_ROUNDS ?= 0
+$(FUZZ)/parse-replay $(FUZZ)/unescape-replay: $(FUZZ)/%-replay: fuzz/%.c fuzz/replay.c fuzz/mutate.c $(BUILD)/libvjson.a $(FUZZ_HEADERS) | $(FUZZ)
+	$(CC) $(TARGET) $(CFLAGS) -Iinclude -o $@ $(filter-out %.h,$^)
+fuzz-regress: $(FUZZ)/parse-replay $(FUZZ)/unescape-replay
+	$(RUN) $(FUZZ)/parse-replay $(FUZZ)/parse-failed $(FUZZ_ROUNDS) fuzz/corpus/parse/*
+	$(RUN) $(FUZZ)/unescape-replay $(FUZZ)/unescape-failed $(FUZZ_ROUNDS) fuzz/corpus/unescape/*
+$(FUZZ):
+	mkdir -p $@
 
 # Compare the Lean instruction models with a real processor. The vectors need
 # Lean, but can be generated once and tested on other machines.
