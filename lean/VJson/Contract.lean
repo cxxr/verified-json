@@ -64,7 +64,7 @@ def StrictOK (src : List Byte) (cap : Nat) (m : Mem w) (a : BitVec w) (r : BitVe
     ∃ t j i e, Document src t ∧ FirstRepeat src t j i ∧ (∀ j' ≤ j, Spare src t cap j') ∧ t[i]? = some e ∧ off = e.start))
 
 /-- `r` is what the string decoder returned for `src`, writing at `a`. It wrote
-    `r` bytes and leaves the rest as it was. If `src` is the inside of a valid string,
+    `r` bytes and left the rest as it was. If `src` is the inside of a valid string,
     they are the text it stands for. For any other `src` they are `unesc src`,
     whose exact value is of no interest, except that it depends on nothing but
     `src`. -/
