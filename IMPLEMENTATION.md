@@ -311,6 +311,8 @@ an assembler and `ar`. The proof build uses `elan` and the
 | `make check-wat` | Assemble `vjson.wat` with `wat2wasm` and compare it with `vjson.wasm`. |
 | `make test` | Run native differential tests, guard pages and assembly checks. |
 | `make test-asan` | Run a shorter pass with the C code under AddressSanitizer and UBSan. |
+| `make fuzz` | Fuzz the entry points with libFuzzer, `FUZZ_SECONDS` for each of two targets (60 by default). Fails if it finds anything. |
+| `make fuzz-regress` | Run the same checks on the checked-in inputs. Needs no libFuzzer. |
 | `make go-test` | Run `make check-go`, then the Go tests with cgo for the selected architecture. |
 | `make py-test` | Build the CPython extension in place and run the tests. Set `PYTHON` to choose an interpreter. |
 | `make ts-test` | Run `make check-ts`, then the TypeScript tests. Needs Node 22.18 or later and nothing from npm. |
@@ -352,6 +354,56 @@ TypeScript package on Linux and Windows.
   [TypeScript tests](typescript/test/vjson.test.ts) compare with `JSON.parse`, and
   cover prototype pollution, callbacks that parse again, objects that lie about
   their length, and big-endian hosts.
+
+### Fuzzing
+
+Nothing proves that the C entry points, the printers and the assembler are
+right, or that [the header](include/vjson.h) describes what they do. The
+[fuzz targets](fuzz/), one for [both parsers](fuzz/parse.c) and one for
+[the string decoder](fuzz/unescape.c), check its promises on inputs of up to 4
+KiB that nobody chose.
+
+`make fuzz` needs a Clang that comes with libFuzzer. Homebrew's does and Apple's
+does not. Set `FUZZ_CC` if it isn't found. An input that fails is saved in
+`build/<arch>/fuzz/found`, and `build/<arch>/fuzz/parse <file>` runs it again.
+Interesting inputs are kept under `build/` too, so the next run continues from
+there.
+
+- **Checks.** A document is parsed with a tape as long as the input, with the
+  shortest tape that is enough, with one entry less and with a random size. If
+  it is shorter than 24 bytes, every size is tried. Result, offset and tape must
+  match the [reference parser](tests/ref.h), and the two entry points must agree
+  with each other. The source is mapped read-only, both buffers sit against
+  inaccessible pages, and the tape starts out with different contents each time.
+  The bound on the running time is checked by counting blocks of code, not with
+  a clock.
+- **Coverage.** Compilers can instrument C but not assembly, so
+  [cover.awk](fuzz/cover.awk) makes a second copy of the AArch64 or x86-64 code
+  that counts every block it enters and every table entry it reads. The tables
+  hold the automaton, so libFuzzer can tell when an input takes a transition
+  that no other has. The copy guides the search and counts the steps. The
+  shipped assembly gets all the other checks.
+- **Mutations.** Random bytes rarely make a valid document, so
+  [mutate.c](fuzz/mutate.c) mostly changes one so that it stays valid. It
+  repeats keys in other spellings, makes near misses, adds up to 258 members to
+  an object and nests values deeply.
+- **A second opinion.** `make fuzz FUZZ_TARGETS=simdjson` compares every value
+  and the first repeated key with simdjson, if it is installed.
+
+A corpus file is only the text to parse. Tape sizes and buffer positions come
+from a hash of it. `make fuzz-regress` runs the checks on the
+[checked-in ones](fuzz/corpus) with any compiler, and
+`FUZZ_ROUNDS=1000` adds that many mutations of each, always the same. Use that
+for ARMv7 and i686, for which `make fuzz` has no coverage.
+
+To see that the fuzzer works, 24 deliberate mistakes were made one at a time: 4
+in [dispatch.c](src/dispatch.c), 15 in the AArch64 assembly and 5 in the
+reference parser. Each was found within 12 seconds, in three runs out of three.
+Of 150 random changes to single instructions, 130 were found, `cover.awk`
+refused 5, and the other 15 change nothing that a caller is promised.
+Within a quarter of an hour on an Apple M5 Pro, the search took all 2,025
+transitions of the automaton and entered every block of both parsers but one.
+That one would need two neighbouring keys to be in the wrong order after the sort.
 
 ## Performance
 
