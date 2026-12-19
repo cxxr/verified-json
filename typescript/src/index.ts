@@ -39,13 +39,23 @@ interface Exports {
 /** The module keeps its lookup tables below this address. */
 const HEAP = 4096;
 const PAGE = 65536;
+const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 const MAX_INPUT = 0x7ffffffe;
 /** WebAssembly memory cannot shrink, so an instance that grew past this is dropped. */
 const KEEP = 1 << 26;
 
+// Read these through the engine's own getters. An object that lies about its
+// length or type could otherwise place the tape over the lookup tables.
+const TypedArray = Object.getPrototypeOf(Uint8Array.prototype) as object;
+const getter = (name: PropertyKey) => Object.getOwnPropertyDescriptor(TypedArray, name)!.get!;
+const lengthOf = getter("length");
+const tagOf = getter(Symbol.toStringTag);
+
 const encoder = new TextEncoder();
 // Without ignoreBOM the decoder would drop U+FEFF from the start of strings.
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+/** For error positions, which may cut a character in two. */
+const lenient = new TextDecoder("utf-8", { ignoreBOM: true });
 
 let module: WebAssembly.Module | undefined;
 let instance: Exports | undefined;
@@ -63,6 +73,11 @@ function reserve(memory: WebAssembly.Memory, size: number): Uint8Array {
   return new Uint8Array(memory.buffer);
 }
 
+/** Drop an instance whose memory has become large, even if parsing failed. */
+function release(): void {
+  if (instance !== undefined && instance.memory.buffer.byteLength > KEEP) instance = undefined;
+}
+
 /** A validated document, copied out of WebAssembly memory. */
 interface Parsed {
   bytes: Uint8Array;
@@ -73,7 +88,7 @@ interface Parsed {
 function run(input: string | Uint8Array): Parsed {
   const { memory, parse } = load();
   // One UTF-16 unit is at most three UTF-8 bytes.
-  const room = typeof input === "string" ? 3 * input.length : input.length;
+  const room = typeof input === "string" ? 3 * input.length : (lengthOf.call(input) as number);
   let heap = reserve(memory, HEAP + room);
   let n = room;
   if (typeof input === "string") n = encoder.encodeInto(input, heap.subarray(HEAP)).written;
@@ -94,18 +109,23 @@ function run(input: string | Uint8Array): Parsed {
   // Copy before building. A number callback may call parse again, and the
   // input itself may change, for example if it is shared with a worker.
   const bytes = heap.slice(HEAP, HEAP + n);
-  if (heap.length > KEEP) instance = undefined;
   if (count < 0) {
     const offset = -(count + 1);
     const message = offset === n ? "Unexpected end of JSON" : "Invalid JSON";
     throw new VJsonError(message, position(input, bytes, offset));
   }
-  return { bytes, tape: new Uint32Array(memory.buffer.slice(at, at + 8 * count)) };
+  // WebAssembly memory is little-endian, whatever the host is.
+  const copy = new Uint32Array(memory.buffer, at, 2 * count).slice();
+  if (!LITTLE_ENDIAN) {
+    const words = new DataView(memory.buffer, at);
+    for (let i = 0; i < copy.length; i++) copy[i] = words.getUint32(4 * i, true);
+  }
+  return { bytes, tape: copy };
 }
 
 /** Report positions in a string input as string indices. */
 function position(input: string | Uint8Array, bytes: Uint8Array, offset: number): number {
-  return typeof input === "string" ? decoder.decode(bytes.subarray(0, offset)).length : offset;
+  return typeof input === "string" ? lenient.decode(bytes.subarray(0, offset)).length : offset;
 }
 
 function unescape(bytes: Uint8Array): Uint8Array {
@@ -133,11 +153,15 @@ export function parse(input: string | Uint8Array, options: ParseOptions = {}): u
   if (typeof input === "string") {
     // The encoder would silently replace these with U+FFFD.
     if (!input.isWellFormed()) throw new VJsonError("Unpaired surrogate", input.search(/\p{Surrogate}/u));
-  } else if (Object.prototype.toString.call(input) !== "[object Uint8Array]") {
+  } else if (tagOf.call(input) !== "Uint8Array") {
     throw new TypeError("vjson: expected a string or a Uint8Array");
   }
-  const { bytes, tape } = run(input);
-  return build(input, bytes, tape, options.number ?? toDouble);
+  try {
+    const { bytes, tape } = run(input);
+    return build(input, bytes, tape, options.number ?? toDouble);
+  } finally {
+    release();
+  }
 }
 
 /** Walk the tape once. Nesting lives in arrays, not on the call stack. */
@@ -219,9 +243,11 @@ function build(input: string | Uint8Array, bytes: Uint8Array, tape: Uint32Array,
     }
     if (box === undefined) root = value;
     else if (Array.isArray(box)) box.push(value);
-    else if (key === "__proto__") {
-      // Plain assignment would replace the object's prototype.
-      Object.defineProperty(box, key, { value, writable: true, enumerable: true, configurable: true });
+    else if (key! in box) {
+      // The name is inherited, since duplicates were rejected above. Plain
+      // assignment to "__proto__" would replace the prototype, and to others
+      // could fail or call a setter.
+      Object.defineProperty(box, key!, { value, writable: true, enumerable: true, configurable: true });
     } else box[key!] = value;
     if (opened !== undefined) {
       boxes.push(box);

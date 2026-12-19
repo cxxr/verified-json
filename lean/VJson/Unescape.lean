@@ -1,11 +1,11 @@
 import VJson.Lexical
-import VJson.Core.Code
 
 /-! What the string decoder computes, as a function on every byte string, and
     why that is the right answer for the inside of a valid JSON string. -/
 
 namespace VJson
 
+def escapeByte (b : Byte) : Byte := (simpleEscape b).getD 0
 def hexNat (b : Byte) : Nat := (hexVal b).getD 0
 def quad (a b c d : Byte) : Nat := 4096 * hexNat a + 256 * hexNat b + 16 * hexNat c + hexNat d
 

@@ -7,13 +7,16 @@
 #endif
 #ifdef __ELF__
 #define FUNCTION(x) .type x, %function
+#define HIDDEN(x) .hidden x
 #else
 #define FUNCTION(x)
+#define HIDDEN(x) .private_extern SYM(x)
 #endif
 .intel_syntax noprefix
 .text
 .p2align 4
 .globl SYM(vjson_parse_x86_64)
+HIDDEN(vjson_parse_x86_64)
 FUNCTION(vjson_parse_x86_64)
 SYM(vjson_parse_x86_64):
     movq xmm0, rbx
@@ -356,6 +359,7 @@ Ltable_vjson_parse_x86_64:
 .text
 .p2align 4
 .globl SYM(vjson_unescape_x86_64)
+HIDDEN(vjson_unescape_x86_64)
 FUNCTION(vjson_unescape_x86_64)
 SYM(vjson_unescape_x86_64):
     movq xmm0, rbx

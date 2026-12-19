@@ -93,6 +93,20 @@ def ok (L : Layout 64) : Instr → State → Prop
   | .storeb b i off _, s => L.CanWrite (s.r b + s.r i + .ofNat 64 off).toNat 1
   | _, _ => True
 
+/-- The general register an instruction writes. -/
+def dest : Instr → Option Reg
+  | .movi d _ | .mov d _ | .addi d _ | .subi d _ | .add d _ | .sub d _ | .shl d _ | .shr d _ | .low d _ | .lea d
+  | .loadb d _ _ | .load d _ _ _ | .restore d _ => some d
+  | .store .. | .storeb .. | .save .. => none
+
+/-- rsp and r13–r15 may never be written, not even for a moment. -/
+def confined (i : Instr) : Bool := match dest i with
+  | some d => d != 4 && d.val < 13
+  | none => true
+
+/-- What every single step of a routine has to respect. -/
+def safe (L : Layout 64) (i : Instr) (s : State) : Prop := ok L i s ∧ confined i = true
+
 /-- Immediates the encodings can hold, and no use of rsp as an index. -/
 def encodable : Instr → Bool
   | .movi _ imm => imm < 2 ^ 32

@@ -18,6 +18,7 @@ else ifeq ($(ARCH),armv7)
 else ifeq ($(ARCH),i686)
   # 32-bit x86 Linux. Off an i686 host, run under qemu-i386.
   CC := i686-linux-gnu-gcc
+  MODEL_FLAGS := -static -no-pie -fno-pic
   RUN ?= $(if $(filter i686 i386,$(shell uname -m)),,qemu-i386 -L /usr/i686-linux-gnu)
 else
   TARGET := $(if $(filter Darwin,$(shell uname)),-arch arm64,)
@@ -34,7 +35,7 @@ endif
 
 LIB_OBJS := $(BUILD)/asm.o $(BUILD)/dispatch.o
 
-.PHONY: all shared test test-asan test-assembly bench go-test sync-go check-go py-test ts-test sync-ts check-ts check-wat proofs asm check-asm clean
+.PHONY: all shared test test-asan test-assembly bench model-vectors test-model test-model-wasm go-test sync-go check-go py-test ts-test sync-ts check-ts check-wat proofs asm check-asm clean
 all: $(BUILD)/libvjson.a
 shared: $(SHARED)
 
@@ -64,6 +65,17 @@ test-asan: $(BUILD)/asm.o
 	VJSON_TEST_QUICK=1 $(RUN) $(BUILD)/test-asan
 bench: $(BUILD)/bench
 	$(RUN) $(BUILD)/bench
+
+# Compare the Lean instruction models with a real processor. The vectors need
+# Lean, but can be generated once and tested on other machines.
+model-vectors:
+	cd lean && lake build modeltest && lake exe modeltest ../build/model
+$(BUILD)/model: tests/model.c tests/model.S build/model/$(ARCH).vec | $(BUILD)
+	$(CC) $(TARGET) $(CFLAGS) $(MODEL_FLAGS) -Ibuild/model -DCASES='"$(ARCH)_cases.inc"' -o $@ tests/model.c tests/model.S
+test-model: $(BUILD)/model
+	$(RUN) $(BUILD)/model build/model/$(ARCH).vec build/model/$(ARCH).txt
+test-model-wasm:
+	node tests/model.mjs build/model
 
 GOARCH_x86_64 := amd64
 GOARCH_aarch64 := arm64

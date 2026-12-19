@@ -24,10 +24,10 @@ edit a program and run only `make test`, you may still be testing the old code.
 | Change | Start here | Check alongside it |
 | --- | --- | --- |
 | What counts as JSON, or the tape's meaning | [Spec.lean](lean/VJson/Spec.lean) | [Automaton.lean](lean/VJson/Automaton.lean), [Lexical.lean](lean/VJson/Lexical.lean), [Complete.lean](lean/VJson/Complete.lean), [Sound.lean](lean/VJson/Sound.lean) |
-| What callers are promised | [Contract.lean](lean/VJson/Contract.lean) | [Refine.lean](lean/VJson/Refine.lean), the header comments |
+| What callers are promised | [Contract.lean](lean/VJson/Contract.lean), [Tape.lean](lean/VJson/Tape.lean) | [Viable.lean](lean/VJson/Viable.lean), [Outcome.lean](lean/VJson/Outcome.lean), [Refine.lean](lean/VJson/Refine.lean), the header comments |
 | Parser or decoder instructions, lookup tables | [Core/Code.lean](lean/VJson/Core/Code.lean) | [ParseProof.lean](lean/VJson/Core/ParseProof.lean), [UnescapeProof.lean](lean/VJson/Core/UnescapeProof.lean), [TableProof.lean](lean/VJson/Core/TableProof.lean) |
 | New portable instruction | [Core/Isa.lean](lean/VJson/Core/Isa.lean) | `lower` and `sound` in every target |
-| How a target spells or executes an instruction | Target `Isa.lean` in the [target guide](#target-guide) | `step`, `ok`, `encodable`, printer |
+| How a target spells or executes an instruction | Target `Isa.lean` in the [target guide](#target-guide) | `step`, `ok`, `confined`, `encodable`, printer, [the model tests](#checking-the-instruction-models) |
 | Execution or permission semantics | [Machine.lean](lean/VJson/Machine.lean), [Mem.lean](lean/VJson/Mem.lean) | [Lower.lean](lean/VJson/Lower.lean), [Regression.lean](lean/VJson/Regression.lean) |
 | C API | [vjson.h](include/vjson.h), [dispatch.c](src/dispatch.c) | `make sync-go`, all bindings |
 | Language binding | [Go](go/vjson.go), [CPython](python/vjson/_vjson.c), [TypeScript](typescript/src/index.ts) | That package's tests |
@@ -72,9 +72,11 @@ at any point without leaving anything to unwind.
 ## Buffer contract
 
 The [C API](include/vjson.h) takes lengths in bytes and tape capacity in
-entries. Keep the source stable and readable and the destination writable for
-its full size. The ranges must be disjoint and must not wrap past the end of
-the address space.
+entries. The source must be readable and the destination writable for its full
+size. The ranges must be disjoint and must not wrap past the end of the address
+space. Until the call returns, the source must not change and no other thread
+may write to the destination. A tape is the more dangerous of the two: its open
+entries hold links that the parser follows without checking them again.
 
 | Operation on `n` input bytes | Space to reserve | Return value |
 | --- | --- | --- |
@@ -83,14 +85,21 @@ the address space.
 
 **Parse.** A capacity of `n` entries always suffices, and then the result is
 never `0`. Real documents usually need fewer than `n / 4`. The bindings try
-`n / 4 + 16` first and `n` if that fails. `vjson_error_offset` gives the
-offset of the first byte that no valid document could have there, or `n` if the
-input ended too early. Tests cover that exact position. The proofs only
-show that it lies within the input. Both functions return `VJSON_TOO_LARGE` for
-more than `VJSON_MAX_INPUT` (2,147,483,646) bytes, without reading them.
+`n / 4 + 16` first and `n` if that fails. On success nothing after the last
+entry is written. `vjson_error_offset` gives the offset of the first byte that
+no valid document could have there, or `n` if the input ended too early. Both
+are proven. A result of `0` says nothing about the rest of the input.
+
+Both functions return `VJSON_TOO_LARGE` for more than `VJSON_MAX_INPUT`
+(2,147,483,646) bytes, without reading them. The assembly routines and the
+WebAssembly exports behind them don't check this, and need it. They are
+internal. On 32-bit targets a tape can also be too large for the address space:
+with `n` entries, that happens above about 477 MB of input.
 
 **Unescape.** Pass the inside of a string from the tape, from `start + 1` up to
-`stop - 1`. Without a backslash the result is a copy, so callers can skip it.
+`stop - 1`. Lean proves that this is always text the decoder is right about.
+Without a backslash the result is a copy, so callers can skip it. For any other
+input the bytes are meaningless, but depend only on that input.
 
 ### Bindings
 
@@ -117,15 +126,23 @@ infinity.
 Read them from the outside in.
 
 1. **The promise.** `parse_correct` and `unescape_correct` in each target's
-   `Proof.lean` say what holds for any call that respects the layout.
-   [Contract.lean](lean/VJson/Contract.lean) defines `ParseOK` and `UnescapeOK`.
+   `Proof.lean` say what holds for any call that satisfies `Call`.
+   [Contract.lean](lean/VJson/Contract.lean) defines the result, `ParseOK` and
+   `UnescapeOK`. [Outcome.lean](lean/VJson/Outcome.lean) proves that `ParseOK`
+   leaves exactly one answer for each input and capacity.
 2. **The meaning.** [Spec.lean](lean/VJson/Spec.lean) defines JSON as grammar
    rules close to those of RFC 8259. Each rule also gives the tape of what it
    describes. `Document src t` says that `src` is a document with tape `t`.
+   `Document.wellFormed` in [Tape.lean](lean/VJson/Tape.lean) lists what a
+   reader of the tape may rely on, and `Document.utf8` in
+   [Utf8.lean](lean/VJson/Utf8.lean) says that documents are valid UTF-8.
 3. **The mathematics.** [Automaton.lean](lean/VJson/Automaton.lean) is the
    parser as a function on lists. `sound` proves that what it accepts is a
    document. `complete_run` proves that it accepts every document whose tape
    fits. `Document.unique` follows: a document has exactly one tape.
+   [Viable.lean](lean/VJson/Viable.lean) proves that whatever a running
+   automaton has read can still become a document, by constructing one. That is
+   what makes error offsets exact.
 4. **The program.** `parse_runs` in
    [ParseProof.lean](lean/VJson/Core/ParseProof.lean) proves that each turn of
    the portable loop is one step of the automaton, in bounds. `unescape_runs`
@@ -137,9 +154,20 @@ Read them from the outside in.
 `M.Exec ok p s u c` in [Machine.lean](lean/VJson/Machine.lean) says that program
 `p` goes from state `s` to `u` in `c` steps, with permission `ok` checked
 **before** every instruction. An instruction without permission has no
-execution at all, so proving that an execution exists proves that every access
-was allowed. The regression `probe_rejected` adds a load one byte past the
-input whose result is ignored, and shows that the program then has none.
+execution at all, so proving that an execution exists proves that every step
+was allowed. `Runs.every` adds that there is no other execution.
+
+The permission has two parts. A `Layout` in [Mem.lean](lean/VJson/Mem.lean) lists
+the memory that may be read and written. It leaves out the return address, and
+can also demand that every access is aligned and that the output is never read
+back. `confined` in each `Isa.lean` lists the registers that may be used. Both
+apply to every step, so a program cannot break a rule and then tidy up.
+
+[Regression.lean](lean/VJson/Regression.lean) shows that this has teeth. It puts
+harmless-looking instructions in front of the real parser, such as a load one
+byte past the input whose result is ignored, or pointing the stack pointer at
+the input for a moment. The combined programs compute the right answer and have
+no execution.
 
 ### Steps
 
@@ -170,15 +198,15 @@ Go and `vjson.impl()` in Python return its name.
 | [i686](lean/VJson/X86_32/Code.lean) | `i686` | `VJson.X86_32` |
 | [WebAssembly](lean/VJson/Wasm/Code.lean) | exports `parse` and `unescape` | `VJson.Wasm` |
 
-- **AArch64.** Uses only x0–x13, all caller-saved, and no stack.
-- **ARMv7-A.** A32 code for hard-float systems with VFP. It borrows r4–r11 and
-  keeps the caller's values in d0–d3, so it needs no stack.
+- **AArch64.** Writes only x0–x13, all caller-saved, and never uses the stack.
+- **ARMv7-A.** A32 code for systems with VFP registers. It borrows r4–r11 and
+  keeps the caller's values in d0–d3, so it never uses the stack.
 - **x86-64.** System V arguments. It borrows rbx, rbp and r12 and keeps the
-  caller's values in xmm0–xmm2, so it never writes to the stack. The theorem
-  also covers the return address.
+  caller's values in xmm0–xmm2, so it never reads or writes the stack.
 - **i686.** Integer instructions only. Most portable registers live in a
-  44-byte stack frame. The output must be disjoint from the 48 bytes below the
-  stack pointer at entry, the return address and the arguments.
+  44-byte stack frame, and are only written at or above the stack pointer. Both
+  buffers must be disjoint from the 48 bytes below the stack pointer at entry,
+  the return address and the arguments.
 - **WebAssembly.** The emitter writes the binary module directly.
   [vjson.wat](asm/vjson.wat) is the same module as text, and `make check-wat`
   checks that another assembler turns it into the same bytes. The tables occupy
@@ -189,16 +217,31 @@ Go and `vjson.impl()` in Python return its name.
 | Layer | What a reviewer must check |
 | --- | --- |
 | Specification | [Spec.lean](lean/VJson/Spec.lean) and [Contract.lean](lean/VJson/Contract.lean) say what you want from a JSON parser. |
-| Machine model | `Exec` in [Machine.lean](lean/VJson/Machine.lean), memory and permissions in [Mem.lean](lean/VJson/Mem.lean), and `step`, `test` and `ok` in each `Isa.lean` match the hardware or the WebAssembly standard. |
+| Machine model | `Exec` in [Machine.lean](lean/VJson/Machine.lean), memory and permissions in [Mem.lean](lean/VJson/Mem.lean), and `step`, `test`, `ok` and `confined` in each `Isa.lean` match the hardware or the WebAssembly standard. [Tests](#checking-the-instruction-models) support this for `step`, `test` and the printers. |
 | Translation | [Print.lean](lean/VJson/Print.lean), the printer in each `Isa.lean`, the WebAssembly encoder, the assembler and the linker preserve instruction meaning, labels and tables. `make check-asm` checks source equality only. |
 | Environment | The caller provides the mapped buffers, stack and return address that `Call` describes. In a browser or Node, the WebAssembly engine is trusted too. |
-| Bindings | [dispatch.c](src/dispatch.c) and the code that turns a tape into objects. A bug there can still corrupt memory in C or return wrong values. It only ever sees accepted documents. |
+| Bindings | [dispatch.c](src/dispatch.c) and the code that turns a tape into objects. A bug there can still corrupt memory in C or return wrong values. It only ever sees accepted documents, whose tapes satisfy `WellFormed`. |
 
-Every theorem uses only `propext`, `Classical.choice` and `Quot.sound`.
-[Regression.lean](lean/VJson/Regression.lean) fails the build if that changes. It
-also checks the specification on concrete inputs, and that the theorems'
-assumptions can be met. For kernel replay of all modules, run
+Every definition and theorem uses only `propext`, `Classical.choice` and
+`Quot.sound`. [Regression.lean](lean/VJson/Regression.lean) checks all of them and
+fails the build if that changes. It also checks the specification on concrete
+inputs and proves, for every target, that the theorems' assumptions can be met
+wherever the buffers are. For kernel replay of all modules, run
 `lake env leanchecker VJson` from `lean/`.
+
+### Checking the instruction models
+
+`make model-vectors` uses the models to predict what instructions do.
+`make test-model` runs the real ones and compares every register and every byte
+of memory. For each target there are about 20,000 random machine states. They
+cover every instruction and comparison in the shipped programs, about 250
+random variants, and 150 random programs with branches and loops.
+
+The predictions come from an interpreter that
+[Eval.lean](lean/VJson/Eval.lean) proves equivalent to `Exec`, so the tests
+exercise the semantics the theorems use. Nine deliberate mistakes in the models
+and printers, such as a swapped operand or a missing shift mask, were all
+caught.
 
 ## Building and testing
 
@@ -215,6 +258,8 @@ an assembler and `ar`. The proof build uses `elan` and the
 | `make asm` | Regenerate the checked-in code after editing Lean, then run `make sync-go sync-ts`. |
 | `make sync-go`, `make sync-ts` | Refresh the copies in `go/` and `typescript/`. |
 | `make check-go`, `make check-ts` | Fail if those copies differ from the originals. |
+| `make model-vectors` | Predict instruction results with the Lean models. Needs Lean. |
+| `make test-model`, `make test-model-wasm` | Compare those predictions with the processor, or with Node's WebAssembly engine. |
 | `make check-wat` | Assemble `vjson.wat` with `wat2wasm` and compare it with `vjson.wasm`. |
 | `make test` | Run native differential tests, guard pages and assembly checks. |
 | `make test-asan` | Run a shorter pass with the C code under AddressSanitizer and UBSan. |
@@ -240,7 +285,8 @@ make go-test ARCH=i686
 
 [The CI workflow](.github/workflows/ci.yml) checks the proofs and generated
 code, tests Linux and macOS on both 64-bit architectures, runs the 32-bit
-targets under QEMU, and tests the TypeScript package on Linux and Windows.
+targets under QEMU, checks the instruction models on all of them, and tests the
+TypeScript package on Linux and Windows.
 
 ### Test coverage
 
@@ -254,7 +300,8 @@ targets under QEMU, and tests the TypeScript package on Linux and Windows.
   target. [Python tests](python/tests/test_vjson.py) compare with `json`, and
   cover leaks and callbacks that change the input.
   [TypeScript tests](typescript/test/vjson.test.ts) compare with `JSON.parse`, and
-  cover prototype pollution and callbacks that parse again.
+  cover prototype pollution, callbacks that parse again, objects that lie about
+  their length, and big-endian hosts.
 
 ## Performance
 

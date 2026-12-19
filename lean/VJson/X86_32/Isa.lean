@@ -81,14 +81,26 @@ def test : Cond → State → Bool
 
 abbrev isa : Isa := ⟨State, Instr, Cond, step, test⟩
 
-/-- The memory each instruction touches must be allowed. -/
+/-- The memory each instruction touches must be allowed. Stack space may only
+    be written at or above the stack pointer, where a signal handler cannot
+    overwrite it. -/
 def ok (L : Layout 32) : Instr → State → Prop
   | .getTable _, s => L.CanWrite (s.r 4 - .ofNat 32 4).toNat 4
   | .loadb _ b i, s => L.CanRead (s.r b + s.r i).toNat 1
   | .load _ b off, s => L.CanRead (s.r b + .ofNat 32 off).toNat 4
-  | .store b off _, s => L.CanWrite (s.r b + .ofNat 32 off).toNat 4
-  | .storeb b off _, s => L.CanWrite (s.r b + .ofNat 32 off).toNat 1
+  | .store b off _, s => L.CanWrite (s.r b + .ofNat 32 off).toNat 4 ∧
+      (L.frame.Has (s.r b + .ofNat 32 off).toNat 4 → (s.r 4).toNat ≤ (s.r b + .ofNat 32 off).toNat)
+  | .storeb b off _, s => L.CanWrite (s.r b + .ofNat 32 off).toNat 1 ∧
+      (L.frame.Has (s.r b + .ofNat 32 off).toNat 1 → (s.r 4).toNat ≤ (s.r b + .ofNat 32 off).toNat)
   | _, _ => True
+
+/-- esp may only move by a constant, to open and close the frame. -/
+def confined : Instr → Bool
+  | .addi _ _ | .subi _ _ | .store .. | .storeb .. => true
+  | .movi d _ | .mov d _ | .add d _ | .sub d _ | .shl d _ | .shr d _ | .low d _ | .getTable d | .lea d _ | .loadb d _ _ | .load d _ _ => d != 4
+
+/-- What every single step of a routine has to respect. -/
+def safe (L : Layout 32) (i : Instr) (s : State) : Prop := ok L i s ∧ confined i = true
 
 /-- Only the first four registers have a low-byte name, and esp cannot be an index. -/
 def encodable : Instr → Bool
@@ -120,7 +132,9 @@ def printInstr (table : String) : Instr → List String
   | .shl d k => [s!"shl {r32 d}, {k}"]
   | .shr d k => [s!"shr {r32 d}, {k}"]
   | .low d k => [s!"and {r32 d}, {2 ^ k - 1}"]
-  | .getTable d => [s!"call {table}_here", s!"{table}_here:", s!"pop {r32 d}", s!"add {r32 d}, offset {table} - {table}_here"]
+  | .getTable d => [s!"call {table}_here", s!"{table}_here:", s!"pop {r32 d}",
+      -- a named difference, because clang does not accept two symbols in one operand
+      s!".set {table}_offset, {table} - {table}_here", s!"add {r32 d}, offset {table}_offset"]
   | .lea d i => [s!"lea {r32 d}, [{r32 d} + 8*{r32 i}]"]
   | .loadb d b i => [s!"movzx {r32 d}, byte ptr [{r32 b} + {r32 i}]"]
   | .load d b off => [s!"mov {r32 d}, dword ptr [{r32 b} + {off}]"]

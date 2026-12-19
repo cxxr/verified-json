@@ -1,5 +1,6 @@
 import VJson.Core.Memory
 import VJson.Core.TableProof
+import VJson.Viable
 
 /-! The portable parser follows the automaton step for step. -/
 
@@ -40,18 +41,16 @@ theorem TapeAt.setStop {m t} (h : TapeAt m t) {j v : Nat} {a : BitVec 32} (ha : 
     rw [rd32_wr32_ne _ (by omega), rd32_wr32_ne _ (by omega)]
     exact h i f hi
 
-/-- What the parser's result says about the input. -/
-def ParseResult (src : List Byte) (cap : Nat) (m : Nat → Byte) (r : BitVec 32) : Prop :=
-  -- a document, with its tape in memory
-  (∃ t, Document src t ∧ t.length ≤ cap ∧ TapeAt m t ∧ r = .ofNat 32 t.length ∧ 0 < r.toInt) ∨
-  -- the tape was too short
-  (r = 0 ∧ cap < src.length ∧ ∀ t, Document src t → cap < t.length) ∨
-  -- not a document: `r` is minus one more than an offset into the input
-  (r.toInt < 0 ∧ -r.toInt ≤ src.length + 1 ∧ ∀ t, ¬ Document src t)
+/-- `ParseOK` for the portable program's memory. -/
+def ParseResult (src : List Byte) (cap : Nat) (m₀ m : Nat → Byte) (r : BitVec 32) : Prop :=
+  (0 < r.toInt ∧ ∃ t, Document src t ∧ t.length ≤ cap ∧ r = .ofNat 32 t.length ∧ TapeAt m t ∧
+    ∀ i, 8 * t.length ≤ i → m i = m₀ i) ∨
+  (r = 0 ∧ ∃ i, NeedsMore src cap i) ∨
+  (∃ off : Nat, r.toInt = -((off : Int) + 1) ∧ StopsAt src off ∧ ∀ i ≤ off, ¬ NeedsMore src cap i)
 
 namespace Core
 
-structure Rel (src : List Byte) (cap : Nat) (x : Cfg) (s : State) : Prop where
+structure Rel (o₀ : Nat → Byte) (src : List Byte) (cap : Nat) (x : Cfg) (s : State) : Prop where
   i : s.r I = .ofNat 32 x.pos
   n : s.r N = .ofNat 32 src.length
   k : s.r K = .ofNat 32 x.tape.length
@@ -63,8 +62,10 @@ structure Rel (src : List Byte) (cap : Nat) (x : Cfg) (s : State) : Prop where
   tab : s.tab = parseTable
   size : s.size = 8 * cap
   out : TapeAt s.out x.tape
+  /-- past the entries so far, memory is as it was -/
+  fresh : ∀ i, 8 * x.tape.length ≤ i → s.out i = o₀ i
 
-variable {src : List Byte} {cap : Nat} {x : Cfg} {s : State}
+variable {o₀ : Nat → Byte} {src : List Byte} {cap : Nat} {x : Cfg} {s : State}
 
 theorem ofNat_lt {a b : Nat} (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
     decide (BitVec.ofNat 32 a < BitVec.ofNat 32 b) = decide (a < b) := by
@@ -93,22 +94,22 @@ theorem widen {v : Nat} (h : v < 256) : (BitVec.ofNat 8 v).setWidth 32 = .ofNat 
   omega
 
 /-- After the two lookups `A` holds the action for the next byte. -/
-def Looked (src : List Byte) (cap : Nat) (x : Cfg) (s : State) : Prop :=
-  Rel src cap x s ∧ s.r A = .ofNat 32 x.next.enc
+def Looked (o₀ : Nat → Byte) (src : List Byte) (cap : Nat) (x : Cfg) (s : State) : Prop :=
+  Rel o₀ src cap x s ∧ s.r A = .ofNat 32 x.next.enc
 
 theorem Act.enc_lt (a : Act) : a.enc < 133 := by
   cases a <;> simp [Act.enc] <;> (rename_i s; have := s.enc_le; omega)
 
 /-- Registers `C` and `A` are scratch. -/
-theorem Rel.scratch (h : Rel src cap x s) {r : Reg → BitVec 32} (hr : ∀ q, q ≠ C → q ≠ A → r q = s.r q) :
-    Rel src cap x { s with r := r, tab := parseTable } :=
+theorem Rel.scratch (h : Rel o₀ src cap x s) {r : Reg → BitVec 32} (hr : ∀ q, q ≠ C → q ≠ A → r q = s.r q) :
+    Rel o₀ src cap x { s with r := r, tab := parseTable } :=
   ⟨(hr I (by decide) (by decide)).trans h.i, (hr N (by decide) (by decide)).trans h.n,
    (hr K (by decide) (by decide)).trans h.k, (hr CAP (by decide) (by decide)).trans h.capacity,
    (hr ST (by decide) (by decide)).trans h.st, (hr AF (by decide) (by decide)).trans h.af,
-   (hr CTX (by decide) (by decide)).trans h.ctx, h.input, rfl, h.size, h.out⟩
+   (hr CTX (by decide) (by decide)).trans h.ctx, h.input, rfl, h.size, h.out, h.fresh⟩
 
-theorem run_lookup (hn : src.length < 2 ^ 31) (g : Good src cap x) (h : Rel src cap x s) (hl : x.st.live = true) :
-    isa.Runs ok (.seq classify (.block lookup)) s 7 (Looked src cap x) := by
+theorem run_lookup (hn : src.length < 2 ^ 31) (g : Good src cap x) (h : Rel o₀ src cap x s) (hl : x.st.live = true) :
+    isa.Runs ok (.seq classify (.block lookup)) s 7 (Looked o₀ src cap x) := by
   have hp := g.live_pos hl
   have tl := parseTable_length
   -- the class of the next byte, or of the end
@@ -158,17 +159,18 @@ theorem run_lookup (hn : src.length < 2 ^ 31) (g : Good src cap x) (h : Rel src 
 /-! ### One lemma per action -/
 
 /-- The step a branch of `dispatch` has to take. -/
-def StepTo (src : List Byte) (cap : Nat) (x : Cfg) (p : P) (n : Nat) : Prop :=
-  ∀ s, Looked src cap x s → isa.Runs ok p s n (Rel src cap (x.adv cap))
+def StepTo (o₀ : Nat → Byte) (src : List Byte) (cap : Nat) (x : Cfg) (p : P) (n : Nat) : Prop :=
+  ∀ s, Looked o₀ src cap x s → isa.Runs ok p s n (Rel o₀ src cap (x.adv cap))
 
-theorem run_go {t : St} (hn : x.next = .go t) : StepTo src cap x doGo 2 := by
+theorem run_go {t : St} (hn : x.next = .go t) : StepTo o₀ src cap x doGo 2 := by
   rintro s ⟨h, ha⟩
   rw [hn] at ha
   refine .block ?_
   simp +decide only [Isa.Block, step, State.set, ok, true_and, ite_true, Fin.isValue, Fin.reduceEq, reduceIte, ha, h.i]
   simp only [Cfg.adv, hn, Cfg.act]
   constructor <;> simp +decide [h.n, h.k, h.capacity, h.af, h.ctx, h.input, h.tab, h.size, BitVec.ofNat_add, Act.enc]
-  exact h.out
+  · exact h.out
+  · exact h.fresh
 
 theorem St.enc_inj {a b : St} (h : a.enc = b.enc) : a = b := by
   have : ∀ s : St, (allStates ++ [St.accept, St.reject, St.full]).getD (s.enc - 4) .reject = s := by
@@ -184,7 +186,7 @@ theorem st_test {q : Reg} {a b : St} (h : s.r q = .ofNat 32 a.enc) : isa.test (.
   · simp only [e, decide_false, decide_eq_false_iff_not]; exact fun h => e (St.enc_inj h)
 
 theorem run_push (hn : src.length < 2 ^ 31) (hcap : cap < 2 ^ 32) (g : Good src cap x)
-    (hl : x.st.live = true) {t : St} (ht : x.next = .push t) : StepTo src cap x doPush 13 := by
+    (hl : x.st.live = true) {t : St} (ht : x.next = .push t) : StepTo o₀ src cap x doPush 13 := by
   rintro s ⟨h, ha⟩
   rw [ht] at ha
   have hk := g.len; have hp := g.live_pos hl
@@ -201,6 +203,9 @@ theorem run_push (hn : src.length < 2 ^ 31) (hcap : cap < 2 ^ 32) (g : Good src 
       h.k, h.ctx, h.size, BitVec.ofNat_eq_ofNat, ok1, a1, Fin.val_zero, Fin.val_one, Nat.mul_zero, Nat.mul_one, Nat.add_zero]
     refine ⟨by omega, by omega, ?_⟩
     have hout := h.out.push (e := ⟨x.pos, x.ctx⟩) rfl rfl
+    have hfr : ∀ i, 8 * (x.tape.length + 1) ≤ i → wr32 (wr32 s.out (8 * x.tape.length) (.ofNat 32 x.pos)) (8 * x.tape.length + 4)
+        (.ofNat 32 x.ctx) i = o₀ i := fun i hi => by
+      rw [wr32_other _ (by omega), wr32_other _ (by omega)]; exact h.fresh i (by omega)
     -- everything except the context and the state to return to
     have hadv : x.adv cap = x.act cap (.push t) := by rw [Cfg.adv, ht]
     rw [hadv]; simp only [Cfg.act, hroom, ite_true]
@@ -211,31 +216,35 @@ theorem run_push (hn : src.length < 2 ^ 31) (hcap : cap < 2 ^ 32) (g : Good src 
     refine .ite (fun hs => ?_) (fun hs => ?_) (n := 5)
     · rw [st_test (a := t) (by simp +decide only [ite_true, ite_false]), decide_eq_true_eq] at hs
       subst hs
-      refine Isa.Runs.mono (Isa.Runs.block (Q := Rel src cap _) ?_) (by decide) (fun _ h => h)
+      refine Isa.Runs.mono (Isa.Runs.block (Q := Rel o₀ src cap _) ?_) (by decide) (fun _ h => h)
       simp +decide only [Isa.Block, step, State.set, ok, true_and, ite_true, Fin.isValue, Fin.reduceEq, reduceIte, two]
       constructor <;> simp +decide [h.n, h.capacity, h.input, h.tab, h.size, BitVec.ofNat_add]
-      exact hout
+      · exact hout
+      · exact hfr
     · rw [st_test (a := t) (by simp +decide only [ite_true, ite_false]), decide_eq_false_iff_not] at hs
       refine .ite (fun hs' => ?_) (fun hs' => ?_) (n := 4)
       · rw [st_test (a := t) (by simp +decide only [ite_true, ite_false]), decide_eq_true_eq] at hs'
         subst hs'
-        refine Isa.Runs.mono (Isa.Runs.block (Q := Rel src cap _) ?_) (by decide) (fun _ h => h)
+        refine Isa.Runs.mono (Isa.Runs.block (Q := Rel o₀ src cap _) ?_) (by decide) (fun _ h => h)
         simp +decide only [Isa.Block, step, State.set, ok, true_and, ite_true, Fin.isValue, Fin.reduceEq, reduceIte, two]
         constructor <;> simp +decide [h.n, h.capacity, h.input, h.tab, h.size, BitVec.ofNat_add]
-        exact hout
+        · exact hout
+        · exact hfr
       · rw [st_test (a := t) (by simp +decide only [ite_true, ite_false]), decide_eq_false_iff_not] at hs'
-        refine Isa.Runs.mono (Isa.Runs.block (Q := Rel src cap _) ?_) (Nat.zero_le _) (fun _ h => h)
+        refine Isa.Runs.mono (Isa.Runs.block (Q := Rel o₀ src cap _) ?_) (Nat.zero_le _) (fun _ h => h)
         simp only [Isa.Block]
         constructor <;> simp +decide [h.n, h.capacity, h.input, h.tab, h.size, h.af, h.ctx, hs, hs', BitVec.ofNat_add]
-        exact hout
+        · exact hout
+        · exact hfr
   · refine .iteF (by rw [hc]; simpa using hroom) ?_
-    refine Isa.Runs.mono (Isa.Runs.block (Q := Rel src cap _) ?_) (by decide : 1 ≤ 12) (fun _ h => h)
+    refine Isa.Runs.mono (Isa.Runs.block (Q := Rel o₀ src cap _) ?_) (by decide : 1 ≤ 12) (fun _ h => h)
     have hadv : x.adv cap = { x with st := .full } := by
       simp only [Cfg.adv, ht, Cfg.act, hroom, ite_false]
     rw [hadv]
     simp +decide only [Isa.Block, step, State.set, ok, true_and]
     constructor <;> simp +decide [h.i, h.n, h.k, h.capacity, h.af, h.ctx, h.input, h.tab, h.size]
-    exact h.out
+    · exact h.out
+    · exact h.fresh
 
 theorem set_self (s : State) (q : Reg) : s.set q (s.r q) = s := by
   cases s; simp only [State.set, State.mk.injEq, and_true]
@@ -248,7 +257,7 @@ theorem set_set (s : State) (q : Reg) (a b : BitVec 32) : (s.set q a).set q b = 
 theorem set_same (s : State) (q : Reg) (a : BitVec 32) : (s.set q a).r q = a := by simp [State.set]
 
 theorem run_stop (hn : src.length < 2 ^ 31) (g : Good src cap x) (hl : x.st.live = true)
-    (ht : x.next = .stop ∨ x.next = .stopBefore) : StepTo src cap x doStop 6 := by
+    (ht : x.next = .stop ∨ x.next = .stopBefore) : StepTo o₀ src cap x doStop 6 := by
   rintro s ⟨h, ha⟩
   have hk := g.len; have hp := g.live_pos hl; have hf := g.fits
   have htok : x.st.token = true := by
@@ -275,12 +284,15 @@ theorem run_stop (hn : src.length < 2 ^ 31) (g : Good src cap x) (hl : x.st.live
     a1, a2, h.af, Fin.val_one, Nat.mul_one]
   refine ⟨by omega, ?_⟩
   have hout := h.out.setStop (j := x.tape.length - 1) (v := q) rfl
+  have hfr : ∀ i, 8 * x.tape.length ≤ i → wr32 s.out (8 * (x.tape.length - 1) + 4) (.ofNat 32 q) i = o₀ i := fun i hi => by
+    rw [wr32_other _ (by omega)]; exact h.fresh i hi
   rcases ht with ht | ht
   all_goals
     simp only [Cfg.adv, ht, Cfg.act]
-    simp only [q, ht, reduceCtorEq, ite_true, ite_false] at hout ⊢
+    simp only [q, ht, reduceCtorEq, ite_true, ite_false] at hout hfr ⊢
     constructor <;> simp +decide [h.n, h.k, h.capacity, h.af, h.ctx, h.input, h.tab, h.size, setStop_length]
-    exact hout
+    · exact hout
+    · exact hfr
 
 theorem and_one (n : Nat) : BitVec.ofNat 32 n &&& BitVec.ofNat 32 (2 ^ 1 - 1) = .ofNat 32 (n % 2) := by
   apply BitVec.eq_of_toNat_eq
@@ -309,7 +321,7 @@ theorem run_endOf {p : Nat} (hp : p < 2 ^ 32) (hv : s.r CTX = .ofNat 32 p) :
     · rw [h, h']; rfl
 
 theorem run_close (hn : src.length < 2 ^ 31) (g : Good src cap x) (hl : x.st.live = true)
-    (ht : x.next = .close) : StepTo src cap x doClose 11 := by
+    (ht : x.next = .close) : StepTo o₀ src cap x doClose 11 := by
   rintro s ⟨h, ha⟩
   have hk := g.len; have hp := g.live_pos hl; have hf := g.fits
   have hclose : x.st.closes = true := by have := allowed_next hl; rw [ht] at this; exact this
@@ -325,6 +337,8 @@ theorem run_close (hn : src.length < 2 ^ 31) (g : Good src cap x) (hl : x.st.liv
   have a3 := (h.out _ _ h2).2
   have he : (x.tape[x.ctx / 2 - 1]?.getD ⟨0, 0⟩).stop = e.stop := by rw [h2]; rfl
   have hout := h.out.setStop (j := x.ctx / 2 - 1) (v := x.tape.length) rfl
+  have hfr : ∀ i, 8 * x.tape.length ≤ i → wr32 s.out (8 * (x.ctx / 2 - 1) + 4) (.ofNat 32 x.tape.length) i = o₀ i := fun i hi => by
+    rw [wr32_other _ (by omega)]; exact h.fresh i hi
   refine .seq (n := 6) (m := 5) (.block ?_)
   simp +decide only [Isa.Block, step, State.set, ok, true_and, ite_true, Fin.isValue, Fin.reduceEq, reduceIte, h.k, h.i,
     h.size, h.ctx, hc, a2, a3, Fin.val_one, Nat.mul_one]
@@ -336,24 +350,27 @@ theorem run_close (hn : src.length < 2 ^ 31) (g : Good src cap x) (hl : x.st.liv
   simp +decide only [Isa.Block, step, State.set, ok, true_and]
   simp only [Cfg.adv, ht, Cfg.act, he]
   constructor <;> simp +decide [h.n, h.k, h.capacity, h.input, h.tab, setStop_length, BitVec.ofNat_add]
-  exact hout
+  · exact hout
+  · exact hfr
 
-theorem run_colon (ht : x.next = .colon) : StepTo src cap x doColon 3 := by
+theorem run_colon (ht : x.next = .colon) : StepTo o₀ src cap x doColon 3 := by
   rintro s ⟨h, ha⟩
   refine .block ?_
   simp +decide only [Isa.Block, step, State.set, ok, true_and, Cfg.adv, ht, Cfg.act]
   constructor <;> simp +decide [h.i, h.n, h.k, h.capacity, h.ctx, h.input, h.tab, h.size, BitVec.ofNat_add]
-  exact h.out
+  · exact h.out
+  · exact h.fresh
 
-theorem run_comma (ht : x.next = .comma) : StepTo src cap x doComma 3 := by
+theorem run_comma (ht : x.next = .comma) : StepTo o₀ src cap x doComma 3 := by
   rintro s ⟨h, ha⟩
   refine .block ?_
   simp +decide only [Isa.Block, step, State.set, ok, true_and, Cfg.adv, ht, Cfg.act]
   constructor <;> simp +decide [h.i, h.n, h.k, h.capacity, h.ctx, h.input, h.tab, h.size, BitVec.ofNat_add]
-  exact h.out
+  · exact h.out
+  · exact h.fresh
 
 theorem run_dispatch (hn : src.length < 2 ^ 31) (hcap : cap < 2 ^ 32) (g : Good src cap x)
-    (hl : x.st.live = true) : StepTo src cap x dispatch 15 := by
+    (hl : x.st.live = true) : StepTo o₀ src cap x dispatch 15 := by
   rintro s ⟨h, ha⟩
   have lt : ∀ m, m < 2 ^ 32 → isa.test (.lti A m) s = decide (x.next.enc < m) := by
     intro m hm; simp only [test, ha]; exact ofNat_lt (by have := Act.enc_lt x.next; omega) hm
@@ -395,17 +412,18 @@ theorem toInt_neg {a : Nat} (h0 : 0 < a) (h : a < 2 ^ 31) : (BitVec.ofNat 32 0 -
   rw [BitVec.toInt_eq_toNat_cond, this, ite_eq_right (by omega)]; omega
 
 /-- What the parser expects of its caller. -/
-structure ParsePre (src : List Byte) (cap : Nat) (s : State) : Prop where
+structure ParsePre (o₀ : Nat → Byte) (src : List Byte) (cap : Nat) (s : State) : Prop where
   input : s.src = src
   tab : s.tab = parseTable
   size : s.size = 8 * cap
   n : s.r N = .ofNat 32 src.length
   capacity : s.r CAP = .ofNat 32 cap
+  out : s.out = o₀
 
-def Inv (src : List Byte) (cap k : Nat) (s : State) : Prop :=
-  ∃ x, Reach cap (.init src) x ∧ Good src cap x ∧ Rel src cap x s ∧ x.fuel ≤ k
+def Inv (o₀ : Nat → Byte) (src : List Byte) (cap k : Nat) (s : State) : Prop :=
+  ∃ x, Reach cap (.init src) x ∧ Good src cap x ∧ Rel o₀ src cap x s ∧ x.fuel ≤ k
 
-theorem live_test (h : Rel src cap x s) : isa.test (.lti ST St.accept.enc) s = x.st.live := by
+theorem live_test (h : Rel o₀ src cap x s) : isa.test (.lti ST St.accept.enc) s = x.st.live := by
   have h1 := x.st.enc_le
   simp only [test, h.st]
   rw [show St.accept.enc = 49 from rfl, ofNat_lt (by omega) (by decide)]
@@ -413,18 +431,18 @@ theorem live_test (h : Rel src cap x s) : isa.test (.lti ST St.accept.enc) s = x
   · have := enc_dead hl; simp; omega
   · have := (enc_live hl).2.1; simpa using this
 
-theorem parse_runs (hn : src.length < 2 ^ 31 - 1) (hcap : cap < 2 ^ 32) (h : ParsePre src cap s) :
-    isa.Runs ok parse s (46 * src.length + 58) (fun u => ParseResult src cap u.out (u.r K)) := by
+theorem parse_runs (hn : src.length < 2 ^ 31 - 1) (hcap : cap < 2 ^ 32) (h : ParsePre o₀ src cap s) :
+    isa.Runs ok parse s (46 * src.length + 58) (fun u => ParseResult src cap o₀ u.out (u.r K)) := by
   refine Isa.Runs.mono (n := 5 + ((22 + 1) * (2 * src.length + 2) + 1 + 4)) ?_ (by omega) (fun _ h => h)
   -- registers start at the automaton's initial state
   refine .seq (.block ?_)
-  have hstart : Inv src cap (2 * src.length + 2) (Isa.runBlock (M := isa) parseInit s) := by
+  have hstart : Inv o₀ src cap (2 * src.length + 2) (Isa.runBlock (M := isa) parseInit s) := by
     refine ⟨.init src, .refl, good_init src cap, ?_, by simp [Cfg.fuel, Cfg.init, St.live, St.isAfter]⟩
     simp only [Isa.runBlock, parseInit, step, State.set]
-    constructor <;> simp +decide [h.input, h.tab, h.size, h.n, h.capacity, Cfg.init, TapeAt]
+    constructor <;> simp +decide [h.input, h.tab, h.size, h.n, h.capacity, Cfg.init, TapeAt, h.out]
   refine Isa.block_of_run (by simp [parseInit, Isa.okBlock, ok]) ?_
   -- each turn of the loop is one step of the automaton
-  refine .seq ((Isa.Runs.loop (m := 22) (Inv src cap) ?_ hstart).mono (Nat.le_refl _) ?_)
+  refine .seq ((Isa.Runs.loop (m := 22) (Inv o₀ src cap) ?_ hstart).mono (Nat.le_refl _) ?_)
   · rintro k u ⟨x, hr, g, hrel, hk⟩ ht
     rw [live_test hrel] at ht
     refine Isa.Runs.mono (Q := _) (n := 3 + (4 + 15)) ?_ (by decide) (fun _ h => h)
@@ -446,31 +464,21 @@ theorem parse_runs (hn : src.length < 2 ^ 31 - 1) (hcap : cap < 2 ^ 32) (h : Par
         have hne : 0 < x.tape.length := by
           refine List.length_pos_iff.mpr fun e => ?_
           rw [e] at hs; cases hs with | item _ h _ => cases h
-        refine .inl ⟨x.tape, hs, g.fits, hrel.out, hrel.k, ?_⟩
+        refine .inl ⟨?_, x.tape, hs, g.fits, hrel.k, hrel.out, hrel.fresh⟩
         rw [hrel.k, toInt_pos (by omega)]; omega
     · -- rejected
       refine .mono (.iteF (n := 3) ?_ (.iteT (n := 2) ?_ (.block ?_))) (by decide) (fun _ h => h)
       · rw [st_test (a := x.st) hrel.st, hst]; rfl
       · rw [st_test (a := x.st) hrel.st, hst]; rfl
-      · have hp := g.rejected hst
-        simp +decide only [Isa.Block, step, State.set, ok, true_and, Fin.isValue, Fin.reduceEq, reduceIte, ite_true, hrel.i]
-        have hi : (BitVec.ofNat 32 0 - BitVec.ofNat 32 x.pos).toInt = -x.pos := toInt_neg hp (by omega)
-        refine .inr (.inr ⟨by rw [hi]; omega, by rw [hi]; omega, fun t d => ?_⟩)
-        by_cases hc : t.length ≤ cap
-        · obtain ⟨y, h1, h2, _⟩ := (hdoc t d).1 hc
-          have := h1.unique hr (by rw [h2]; rfl) (by rw [hst]; rfl)
-          rw [this, hst] at h2; cases h2
-        · obtain ⟨y, h1, h2⟩ := (hdoc t d).2 (by omega)
-          have := h1.unique hr (by rw [h2]; rfl) (by rw [hst]; rfl)
-          rw [this, hst] at h2; cases h2
+      · obtain ⟨off, e, hs, hf⟩ := reject_exact hr hst
+        simp +decide only [Isa.Block, step, State.set, ok, true_and, ite_true, ite_false, hrel.i]
+        have hi : (BitVec.ofNat 32 0 - BitVec.ofNat 32 x.pos).toInt = -x.pos := toInt_neg (g.rejected hst) (by omega)
+        exact .inr (.inr ⟨off, by rw [hi, e]; omega, hs, hf⟩)
     · -- the tape was too short
       refine .mono (.iteF (n := 2) ?_ (.iteF (n := 1) ?_ (.block ?_))) (by decide) (fun _ h => h)
       · rw [st_test (a := x.st) hrel.st, hst]; rfl
       · rw [st_test (a := x.st) hrel.st, hst]; rfl
-      · refine ⟨trivial, .inr (.inl ⟨rfl, g.full hst, fun t d => Nat.lt_of_not_le fun hc => ?_⟩)⟩
-        obtain ⟨y, h1, h2, _⟩ := (hdoc t d).1 hc
-        have := h1.unique hr (by rw [h2]; rfl) (by rw [hst]; rfl)
-        rw [this, hst] at h2; cases h2
+      · exact ⟨trivial, .inr (.inl ⟨rfl, full_exact hr hst⟩)⟩
 
 end Core
 end VJson

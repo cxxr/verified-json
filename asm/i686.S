@@ -7,13 +7,16 @@
 #endif
 #ifdef __ELF__
 #define FUNCTION(x) .type x, %function
+#define HIDDEN(x) .hidden x
 #else
 #define FUNCTION(x)
+#define HIDDEN(x) .private_extern SYM(x)
 #endif
 .intel_syntax noprefix
 .text
 .p2align 4
 .globl SYM(vjson_parse_i686)
+HIDDEN(vjson_parse_i686)
 FUNCTION(vjson_parse_i686)
 SYM(vjson_parse_i686):
     sub esp, 44
@@ -24,7 +27,8 @@ SYM(vjson_parse_i686):
     call Ltable_vjson_parse_i686_here
 Ltable_vjson_parse_i686_here:
     pop ebx
-    add ebx, offset Ltable_vjson_parse_i686 - Ltable_vjson_parse_i686_here
+.set Ltable_vjson_parse_i686_offset, Ltable_vjson_parse_i686 - Ltable_vjson_parse_i686_here
+    add ebx, offset Ltable_vjson_parse_i686_offset
     mov edx, dword ptr [esp + 48]
     mov dword ptr [esp + 16], edx
     mov esi, dword ptr [esp + 52]
@@ -472,6 +476,7 @@ Ltable_vjson_parse_i686:
 .text
 .p2align 4
 .globl SYM(vjson_unescape_i686)
+HIDDEN(vjson_unescape_i686)
 FUNCTION(vjson_unescape_i686)
 SYM(vjson_unescape_i686):
     sub esp, 44
@@ -482,7 +487,8 @@ SYM(vjson_unescape_i686):
     call Ltable_vjson_unescape_i686_here
 Ltable_vjson_unescape_i686_here:
     pop ebx
-    add ebx, offset Ltable_vjson_unescape_i686 - Ltable_vjson_unescape_i686_here
+.set Ltable_vjson_unescape_i686_offset, Ltable_vjson_unescape_i686 - Ltable_vjson_unescape_i686_here
+    add ebx, offset Ltable_vjson_unescape_i686_offset
     mov edx, dword ptr [esp + 48]
     mov dword ptr [esp + 16], edx
     mov esi, dword ptr [esp + 52]

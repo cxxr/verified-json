@@ -6,10 +6,13 @@
 #error "vjson requires little-endian byte order"
 #endif
 
-/* The x86-64 assembly reads its arguments from the System V registers. A
-   Windows build would link, then use the wrong ones. */
 #if defined(_WIN32) || defined(__CYGWIN__)
 #error "vjson does not support Windows yet"
+#endif
+
+/* The ARMv7 routines keep the caller's registers in d0-d3. */
+#if defined(__arm__) && !defined(__ARM_FP)
+#error "vjson requires VFP registers on 32-bit Arm"
 #endif
 
 #include "vjson.h"
@@ -34,12 +37,23 @@
 #error "vjson has no implementation for this architecture"
 #endif
 
-int32_t PARSE(vjson_entry *tape, const uint8_t *src, uint32_t n, uint32_t capacity);
-int32_t UNESCAPE(uint8_t *dst, const uint8_t *src, uint32_t n);
+/* The proofs assume these calling conventions, so do not let a compiler flag
+   or an unusual target change them. */
+#if defined(__x86_64__)
+#define ASM_ABI __attribute__((sysv_abi))
+#elif defined(__i386__)
+#define ASM_ABI __attribute__((regparm(0), cdecl))
+#else
+#define ASM_ABI
+#endif
+
+/* Internal: these need n <= VJSON_MAX_INPUT, which the functions below check. */
+ASM_ABI int32_t PARSE(vjson_entry *tape, const uint8_t *src, uint32_t n, uint32_t capacity);
+ASM_ABI int32_t UNESCAPE(uint8_t *dst, const uint8_t *src, uint32_t n);
 
 int32_t vjson_parse(vjson_entry *tape, size_t capacity, const uint8_t *src, size_t n) {
   if (n > VJSON_MAX_INPUT) return VJSON_TOO_LARGE;
-  /* No tape is longer than its input, so a larger capacity changes nothing. */
+  /* No tape is longer than its input (Document.length_le), so a larger capacity changes nothing. */
   return PARSE(tape, src, (uint32_t)n, (uint32_t)(capacity < n ? capacity : n));
 }
 

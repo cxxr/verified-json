@@ -57,7 +57,7 @@ theorem Block.mono {is : List Instr} {s : State} {P Q : State → Prop} (h : Isa
   | cons i is ih => exact ⟨h.1, ih h.2⟩
 
 /-- What the decoder keeps true: `i` bytes read, `l` written. -/
-structure At (src : List Byte) (i : Nat) (l : List Byte) (s : State) : Prop where
+structure At (o₀ : Nat → Byte) (src : List Byte) (i : Nat) (l : List Byte) (s : State) : Prop where
   i : s.r I = .ofNat 32 i
   n : s.r N = .ofNat 32 src.length
   j : s.r J = .ofNat 32 l.length
@@ -65,8 +65,10 @@ structure At (src : List Byte) (i : Nat) (l : List Byte) (s : State) : Prop wher
   tab : s.tab = unescapeTable
   size : s.size = src.length
   out : BytesAt s.out l
+  /-- past the text so far, memory is as it was -/
+  fresh : ∀ i, l.length ≤ i → s.out i = o₀ i
 
-variable {src l : List Byte} {i : Nat} {s : State}
+variable {o₀ : Nat → Byte} {src l : List Byte} {i : Nat} {s : State}
 
 theorem byte_width (b : Byte) : (b.setWidth 32).toNat = b.toNat := by
   have := b.isLt; rw [BitVec.toNat_setWidth]; omega
@@ -77,8 +79,8 @@ theorem byte_ofNat (b : Byte) : b.setWidth 32 = BitVec.ofNat 32 b.toNat := by
 
 /-- One hex digit moves into the low four bits of `d`. -/
 theorem block_hexDigit {d : Reg} (hd : d = A ∨ d = B) {v : Nat} (_hv : v < 2 ^ 24) (hn : src.length < 2 ^ 31)
-    (h : At src i l s) (hi : i < src.length) (hs : s.r d = .ofNat 32 v) :
-    Isa.Block (M := isa) ok (hexDigit d) s (fun u => At src (i + 1) l u ∧
+    (h : At o₀ src i l s) (hi : i < src.length) (hs : s.r d = .ofNat 32 v) :
+    Isa.Block (M := isa) ok (hexDigit d) s (fun u => At o₀ src (i + 1) l u ∧
       u.r d = .ofNat 32 (16 * v + hexNat (src.getD i 0)) ∧ ∀ q, q ≠ d → q ≠ I → q ≠ C → u.r q = s.r q) := by
   have hl := unescapeTable_length
   have hb := (src.getD i 0).isLt
@@ -97,19 +99,20 @@ theorem block_hexDigit {d : Reg} (hd : d = A ∨ d = B) {v : Nat} (_hv : v < 2 ^
       true_and, ite_true, ite_false, e1, a2, table_hex, hl, hs, widen (show hexNat (src.getD i 0) < 256 by omega), e2]
     refine ⟨hi, by omega, ?_, ?_⟩
     · constructor <;> simp +decide [h.n, h.j, h.size, BitVec.ofNat_add]
-      exact h.out
+      · exact h.out
+      · exact h.fresh
     · intro q h1 h2 h3; simp only [h1, h2, h3, ite_false]
 
-theorem block_hexQuad {d : Reg} (hd : d = A ∨ d = B) (hn : src.length < 2 ^ 31) (h : At src i l s)
-    (hi : i + 4 ≤ src.length) : Isa.Block (M := isa) ok (hexQuad d) s (fun u => At src (i + 4) l u ∧
+theorem block_hexQuad {d : Reg} (hd : d = A ∨ d = B) (hn : src.length < 2 ^ 31) (h : At o₀ src i l s)
+    (hi : i + 4 ≤ src.length) : Isa.Block (M := isa) ok (hexQuad d) s (fun u => At o₀ src (i + 4) l u ∧
       u.r d = .ofNat 32 (quad (src.getD i 0) (src.getD (i + 1) 0) (src.getD (i + 2) 0) (src.getD (i + 3) 0)) ∧
       ∀ q, q ≠ d → q ≠ I → q ≠ C → u.r q = s.r q) := by
   have h0 := hexVal_lt (src.getD i 0)
   have h1 := hexVal_lt (src.getD (i + 1) 0)
   have h2 := hexVal_lt (src.getD (i + 2) 0)
-  have start : At src i l (s.set d (.ofNat 32 0)) := by
+  have start : At o₀ src i l (s.set d (.ofNat 32 0)) := by
     rcases hd with rfl | rfl <;> constructor <;> simp +decide [State.set, h.i, h.n, h.j, h.input, h.tab, h.size]
-    all_goals exact h.out
+    all_goals first | exact h.out | exact h.fresh
   refine ⟨trivial, ?_⟩
   refine Block.append (Block.append (Block.append ?_))
   refine Block.mono (block_hexDigit hd (v := 0) (by decide) hn start (by omega) (set_same _ _ _)) ?_
@@ -143,7 +146,7 @@ theorem narrow (v : Nat) : (BitVec.ofNat 32 v).setWidth 8 = .ofNat 8 v := by
   omega
 
 /-- `At`, but with `m` bytes already written past `J`. -/
-structure Writing (src : List Byte) (i j v : Nat) (l : List Byte) (s : State) : Prop where
+structure Writing (o₀ : Nat → Byte) (src : List Byte) (i j v : Nat) (l : List Byte) (s : State) : Prop where
   i : s.r I = .ofNat 32 i
   n : s.r N = .ofNat 32 src.length
   j : s.r J = .ofNat 32 j
@@ -152,67 +155,77 @@ structure Writing (src : List Byte) (i j v : Nat) (l : List Byte) (s : State) : 
   tab : s.tab = unescapeTable
   size : s.size = src.length
   out : BytesAt s.out l
+  fresh : ∀ i, l.length ≤ i → s.out i = o₀ i
+
+theorem fresh_push {m : Nat → Byte} {n : Nat} (h : ∀ i, n ≤ i → m i = o₀ i) (v : BitVec 32) :
+    ∀ i, n + 1 ≤ i → wr8 m n v i = o₀ i := fun i hi => by
+  simp only [wr8]; rw [ite_eq_right (by omega)]; exact h i (by omega)
 
 theorem block_lead {j v k base : Nat} (hv : v < 2 ^ 32) (hj : l.length = j) (hn : src.length < 2 ^ 31)
-    (hr : j < src.length) (h : Writing src i j v l s) :
-    Isa.Block (M := isa) ok (lead k base) s (Writing src i j v (l ++ [.ofNat 8 (base + v / 2 ^ k)])) := by
+    (hr : j < src.length) (h : Writing o₀ src i j v l s) :
+    Isa.Block (M := isa) ok (lead k base) s (Writing o₀ src i j v (l ++ [.ofNat 8 (base + v / 2 ^ k)])) := by
   have a1 := toNat_ofNat (show j < 2 ^ 32 by omega)
   simp +decide only [lead, Isa.Block, step, State.set, ok, true_and, ite_true, ite_false, h.a, h.j, shr_ofNat hv,
     ← BitVec.ofNat_add, a1, h.size, Nat.add_zero]
   refine ⟨hr, ?_⟩
   constructor <;> simp +decide [h.i, h.n, h.j, h.a, h.input, h.tab]
-  subst hj
-  exact h.out.push (by rw [narrow, Nat.add_comm])
+  all_goals subst hj
+  · exact h.out.push (by rw [narrow, Nat.add_comm])
+  · exact fresh_push h.fresh _
 
 theorem block_trail {j v k : Nat} {off : Fin 4} (hv : v < 2 ^ 32) (hj : l.length = j + off.val)
-    (hn : src.length < 2 ^ 31) (hr : j + off.val < src.length) (h : Writing src i j v l s) :
-    Isa.Block (M := isa) ok (trail k off) s (Writing src i j v (l ++ [.ofNat 8 (0x80 + v / 2 ^ k % 64)])) := by
+    (hn : src.length < 2 ^ 31) (hr : j + off.val < src.length) (h : Writing o₀ src i j v l s) :
+    Isa.Block (M := isa) ok (trail k off) s (Writing o₀ src i j v (l ++ [.ofNat 8 (0x80 + v / 2 ^ k % 64)])) := by
   have a1 := toNat_ofNat (show j < 2 ^ 32 by omega)
   simp +decide only [trail, Isa.Block, step, State.set, ok, true_and, ite_true, ite_false, h.a, h.j, shr_ofNat hv,
     low_ofNat, ← BitVec.ofNat_add, a1, h.size]
   refine ⟨hr, ?_⟩
   constructor <;> simp +decide [h.i, h.n, h.j, h.a, h.input, h.tab]
-  rw [← hj]
-  exact h.out.push (by rw [narrow, Nat.add_comm])
+  all_goals rw [← hj]
+  · exact h.out.push (by rw [narrow, Nat.add_comm])
+  · exact fresh_push h.fresh _
 
 theorem block_last {j v : Nat} {off : Fin 4} (hj : l.length = j + off.val)
-    (hn : src.length < 2 ^ 31) (hr : j + off.val < src.length) (h : Writing src i j v l s) :
-    Isa.Block (M := isa) ok (last off) s (Writing src i j v (l ++ [.ofNat 8 (0x80 + v % 64)])) := by
+    (hn : src.length < 2 ^ 31) (hr : j + off.val < src.length) (h : Writing o₀ src i j v l s) :
+    Isa.Block (M := isa) ok (last off) s (Writing o₀ src i j v (l ++ [.ofNat 8 (0x80 + v % 64)])) := by
   have a1 := toNat_ofNat (show j < 2 ^ 32 by omega)
   simp +decide only [last, Isa.Block, step, State.set, ok, true_and, ite_true, ite_false, h.a, h.j,
     low_ofNat, ← BitVec.ofNat_add, a1, h.size]
   refine ⟨hr, ?_⟩
   constructor <;> simp +decide [h.i, h.n, h.j, h.a, h.input, h.tab]
-  rw [← hj]
-  exact h.out.push (by rw [narrow, Nat.add_comm])
+  all_goals rw [← hj]
+  · exact h.out.push (by rw [narrow, Nat.add_comm])
+  · exact fresh_push h.fresh _
 
-theorem block_advance {j v m : Nat} (hj : l.length = j + m) (h : Writing src i j v l s) :
-    Isa.Block (M := isa) ok [.addi J m] s (At src i l) := by
+theorem block_advance {j v m : Nat} (hj : l.length = j + m) (h : Writing o₀ src i j v l s) :
+    Isa.Block (M := isa) ok [.addi J m] s (At o₀ src i l) := by
   simp +decide only [Isa.Block, step, State.set, ok, true_and]
   constructor <;> simp +decide [h.i, h.n, h.j, h.input, h.tab, h.size, hj, BitVec.ofNat_add]
-  exact h.out
+  · exact h.out
+  · rw [← hj]; exact h.fresh
 
-theorem run_putUtf8 {v : Nat} (hv : v < 2 ^ 32) (hn : src.length < 2 ^ 31) (h : At src i l s)
+theorem run_putUtf8 {v : Nat} (hv : v < 2 ^ 32) (hn : src.length < 2 ^ 31) (h : At o₀ src i l s)
     (ha : s.r A = .ofNat 32 v) (hr : l.length + (utf8 v).length ≤ src.length) :
-    isa.Runs ok putUtf8 s 23 (At src i (l ++ utf8 v)) := by
+    isa.Runs ok putUtf8 s 23 (At o₀ src i (l ++ utf8 v)) := by
   have lt : ∀ m, m < 2 ^ 32 → isa.test (.lti A m) s = decide (v < m) := by
     intro m hm; simp only [test, ha]; exact ofNat_lt hv hm
-  have w : Writing src i l.length v l s := ⟨h.i, h.n, h.j, ha, h.input, h.tab, h.size, h.out⟩
+  have w : Writing o₀ src i l.length v l s := ⟨h.i, h.n, h.j, ha, h.input, h.tab, h.size, h.out, h.fresh⟩
   unfold utf8 at hr ⊢
   refine .ite (fun hc => ?_) (fun hc => ?_) (n := 22) <;> rw [lt _ (by decide)] at hc <;>
     simp only [decide_eq_true_eq, decide_eq_false_iff_not] at hc
   · simp only [hc, ite_true, List.length_cons, List.length_nil] at hr ⊢
     have a1 := toNat_ofNat (show l.length < 2 ^ 32 by omega)
-    refine Isa.Runs.mono (Isa.Runs.block (Q := At src i _) ?_) (by decide) (fun _ h => h)
+    refine Isa.Runs.mono (Isa.Runs.block (Q := At o₀ src i _) ?_) (by decide) (fun _ h => h)
     simp +decide only [Isa.Block, step, State.set, ok, true_and, h.j, a1, h.size, ha, Nat.add_zero]
     refine ⟨by omega, ?_⟩
     constructor <;> simp +decide [h.i, h.n, h.input, h.tab, BitVec.ofNat_add]
-    exact h.out.push (narrow v)
+    · exact h.out.push (narrow v)
+    · exact fresh_push h.fresh _
   simp only [hc, ite_false] at hr ⊢
   refine .ite (fun hc => ?_) (fun hc => ?_) (n := 21) <;> rw [lt _ (by decide)] at hc <;>
     simp only [decide_eq_true_eq, decide_eq_false_iff_not] at hc
   · simp only [hc, ite_true, List.length_cons, List.length_nil] at hr ⊢
-    refine Isa.Runs.mono (Isa.Runs.block (Q := At src i _) ?_) (by decide) (fun _ h => h)
+    refine Isa.Runs.mono (Isa.Runs.block (Q := At o₀ src i _) ?_) (by decide) (fun _ h => h)
     refine Block.append (Block.append (Block.mono (block_lead hv rfl hn (by omega) w) fun u hu => ?_))
     refine Block.mono (block_last (by simp) hn (by simp; omega) hu) fun u hu => ?_
     simpa using block_advance (by simp) hu
@@ -220,13 +233,13 @@ theorem run_putUtf8 {v : Nat} (hv : v < 2 ^ 32) (hn : src.length < 2 ^ 31) (h : 
   refine .ite (fun hc => ?_) (fun hc => ?_) (n := 20) <;> rw [lt _ (by decide)] at hc <;>
     simp only [decide_eq_true_eq, decide_eq_false_iff_not] at hc
   · simp only [hc, ite_true, List.length_cons, List.length_nil] at hr ⊢
-    refine Isa.Runs.mono (Isa.Runs.block (Q := At src i _) ?_) (by decide) (fun _ h => h)
+    refine Isa.Runs.mono (Isa.Runs.block (Q := At o₀ src i _) ?_) (by decide) (fun _ h => h)
     refine Block.append (Block.append (Block.append (Block.mono (block_lead hv rfl hn (by omega) w) fun u hu => ?_)))
     refine Block.mono (block_trail hv (by simp) hn (by simp; omega) hu) fun u hu => ?_
     refine Block.mono (block_last (by simp) hn (by simp; omega) hu) fun u hu => ?_
     simpa using block_advance (by simp) hu
   simp only [hc, ite_false, List.length_cons, List.length_nil] at hr ⊢
-  refine Isa.Runs.mono (Isa.Runs.block (Q := At src i _) ?_) (by decide) (fun _ h => h)
+  refine Isa.Runs.mono (Isa.Runs.block (Q := At o₀ src i _) ?_) (by decide) (fun _ h => h)
   refine Block.append (Block.append (Block.append (Block.append (Block.mono (block_lead hv rfl hn (by omega) w) fun u hu => ?_))))
   refine Block.mono (block_trail hv (by simp) hn (by simp; omega) hu) fun u hu => ?_
   refine Block.mono (block_trail hv (by simp) hn (by simp; omega) hu) fun u hu => ?_
@@ -236,8 +249,8 @@ theorem run_putUtf8 {v : Nat} (hv : v < 2 ^ 32) (hn : src.length < 2 ^ 31) (h : 
 /-! ### One escape or byte at a time -/
 
 /-- The loop invariant: what is written plus what is still to come is the whole answer. -/
-def Decoding (src : List Byte) (i : Nat) (s : State) : Prop :=
-  ∃ l, At src i l s ∧ i ≤ src.length ∧ l.length ≤ i ∧ l ++ unesc (src.drop i) = unesc src
+def Decoding (o₀ : Nat → Byte) (src : List Byte) (i : Nat) (s : State) : Prop :=
+  ∃ l, At o₀ src i l s ∧ i ≤ src.length ∧ l.length ≤ i ∧ l ++ unesc (src.drop i) = unesc src
 
 theorem utf8_length (v : Nat) : (utf8 v).length ≤ 4 ∧ (v < 65536 → (utf8 v).length ≤ 3) := by
   unfold utf8; repeat' split
@@ -245,14 +258,14 @@ theorem utf8_length (v : Nat) : (utf8 v).length ≤ 4 ∧ (v < 65536 → (utf8 v
   all_goals omega
 
 /-- `T`, `B`, `C` and `A` are scratch. -/
-theorem At.set (h : At src i l s) {q : Reg} (hq : q ≠ I ∧ q ≠ N ∧ q ≠ J) (v : BitVec 32) : At src i l (s.set q v) := by
+theorem At.set (h : At o₀ src i l s) {q : Reg} (hq : q ≠ I ∧ q ≠ N ∧ q ≠ J) (v : BitVec 32) : At o₀ src i l (s.set q v) := by
   obtain ⟨h1, h2, h3⟩ := hq
   exact ⟨by simp only [State.set, Ne.symm h1, ite_false, h.i], by simp only [State.set, Ne.symm h2, ite_false, h.n],
-    by simp only [State.set, Ne.symm h3, ite_false, h.j], h.input, h.tab, h.size, h.out⟩
+    by simp only [State.set, Ne.symm h3, ite_false, h.j], h.input, h.tab, h.size, h.out, h.fresh⟩
 
-theorem At.skip (h : At src i l s) (m : Nat) : At src (i + m) l (step (.addi I m) s) :=
+theorem At.skip (h : At o₀ src i l s) (m : Nat) : At o₀ src (i + m) l (step (.addi I m) s) :=
   ⟨by simp +decide only [step, State.set, ite_true, h.i, BitVec.ofNat_add], by simp +decide only [step, State.set, ite_false, h.n],
-    by simp +decide only [step, State.set, ite_false, h.j], h.input, h.tab, h.size, h.out⟩
+    by simp +decide only [step, State.set, ite_false, h.j], h.input, h.tab, h.size, h.out, h.fresh⟩
 
 theorem set_get (s : State) (q : Reg) (v : BitVec 32) (x : Reg) : (s.set q v).r x = if x = q then v else s.r x := rfl
 
@@ -270,13 +283,14 @@ theorem unesc_short_pair {a b c d : Byte} {r : List Byte} (h : 0xD800 ≤ quad a
   | [], _ | [_], _ | [_, _], _ | [_, _, _], _ | [_, _, _, _], _ | [_, _, _, _, _], _ =>
     simp only [h, and_self, ite_true]
 
-theorem run_truncated (h : At src i l s) (hl : l.length ≤ src.length) (hu : l = unesc src) :
-    isa.Runs ok truncated s 1 (Decoding src src.length) := by
+theorem run_truncated (h : At o₀ src i l s) (hl : l.length ≤ src.length) (hu : l = unesc src) :
+    isa.Runs ok truncated s 1 (Decoding o₀ src src.length) := by
   refine .block ?_
   simp only [Isa.Block, step, ok, true_and]
   refine ⟨l, ?_, Nat.le_refl _, hl, by rw [List.drop_length, unesc_nil, List.append_nil, hu]⟩
   constructor <;> simp +decide [State.set, h.n, h.j, h.input, h.tab, h.size]
-  exact h.out
+  · exact h.out
+  · exact h.fresh
 
 theorem high_test {q : Nat} (hq : q < 65536) :
     decide (BitVec.ofNat 32 q - BitVec.ofNat 32 0xD800 < BitVec.ofNat 32 0x400) = decide (0xD800 ≤ q ∧ q < 0xDC00) := by
@@ -292,11 +306,11 @@ theorem drop4 {l : List Byte} {i : Nat} (h : i + 4 ≤ l.length) : l.drop i =
     drop_getD (show i + 1 + 1 + 1 < _ by omega)]
 
 set_option maxRecDepth 20000 in
-theorem run_unicodeEscape (hn : src.length < 2 ^ 31) (hi : i ≤ src.length) (h : At src i l s) (hl : l.length + 2 ≤ i)
+theorem run_unicodeEscape (hn : src.length < 2 ^ 31) (hi : i ≤ src.length) (h : At o₀ src i l s) (hl : l.length + 2 ≤ i)
     (hu : l ++ unesc (0x5C :: 0x75 :: src.drop i) = unesc src) :
-    isa.Runs ok unicodeEscape s 91 (fun u => ∃ i', i ≤ i' ∧ Decoding src i' u) := by
-  have left : ∀ {j} {t : State} {q : Reg}, At src j l t → j ≤ src.length → q ≠ I ∧ q ≠ N ∧ q ≠ J →
-      Isa.Block (M := isa) ok [.mov q N, .sub q I] t (fun u => At src j l u ∧ u.r q = .ofNat 32 (src.length - j) ∧
+    isa.Runs ok unicodeEscape s 91 (fun u => ∃ i', i ≤ i' ∧ Decoding o₀ src i' u) := by
+  have left : ∀ {j} {t : State} {q : Reg}, At o₀ src j l t → j ≤ src.length → q ≠ I ∧ q ≠ N ∧ q ≠ J →
+      Isa.Block (M := isa) ok [.mov q N, .sub q I] t (fun u => At o₀ src j l u ∧ u.r q = .ofNat 32 (src.length - j) ∧
         ∀ x, x ≠ q → u.r x = t.r x) := by
     intro j t q ht hj hq
     refine ⟨trivial, trivial, (ht.set hq _).set hq _, ?_, fun x hx => by simp only [step, set_get, hx, ite_false]⟩
@@ -388,23 +402,24 @@ theorem run_unicodeEscape (hn : src.length < 2 ^ 31) (hi : i ≤ src.length) (h 
     rw [unesc_unicode _ _ _ _ _ (by rw [hqd]; exact hc), hqd] at hu
     rw [List.append_assoc]; exact hu
 
-theorem block_fetch (hn : src.length < 2 ^ 31) (h : At src i l s) (hi : i < src.length) :
-    Isa.Block (M := isa) ok [.ldsrc C I, .addi I 1] s (fun u => At src (i + 1) l u ∧
+theorem block_fetch (hn : src.length < 2 ^ 31) (h : At o₀ src i l s) (hi : i < src.length) :
+    Isa.Block (M := isa) ok [.ldsrc C I, .addi I 1] s (fun u => At o₀ src (i + 1) l u ∧
       u.r C = .ofNat 32 (src.getD i 0).toNat) := by
   have a1 := toNat_ofNat (show i < 2 ^ 32 by omega)
   refine ⟨by simp only [ok, h.i, h.input, a1]; exact hi, trivial, (h.set (q := C) (by decide) _).skip 1, ?_⟩
   simp +decide only [step, set_get, ite_false, ite_true, h.i, h.input, a1, byte_ofNat]
 
-theorem block_put (hn : src.length < 2 ^ 31) (h : At src i l s) {b : Byte} (hb : s.r C = .ofNat 32 b.toNat)
-    (hl : l.length < src.length) : Isa.Block (M := isa) ok [.stb J 0 C, .addi J 1] s (At src i (l ++ [b])) := by
+theorem block_put (hn : src.length < 2 ^ 31) (h : At o₀ src i l s) {b : Byte} (hb : s.r C = .ofNat 32 b.toNat)
+    (hl : l.length < src.length) : Isa.Block (M := isa) ok [.stb J 0 C, .addi J 1] s (At o₀ src i (l ++ [b])) := by
   have a1 := toNat_ofNat (show l.length < 2 ^ 32 by omega)
   simp +decide only [Isa.Block, step, State.set, ok, true_and, h.j, a1, h.size, hb, Nat.add_zero]
   refine ⟨hl, ?_⟩
   constructor <;> simp +decide [h.i, h.n, h.input, h.tab, BitVec.ofNat_add]
-  refine h.out.push ?_
-  have := b.isLt
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_setWidth]; omega
+  · refine h.out.push ?_
+    have := b.isLt
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_setWidth]; omega
+  · exact fresh_push h.fresh _
 
 theorem byte_test {q : Reg} {b : Byte} {m : Nat} (hm : m < 256) (h : s.r q = .ofNat 32 b.toNat) :
     isa.test (.eqi q m) s = decide (b = .ofNat 8 m) := by
@@ -416,8 +431,8 @@ theorem byte_test {q : Reg} {b : Byte} {m : Nat} (hm : m < 256) (h : s.r q = .of
   · intro e; exact (byte_eq e).symm
   · intro e; rw [e, toNat_byte hm]
 
-theorem run_step (hn : src.length < 2 ^ 31) (h : Decoding src i s) (hi : i < src.length) :
-    isa.Runs ok unescapeStep s 98 (fun u => ∃ i', i < i' ∧ Decoding src i' u) := by
+theorem run_step (hn : src.length < 2 ^ 31) (h : Decoding o₀ src i s) (hi : i < src.length) :
+    isa.Runs ok unescapeStep s 98 (fun u => ∃ i', i < i' ∧ Decoding o₀ src i' u) := by
   obtain ⟨l, h, _, hl, hu⟩ := h
   rw [drop_getD hi] at hu
   refine .seq (n := 2) (m := 96) (.block (Block.mono (block_fetch hn h hi) ?_))
@@ -439,7 +454,7 @@ theorem run_step (hn : src.length < 2 ^ 31) (h : Decoding src i s) (hi : i < src
       · subst hc'
         exact (run_unicodeEscape hn (by omega) h₂ (by omega) hu).mono (Nat.le_refl _)
           fun u ⟨i', a, b⟩ => ⟨i', by omega, b⟩
-      · refine Isa.Runs.mono (Isa.Runs.block (Q := At src (i + 1 + 1) (l ++ [escapeByte e])) ?_) (by decide : 3 ≤ 91) ?_
+      · refine Isa.Runs.mono (Isa.Runs.block (Q := At o₀ src (i + 1 + 1) (l ++ [escapeByte e])) ?_) (by decide : 3 ≤ 91) ?_
         · have a1 : (s₂.r C).toNat = e.toNat := by rw [hc₂, toNat_ofNat (by have := e.isLt; omega)]
           have hlen := unescapeTable_length
           refine ⟨by simp only [ok, a1, h₂.tab, hlen]; have := e.isLt; omega, ?_⟩
@@ -453,29 +468,30 @@ theorem run_step (hn : src.length < 2 ^ 31) (h : Decoding src i s) (hi : i < src
       refine ⟨i + 1, by omega, l, h₁, by omega, by omega, ?_⟩
       rw [List.drop_eq_nil_of_le (by omega)] at hu ⊢
       rw [unesc_nil, ← hu, unesc.eq_def]; rfl
-  · refine Isa.Runs.mono (Isa.Runs.block (Q := At src (i + 1) (l ++ [b])) (block_put hn h₁ hc₁ (by omega))) (by decide : 2 ≤ 95) ?_
+  · refine Isa.Runs.mono (Isa.Runs.block (Q := At o₀ src (i + 1) (l ++ [b])) (block_put hn h₁ hc₁ (by omega))) (by decide : 2 ≤ 95) ?_
     intro u hu'
     refine ⟨i + 1, by omega, _, hu', by omega, by rw [List.length_append]; simp; omega, ?_⟩
     rw [List.append_assoc]
     exact (congrArg (l ++ ·) (unesc_plain hc _)).symm.trans hu
 
 /-- What the decoder expects of its caller. The output may be as long as the input. -/
-structure UnescapePre (src : List Byte) (s : State) : Prop where
+structure UnescapePre (o₀ : Nat → Byte) (src : List Byte) (s : State) : Prop where
   input : s.src = src
   tab : s.tab = unescapeTable
   size : s.size = src.length
   n : s.r N = .ofNat 32 src.length
+  out : s.out = o₀
 
 /-- On any input at all the decoder stays in bounds and writes `unesc src`. -/
-theorem unescape_runs (hn : src.length < 2 ^ 31) (h : UnescapePre src s) :
+theorem unescape_runs (hn : src.length < 2 ^ 31) (h : UnescapePre o₀ src s) :
     isa.Runs ok unescape s (99 * src.length + 3) (fun u => u.r J = .ofNat 32 (unesc src).length ∧
-      (unesc src).length ≤ src.length ∧ BytesAt u.out (unesc src)) := by
+      (unesc src).length ≤ src.length ∧ BytesAt u.out (unesc src) ∧ ∀ i, (unesc src).length ≤ i → u.out i = o₀ i) := by
   refine Isa.Runs.mono (n := 2 + ((98 + 1) * src.length + 1)) ?_ (by omega) (fun _ h => h)
-  have start : Decoding src 0 (step (.li J 0) (step (.li I 0) s)) := by
+  have start : Decoding o₀ src 0 (step (.li J 0) (step (.li I 0) s)) := by
     refine ⟨[], ?_, Nat.zero_le _, Nat.zero_le _, rfl⟩
-    constructor <;> simp +decide [step, State.set, h.input, h.tab, h.size, h.n, BytesAt]
+    constructor <;> simp +decide [step, State.set, h.input, h.tab, h.size, h.n, BytesAt, h.out]
   refine .seq (.block ⟨trivial, trivial, ?_⟩)
-  refine (Isa.Runs.loop (m := 98) (fun k u => ∃ i, Decoding src i u ∧ src.length - i ≤ k) ?_ ⟨0, start, Nat.le_refl _⟩).mono
+  refine (Isa.Runs.loop (m := 98) (fun k u => ∃ i, Decoding o₀ src i u ∧ src.length - i ≤ k) ?_ ⟨0, start, Nat.le_refl _⟩).mono
     (Nat.le_refl _) ?_
   · rintro k u ⟨i, hd, hk⟩ ht
     have hi : i < src.length := by
@@ -490,7 +506,7 @@ theorem unescape_runs (hn : src.length < 2 ^ 31) (h : UnescapePre src s) :
     subst hi
     rw [List.drop_length, unesc_nil, List.append_nil] at d
     subst d
-    exact ⟨a.j, c, a.out⟩
+    exact ⟨a.j, c, a.out, a.fresh⟩
 
 end Core
 end VJson

@@ -36,6 +36,46 @@ jobs:
         run: cd lean && lake env leanchecker VJson
       - run: make check-go
       - run: make check-ts
+      - run: make model-vectors
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: model-vectors
+          path: build/model
+          retention-days: 3
+
+  models:
+    needs: proofs
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            arch: x86_64
+          - os: ubuntu-24.04-arm
+            arch: aarch64
+          - os: macos-15
+            arch: aarch64
+          - os: ubuntu-24.04
+            arch: armv7
+            packages: gcc-arm-linux-gnueabihf libc6-dev-armhf-cross
+          - os: ubuntu-24.04
+            arch: i686
+            packages: gcc-i686-linux-gnu libc6-dev-i386-cross
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: model-vectors
+          path: build/model
+      - if: matrix.packages
+        run: sudo apt-get update && sudo apt-get install -y qemu-user ${{ matrix.packages }}
+      - run: make test-model ARCH=${{ matrix.arch }}
+      - if: matrix.arch == 'x86_64'
+        run: make test-model-wasm
 
   native:
     strategy:

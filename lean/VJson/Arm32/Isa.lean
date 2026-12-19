@@ -6,7 +6,7 @@ import VJson.Print
   ARMv7-A (A32 encoding) subset model and printer (TRUSTED).
 
   `r` holds r0–r15 and `d` the VFP registers d0–d15, each as a low and a high
-  word. The code never names sp, lr or pc.
+  word. `confined` rules out any use of sp, lr, pc and d4–d15.
 -/
 
 namespace VJson.Arm32
@@ -90,6 +90,18 @@ def ok (L : Layout 32) : Instr → State → Prop
   | .str _ n off, s => L.CanWrite (s.r n + .ofNat 32 off).toNat 4
   | .strb _ n off, s => L.CanWrite (s.r n + .ofNat 32 off).toNat 1
   | _, _ => True
+
+/-- sp, lr and pc may not even be named, because reading or writing them does
+    more than the model says, and d4–d15 may not be written. -/
+def confined : Instr → Bool
+  | .movi d _ | .adr d => d.val < 13
+  | .mov d n | .addi d n _ | .subi d n _ | .lsl d n _ | .lsr d n _ | .low d n _ | .ldr d n _ | .str d n _ | .strb d n _ => d.val < 13 && n.val < 13
+  | .add d n m | .sub d n m | .lea d n m _ | .ldrb d n m => d.val < 13 && n.val < 13 && m.val < 13
+  | .save d n m => d.val < 4 && n.val < 13 && m.val < 13
+  | .restore n m _ => n.val < 13 && m.val < 13
+
+/-- What every single step of a routine has to respect. -/
+def safe (L : Layout 32) (i : Instr) (s : State) : Prop := ok L i s ∧ confined i = true
 
 /-- An immediate operand is eight bits rotated right by an even amount. -/
 def rotated (imm : Nat) : Bool :=

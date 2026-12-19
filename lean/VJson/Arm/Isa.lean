@@ -96,11 +96,20 @@ def ok (L : Layout 64) : Instr → State → Prop
   | .strb _ n off, s => L.CanWrite (s.x n + .ofNat 64 off).toNat 1
   | _, _ => True
 
-/-- The register an instruction writes. -/
+/-- The register an instruction writes. Number 31 would mean sp or xzr. -/
 def dest : Instr → Option Reg
   | .movi d _ | .mov d _ | .addi d _ _ | .subi d _ _ | .add d _ _ | .sub d _ _ | .lsl d _ _ | .lsr d _ _
   | .low d _ _ | .adr d | .lea d _ _ _ | .ldrb d _ _ | .ldr d _ _ => some d
   | .str .. | .strb .. => none
+
+/-- Only x0–x17 may ever be written: not the platform register x18, the
+    callee-saved x19–x28, the frame pointer, the link register or sp. -/
+def confined (i : Instr) : Bool := match dest i with
+  | some d => d.val < 18
+  | none => true
+
+/-- What every single step of a routine has to respect. -/
+def safe (L : Layout 64) (i : Instr) (s : State) : Prop := ok L i s ∧ confined i = true
 
 /-- Immediates the encodings can hold. -/
 def encodable : Instr → Bool

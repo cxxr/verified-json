@@ -45,7 +45,15 @@ def AfterOK (a : St) (c : Nat) : Prop := a = endOf c ∨ a = .afterKey ∧ endOf
 def KindOK (s : St) (c : Nat) : Prop := match s with
   | .arrayStart | .afterElement => endOf c = .afterElement
   | .objectStart | .key | .afterKey | .afterMember => endOf c = .afterMember
+  | .afterTop => endOf c = .afterTop
   | _ => True
+
+def St.isAfter : St → Bool
+  | .afterKey | .afterElement | .afterMember | .afterTop => true
+  | _ => false
+
+/-- States on the way to a value, not a key. -/
+def St.wantsValue (s : St) : Bool := s == .value || s == .arrayStart || s.inNumber
 
 structure Good (src : List Byte) (cap : Nat) (x : Cfg) : Prop where
   rest : x.rest = src.drop x.pos
@@ -59,20 +67,18 @@ structure Good (src : List Byte) (cap : Nat) (x : Cfg) : Prop where
   kind : x.st.live = true → KindOK x.st x.ctx
   full : x.st = .full → cap < src.length
   rejected : x.st = .reject → 0 < x.pos
+  same : x.st.isAfter = true → x.st = x.after
+  value : x.st.wantsValue = true → x.after = endOf x.ctx
 
 theorem good_init (src : List Byte) (cap : Nat) : Good src cap (.init src) :=
   { rest := rfl, pos := Nat.zero_le _, live_pos := fun _ => Nat.zero_le _, len := Nat.le_refl _
     fits := Nat.zero_le _, open_token := (by intro h; cases h), chain := fun _ _ => .top
-    after := fun _ => .inl rfl, kind := fun _ => trivial, full := (by intro h; cases h), rejected := (by intro h; cases h) }
+    after := fun _ => .inl rfl, kind := fun _ => trivial, full := (by intro h; cases h), rejected := (by intro h; cases h), same := (by intro h; cases h), value := fun _ => rfl }
 
 /-! ### Which states take which actions -/
 
 def St.closes : St → Bool
   | .arrayStart | .objectStart | .afterElement | .afterMember => true
-  | _ => false
-
-def St.isAfter : St → Bool
-  | .afterKey | .afterElement | .afterMember | .afterTop => true
   | _ => false
 
 /-- Everything the invariant needs to know about one transition. -/
@@ -94,6 +100,18 @@ theorem allowed_next {x : Cfg} (hs : x.st.live = true) : Allowed x.st x.next = t
   unfold Cfg.next; split
   · exact allowed_end _ hs
   · exact allowed_delta _ hs _
+
+/-- How the next state relates to the one before. -/
+def Follows (s : St) : Act → Bool
+  | .go t => (!t.isAfter || t == s) && (!t.wantsValue || s.wantsValue || s == .afterElement)
+  | .push t => !t.isAfter && (!t.wantsValue || t == .arrayStart || s.wantsValue)
+  | _ => true
+
+theorem follows_next (x : Cfg) : Follows x.st x.next = true := by
+  have key : ∀ s : St, ∀ b, Follows s (delta s b) = true := by intro s; cases s <;> decide
+  unfold Cfg.next; split
+  · cases x.st <;> rfl
+  · exact key _ _
 
 /-- Only a dead end or the end of a number leaves the input alone. -/
 theorem next_end {x : Cfg} (hr : x.rest = []) :
@@ -126,6 +144,9 @@ theorem kind_after {a : St} {c : Nat} (h : AfterOK a c) : KindOK a c ∧ a.live 
 theorem not_token_live {s : St} (h : s.live = false) : s.token = false := by
   cases s <;> first | rfl | cases h
 
+theorem not_wants {s : St} (h : s.isAfter = true) : s.wantsValue = false := by
+  cases s <;> first | rfl | cases h
+
 /-- The open entry a closing bracket refers to. -/
 theorem Good.link {src cap x} (g : Good src cap x) (hs : x.st.closes = true) : ∃ e,
     2 ≤ x.ctx ∧ x.tape[x.ctx / 2 - 1]? = some e ∧ e.stop < 2 * (x.ctx / 2) ∧ Chain x.tape e.stop := by
@@ -146,6 +167,7 @@ theorem good_adv {src : List Byte} {cap : Nat} {x : Cfg} (g : Good src cap x) (h
     Good src cap (x.adv cap) := by
   have hlp := g.live_pos hl
   have ha := allowed_next hl
+  have hf := follows_next x
   -- every action but `stopBefore` moves on by one byte
   have tail : x.rest.tail = src.drop (x.pos + 1) := by rw [g.rest, List.tail_drop]
   have hnonempty : (∀ t, x.next = .go t → t.live = true) → x.next ≠ .stopBefore → x.pos + 1 ≤ src.length := by
@@ -166,7 +188,7 @@ theorem good_adv {src : List Byte} {cap : Nat} {x : Cfg} (g : Good src cap x) (h
     rw [hn] at ha
     have hlive : t.live = true → x.pos + 1 ≤ src.length := fun ht =>
       hnonempty (by rw [hn]; rintro _ ⟨⟩; exact ht) (by rw [hn]; simp)
-    refine ⟨tail, by simp only [Cfg.act]; omega, hlive, by simp only [Cfg.act]; omega, hfits, ?_, ?_, fun _ => g.after hl, ?_, ?_, fun _ => Nat.succ_pos _⟩
+    refine ⟨tail, by simp only [Cfg.act]; omega, hlive, by simp only [Cfg.act]; omega, hfits, ?_, ?_, fun _ => g.after hl, ?_, ?_, fun _ => Nat.succ_pos _, ?_, ?_⟩
     all_goals simp only [Cfg.act]
     · intro ht
       have h2 := token_live ht
@@ -189,6 +211,18 @@ theorem good_adv {src : List Byte} {cap : Nat} {x : Cfg} (g : Good src cap x) (h
       · cases t <;> first | trivial | cases h
       · trivial
     · rintro rfl; exact absurd hn (next_ne_full x)
+    · intro h
+      rw [hn] at hf
+      simp only [Follows, h, Bool.not_true, Bool.false_or, Bool.and_eq_true, beq_iff_eq] at hf
+      rw [hf.1]; exact g.same (hf.1 ▸ h)
+    · intro h
+      rw [hn] at hf
+      simp only [Follows, h, Bool.not_true, Bool.false_or, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hf
+      rcases hf.2 with h' | h'
+      · exact g.value h'
+      · have hk := g.kind hl
+        rw [h'] at hk
+        rw [← g.same (by rw [h']; rfl), h']; exact hk.symm
   | push t =>
     rw [hn] at ha
     have hp : x.pos + 1 ≤ src.length := hnonempty (by rw [hn]; rintro _ ⟨⟩) (by rw [hn]; simp)
@@ -205,7 +239,7 @@ theorem good_adv {src : List Byte} {cap : Nat} {x : Cfg} (g : Good src cap x) (h
         refine .link (e := ⟨x.pos, x.ctx⟩) (by omega) ?_ ?_ (hc.append _)
         · rw [hc2, Nat.add_sub_cancel, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self]; rfl
         · have := hc.lt; simp only [hc2]; omega
-      refine ⟨tail, by simp only; omega, fun _ => hp, by simp; omega, by simp; omega, ?_, ?_, ?_, ?_, ?_, fun _ => Nat.succ_pos _⟩
+      refine ⟨tail, by simp only; omega, fun _ => hp, by simp; omega, by simp; omega, ?_, ?_, ?_, ?_, ?_, fun _ => Nat.succ_pos _, ?_, ?_⟩
       all_goals simp only
       · intro htok
         have h1 : t ≠ .arrayStart := by rintro rfl; cases htok
@@ -229,32 +263,46 @@ theorem good_adv {src : List Byte} {cap : Nat} {x : Cfg} (g : Good src cap x) (h
         · simp [KindOK, endOf_array]
         · simp [KindOK, endOf_object]
       · rintro rfl; rcases ht with (ht | ht) | ht <;> cases ht
+      · intro h
+        rw [hn] at hf
+        simp only [Follows, h, Bool.not_true, Bool.false_and] at hf; cases hf
+      · intro h
+        rw [hn] at hf
+        simp only [Follows, h, Bool.not_true, Bool.false_or, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hf
+        rcases hf.2 with rfl | h'
+        · simp [endOf_array]
+        · have h1 : t ≠ .objectStart := by rintro rfl; cases h
+          by_cases h2 : t = .arrayStart
+          · subst h2; simp [endOf_array]
+          · simp only [h1, h2, ite_false]; exact g.value h'
     · rename_i hk
       refine ⟨g.rest, g.pos, (by intro h; cases h), hlen, hfits, (by intro h; cases h), (by intro h; cases h),
-        (by intro h; cases h), (by intro h; cases h), fun _ => by omega, (by intro h; cases h)⟩
+        (by intro h; cases h), (by intro h; cases h), fun _ => by omega, (by intro h; cases h), (by intro h; cases h), (by intro h; cases h)⟩
   | stop =>
     rw [hn] at ha
     have hp : x.pos + 1 ≤ src.length := hnonempty (by rw [hn]; rintro _ ⟨⟩) (by rw [hn]; simp)
     obtain ⟨t, e, h1, h2⟩ := g.open_token ha
-    obtain ⟨k1, k2, k3, _⟩ := kind_after (g.after hl)
+    obtain ⟨k1, k2, k3, k4⟩ := kind_after (g.after hl)
     refine ⟨tail, by simp only [Cfg.act]; omega, fun _ => hp, by simp only [Cfg.act, setStop_length]; omega,
-      by simpa only [Cfg.act, setStop_length] using hfits, ?_, ?_, fun _ => g.after hl, fun _ => k1, ?_, ?_⟩
+      by simpa only [Cfg.act, setStop_length] using hfits, ?_, ?_, fun _ => g.after hl, fun _ => k1, ?_, ?_, fun _ => rfl, ?_⟩
     all_goals simp only [Cfg.act]
     · intro h; rw [k3] at h; cases h
     · intro _ _; simpa [h1, setStop_last] using h2.append _
     · intro h; rw [h] at k2; cases k2
     · intro h; rw [h] at k2; cases k2
+    · intro h; rw [not_wants k4] at h; cases h
   | stopBefore =>
     rw [hn] at ha
     obtain ⟨t, e, h1, h2⟩ := g.open_token ha
-    obtain ⟨k1, k2, k3, _⟩ := kind_after (g.after hl)
+    obtain ⟨k1, k2, k3, k4⟩ := kind_after (g.after hl)
     refine ⟨g.rest, g.pos, fun _ => hlp, by simpa only [Cfg.act, setStop_length] using hlen,
-      by simpa only [Cfg.act, setStop_length] using hfits, ?_, ?_, fun _ => g.after hl, fun _ => k1, ?_, ?_⟩
+      by simpa only [Cfg.act, setStop_length] using hfits, ?_, ?_, fun _ => g.after hl, fun _ => k1, ?_, ?_, fun _ => rfl, ?_⟩
     all_goals simp only [Cfg.act]
     · intro h; rw [k3] at h; cases h
     · intro _ _; simpa [h1, setStop_last] using h2.append _
     · intro h; rw [h] at k2; cases k2
     · intro h; rw [h] at k2; cases k2
+    · intro h; rw [not_wants k4] at h; cases h
   | close =>
     rw [hn] at ha
     have hp : x.pos + 1 ≤ src.length := hnonempty (by rw [hn]; rintro _ ⟨⟩) (by rw [hn]; simp)
@@ -262,7 +310,7 @@ theorem good_adv {src : List Byte} {cap : Nat} {x : Cfg} (g : Good src cap x) (h
     have he : (x.tape[x.ctx / 2 - 1]?.getD ⟨0, 0⟩).stop = e.stop := by rw [h2]; rfl
     obtain ⟨k1, k2, k3, _⟩ := kind_after (a := endOf e.stop) (.inl rfl)
     refine ⟨tail, by simp only [Cfg.act]; omega, fun _ => hp, by simp only [Cfg.act, setStop_length]; omega,
-      by simpa only [Cfg.act, setStop_length] using hfits, ?_, ?_, ?_, ?_, ?_, fun _ => Nat.succ_pos _⟩
+      by simpa only [Cfg.act, setStop_length] using hfits, ?_, ?_, ?_, ?_, ?_, fun _ => Nat.succ_pos _, fun _ => rfl, fun _ => rfl⟩
     all_goals simp only [Cfg.act, he]
     · intro h; rw [k3] at h; cases h
     · intro _ _
@@ -277,14 +325,14 @@ theorem good_adv {src : List Byte} {cap : Nat} {x : Cfg} (g : Good src cap x) (h
     have hs : x.st = .afterKey := by simpa [Allowed] using ha
     have hk := g.kind hl; rw [hs] at hk
     exact ⟨tail, by simp only [Cfg.act]; omega, fun _ => hp, by simp only [Cfg.act]; omega, hfits,
-      (by intro h; cases h), fun _ _ => g.chain hl (by rw [hs]; rfl), fun _ => .inl hk.symm, fun _ => trivial, (by intro h; cases h), (by intro h; cases h)⟩
+      (by intro h; cases h), fun _ _ => g.chain hl (by rw [hs]; rfl), fun _ => .inl hk.symm, fun _ => trivial, (by intro h; cases h), (by intro h; cases h), (by intro h; cases h), fun _ => hk.symm⟩
   | comma =>
     rw [hn] at ha
     have hp : x.pos + 1 ≤ src.length := hnonempty (by rw [hn]; rintro _ ⟨⟩) (by rw [hn]; simp)
     have hs : x.st = .afterMember := by simpa [Allowed] using ha
     have hk := g.kind hl; rw [hs] at hk
     exact ⟨tail, by simp only [Cfg.act]; omega, fun _ => hp, by simp only [Cfg.act]; omega, hfits,
-      (by intro h; cases h), fun _ _ => g.chain hl (by rw [hs]; rfl), fun _ => .inr ⟨rfl, hk⟩, fun _ => hk, (by intro h; cases h), (by intro h; cases h)⟩
+      (by intro h; cases h), fun _ _ => g.chain hl (by rw [hs]; rfl), fun _ => .inr ⟨rfl, hk⟩, fun _ => hk, (by intro h; cases h), (by intro h; cases h), (by intro h; cases h), (by intro h; cases h)⟩
 
 /-! ### Progress -/
 

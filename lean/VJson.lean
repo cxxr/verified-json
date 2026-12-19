@@ -9,6 +9,11 @@ import VJson.Complete
 import VJson.Sound
 import VJson.Invariant
 import VJson.Unescape
+import VJson.Viable
+import VJson.Tape
+import VJson.Outcome
+import VJson.Utf8
+import VJson.Eval
 import VJson.Core.Isa
 import VJson.Core.Code
 import VJson.Core.Memory

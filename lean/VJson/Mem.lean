@@ -32,23 +32,34 @@ def Region.Has (r : Region w) (a k : Nat) : Prop := r.base.toNat ≤ a ∧ a + k
 
 def Region.Disjoint (r r' : Region w) : Prop := ∀ a, r.Has a 1 → ¬ r'.Has a 1
 
-/-- The memory a call may use. -/
+/-- The memory a call may use, and how. Anything else is off limits, even to
+    a read whose result is ignored. -/
 structure Layout (w : Nat) where
   /-- input bytes, read only -/
   src : Region w
-  /-- output, readable and writable -/
+  /-- output, writable -/
   out : Region w
   /-- lookup table, read only -/
   tab : Region w
   /-- arguments passed on the stack, read only -/
   args : Region w := ⟨0, 0⟩
+  /-- return address on the stack, which may be neither read nor written -/
+  ret : Region w := ⟨0, 0⟩
   /-- scratch stack space below the stack pointer, readable and writable -/
   frame : Region w := ⟨0, 0⟩
+  /-- whether the output may also be read back -/
+  readOut : Bool := true
+  /-- whether every access must be at a multiple of its own size -/
+  aligned : Bool := false
 
+/-- The `k` bytes at address `a` may be loaded together. -/
 def Layout.CanRead (L : Layout w) (a k : Nat) : Prop :=
-  L.src.Has a k ∨ L.out.Has a k ∨ L.tab.Has a k ∨ L.args.Has a k ∨ L.frame.Has a k
+  (L.aligned = true → k ∣ a) ∧
+  (L.src.Has a k ∨ (L.readOut = true ∧ L.out.Has a k) ∨ L.tab.Has a k ∨ L.args.Has a k ∨ L.frame.Has a k)
 
-def Layout.CanWrite (L : Layout w) (a k : Nat) : Prop := L.out.Has a k ∨ L.frame.Has a k
+/-- The `k` bytes at address `a` may be stored together. -/
+def Layout.CanWrite (L : Layout w) (a k : Nat) : Prop :=
+  (L.aligned = true → k ∣ a) ∧ (L.out.Has a k ∨ L.frame.Has a k)
 
 /-- No region wraps past the end of the address space, and nothing overlaps
     the writable ones. -/
@@ -65,11 +76,21 @@ structure Layout.Valid (L : Layout w) : Prop where
   frame_src : L.frame.Disjoint L.src
   frame_tab : L.frame.Disjoint L.tab
   frame_args : L.frame.Disjoint L.args
+  ret_fits : L.ret.base.toNat + L.ret.size ≤ 2 ^ w
+  out_ret : L.out.Disjoint L.ret
+  frame_ret : L.frame.Disjoint L.ret
+  /-- aligned accesses can only be promised for memory that starts aligned -/
+  starts_aligned : L.aligned = true → 4 ∣ L.out.base.toNat ∧ 4 ∣ L.args.base.toNat ∧ 4 ∣ L.frame.base.toNat
 
 /-- The bytes of `l` are in memory from `a` up. -/
 def Mem.Holds (m : Mem w) (a : BitVec w) (l : List Byte) : Prop := ∀ i b, l[i]? = some b → m (a + .ofNat w i) = b
 
 /-- Memory outside the writable regions is untouched. -/
 def Layout.Unchanged (L : Layout w) (m m' : Mem w) : Prop := ∀ a, ¬ L.CanWrite a.toNat 1 → m' a = m a
+
+/-- So any region that does not overlap them is intact. -/
+theorem Layout.Unchanged.region {L : Layout w} {m m' : Mem w} (h : L.Unchanged m m') {r : Region w} (ho : L.out.Disjoint r)
+    (hf : L.frame.Disjoint r) {a : BitVec w} (ha : r.Has a.toNat 1) : m' a = m a :=
+  h a fun ⟨_, hw⟩ => hw.elim (fun x => ho _ x ha) (fun x => hf _ x ha)
 
 end VJson

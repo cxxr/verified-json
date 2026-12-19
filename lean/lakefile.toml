@@ -1,5 +1,5 @@
 name = "VJson"
-defaultTargets = ["VJson", "emit"]
+defaultTargets = ["VJson", "emit", "modeltest"]
 
 [leanOptions]
 linter.unusedSimpArgs = false
@@ -10,3 +10,7 @@ name = "VJson"
 [[lean_exe]]
 name = "emit"
 root = "Emit"
+
+[[lean_exe]]
+name = "modeltest"
+root = "ModelTest"

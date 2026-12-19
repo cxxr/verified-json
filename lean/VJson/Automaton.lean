@@ -2,7 +2,7 @@ import VJson.Spec
 
 /-!
   The parser as a mathematical function (untrusted: proven equivalent to the
-  spec in `Grammar.lean`).
+  spec in `Complete.lean` and `Sound.lean`).
 
   It reads one byte at a time. The state says what may come next. There is no
   stack: an open array or object keeps the context word of its parent in its

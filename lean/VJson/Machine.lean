@@ -43,7 +43,8 @@ inductive Exec : Prog M.Instr M.Cond → M.State → M.State → Nat → Prop
       Exec (.while c b) s v (m + n + 1)
 
 /-- `p` finishes from `s` within `n` steps, never lacks a permission, and
-    leaves a state satisfying `Q`. -/
+    leaves a state satisfying `Q`. Programs are deterministic, so this is the
+    only execution there is: see `Runs.every`. -/
 def Runs (p : Prog M.Instr M.Cond) (s : M.State) (n : Nat) (Q : M.State → Prop) : Prop :=
   ∃ u c, M.Exec ok p s u c ∧ c ≤ n ∧ Q u
 
@@ -75,6 +76,55 @@ theorem Exec.det {p : Prog M.Instr M.Cond} {s u v : M.State} {a b : Nat}
     cases h' with
     | whileF hc' => rw [hc] at hc'; cases hc'
     | whileT _ e f => obtain ⟨rfl, rfl⟩ := i e; obtain ⟨rfl, rfl⟩ := j f; exact ⟨rfl, rfl⟩
+
+/-- There is no second execution that behaves differently. -/
+theorem Runs.every {p : Prog M.Instr M.Cond} {s : M.State} {n : Nat} {Q : M.State → Prop} (h : M.Runs ok p s n Q)
+    {u : M.State} {c : Nat} (e : M.Exec ok p s u c) : c ≤ n ∧ Q u := by
+  obtain ⟨v, d, e', hd, hq⟩ := h
+  obtain ⟨rfl, rfl⟩ := e.det e'
+  exact ⟨hd, hq⟩
+
+/-- Every instruction and condition of a program passes a check. -/
+def _root_.VJson.Prog.all {I C : Type} (f : I → Bool) (g : C → Bool) : Prog I C → Bool
+  | .block is => is.all f
+  | .seq p q => p.all f g && q.all f g
+  | .ite c p q => g c && p.all f g && q.all f g
+  | .while c b => g c && b.all f g
+
+/-- If every instruction in the program passes a check, then every instruction
+    that runs does, and what such instructions leave alone is unchanged. -/
+theorem Exec.checked {α : Type} {f : M.Instr → Bool} (g : M.State → α) (hg : ∀ i s, f i = true → g (M.step i s) = g s)
+    {p : Prog M.Instr M.Cond} {s u : M.State} {n : Nat} (h : M.Exec ok p s u n) (hp : p.all f (fun _ => true) = true) :
+    M.Exec (fun i s => ok i s ∧ f i = true) p s u n ∧ g u = g s := by
+  induction h with
+  | nil => exact ⟨.nil, rfl⟩
+  | cons hi _ ih =>
+    simp only [Prog.all, List.all_cons, Bool.and_eq_true] at hp ih
+    obtain ⟨a, b⟩ := ih hp.2
+    exact ⟨.cons ⟨hi, hp.1⟩ a, b.trans (hg _ _ hp.1)⟩
+  | seq _ _ ih₁ ih₂ =>
+    simp only [Prog.all, Bool.and_eq_true] at hp
+    obtain ⟨a, b⟩ := ih₁ hp.1; obtain ⟨c, d⟩ := ih₂ hp.2
+    exact ⟨.seq a c, d.trans b⟩
+  | iteT hc _ ih =>
+    simp only [Prog.all, Bool.and_eq_true] at hp
+    obtain ⟨a, b⟩ := ih hp.1.2; exact ⟨.iteT hc a, b⟩
+  | iteF hc _ ih =>
+    simp only [Prog.all, Bool.and_eq_true] at hp
+    obtain ⟨a, b⟩ := ih hp.2; exact ⟨.iteF hc a, b⟩
+  | whileF hc => exact ⟨.whileF hc, rfl⟩
+  | whileT hc _ _ ih₁ ih₂ =>
+    have hb := hp
+    simp only [Prog.all, Bool.and_eq_true] at hb
+    obtain ⟨a, b⟩ := ih₁ hb.2; obtain ⟨c, d⟩ := ih₂ hp
+    exact ⟨.whileT hc a c, d.trans b⟩
+
+theorem Runs.checked {α : Type} {f : M.Instr → Bool} (g : M.State → α) (hg : ∀ i s, f i = true → g (M.step i s) = g s)
+    {p : Prog M.Instr M.Cond} {s : M.State} {n : Nat} {Q : M.State → Prop} (h : M.Runs ok p s n Q)
+    (hp : p.all f (fun _ => true) = true) : M.Runs (fun i s => ok i s ∧ f i = true) p s n (fun u => Q u ∧ g u = g s) := by
+  obtain ⟨u, c, e, hc, hq⟩ := h
+  obtain ⟨a, b⟩ := e.checked g hg hp
+  exact ⟨u, c, a, hc, hq, b⟩
 
 /-- Whatever no instruction changes, no program changes. -/
 theorem Exec.preserves {α : Type} (g : M.State → α) (hg : ∀ i s, g (M.step i s) = g s)

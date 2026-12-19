@@ -203,7 +203,7 @@ static PyObject *vjson_py_loads(PyObject *module, PyObject *args, PyObject *kwar
     if (tape == NULL) { PyErr_NoMemory(); goto done; }
     r = run_parse(tape, size, b.src, size);
   }
-  if (r <= 0) {
+  if (r <= 0) { /* not zero: a tape as long as the input is never too short */
     size_t at = vjson_error_offset(r);
     fail(b.error, at == size ? "unexpected end of JSON" : "invalid JSON", at);
     goto done;

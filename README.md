@@ -100,8 +100,9 @@ int main(void) {
     const char *src = "{\"name\": \"seal\", \"tags\": [1, 2.5]}";
     vjson_entry tape[16];
     int32_t n = vjson_parse(tape, 16, (const uint8_t *)src, strlen(src));
-    if (n < 0) {
-        fprintf(stderr, "invalid JSON at byte %zu\n", vjson_error_offset(n));
+    if (n <= 0) {
+        if (n == 0) fprintf(stderr, "the tape is too short\n");
+        else fprintf(stderr, "invalid JSON at byte %zu\n", vjson_error_offset(n));
         return 1;
     }
     for (int32_t i = 0; i < n; i++)
@@ -130,16 +131,26 @@ checks that the parser
 - accepts exactly the documents in the [specification](lean/VJson/Spec.lean)
   and returns the tape the specification gives them, or reports that the
   caller's tape is too short
-- checks out every memory access before it happens, on valid and invalid input
+- rejects everything else at the first byte that no document could have there
+- has only one possible answer for each input and tape length, so nothing left
+  over in memory can influence it
+- only makes memory accesses it is allowed to, on valid and invalid input, and
+  leaves all other memory as it was, including the tape after the last entry
 - finishes within a number of instructions proportional to the input length
-- leaves all other memory and the caller's registers as they were
+- never touches the stack pointer, return address or other reserved registers,
+  except to open and close a stack frame on i686, and returns with every
+  register the calling convention protects unchanged
 
-The decoder for string escapes has the same guarantees. Its text is right for
+The decoder for string escapes has matching guarantees. Its text is right for
 every string the parser accepts, and it stays in bounds on anything else.
 
-The proofs stop at the instruction model. The printers, toolchain, C entry
-points and the code that builds objects in each language are tested, not
-proven. Unlike [verified-base64](https://github.com/plaid/verified-base64),
+Lean also checks what the language packages rely on: that a tape's entries
+nest properly, that object keys are strings, and that every offset is in range.
+
+The proofs stop at the instruction model. That model is
+[checked against real processors](IMPLEMENTATION.md#checking-the-instruction-models)
+on 100,000 random machine states. The printers, toolchain, C entry points and
+the code that builds objects in each language are tested, not proven. Unlike [verified-base64](https://github.com/plaid/verified-base64),
 the running time depends on the input's contents, so don't use this parser
 where timing must not reveal a secret.
 

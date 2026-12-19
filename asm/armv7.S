@@ -10,8 +10,10 @@
 #endif
 #ifdef __ELF__
 #define FUNCTION(x) .type x, %function
+#define HIDDEN(x) .hidden x
 #else
 #define FUNCTION(x)
+#define HIDDEN(x) .private_extern SYM(x)
 #endif
 .syntax unified
 .arm
@@ -19,6 +21,7 @@
 .text
 .p2align 4
 .globl SYM(vjson_parse_armv7)
+HIDDEN(vjson_parse_armv7)
 FUNCTION(vjson_parse_armv7)
 SYM(vjson_parse_armv7):
     vmov d0, r4, r5
@@ -362,6 +365,7 @@ Ltable_vjson_parse_armv7:
 .text
 .p2align 4
 .globl SYM(vjson_unescape_armv7)
+HIDDEN(vjson_unescape_armv7)
 FUNCTION(vjson_unescape_armv7)
 SYM(vjson_unescape_armv7):
     vmov d0, r4, r5

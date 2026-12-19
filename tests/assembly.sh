@@ -15,6 +15,16 @@ check_rejection() {
   }
 }
 
+# GCC and Clang accept different assembly, so try every file with Clang too.
+# Nothing is run.
+if ${CC:-cc} --version 2>/dev/null | grep -qi clang; then
+  for target in aarch64:aarch64 armv7:armv7a-linux-gnueabihf i686:i686 x86_64:x86_64; do
+    triple=${target#*:}
+    case $triple in *-*) ;; *) triple=$triple-linux-gnu ;; esac
+    ${CC:-cc} -target "$triple" -c "asm/${target%%:*}.S" -o /dev/null
+  done
+fi
+
 # Use the host preprocessor so the negative tests need no cross toolchain.
 endian_error='vjson requires little-endian'
 for endian in __ARMEB__ __AARCH64EB__; do
@@ -22,4 +32,5 @@ for endian in __ARMEB__ __AARCH64EB__; do
 done
 check_rejection "$endian_error" ${CC:-cc} -E -D__arm__ -D__ARMEB__ asm/armv7.S -o /dev/null
 check_rejection "$endian_error" ${CC:-cc} -E -D__aarch64__ -D__AARCH64EB__ asm/aarch64.S -o /dev/null
+check_rejection 'vjson requires VFP' ${CC:-cc} -E -U__x86_64__ -U__aarch64__ -U__ARM_FP -D__arm__ -Iinclude src/dispatch.c -o /dev/null
 check_rejection 'vjson does not support Windows' ${CC:-cc} -E -D_WIN32 -Iinclude src/dispatch.c -o /dev/null

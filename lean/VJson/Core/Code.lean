@@ -1,5 +1,6 @@
 import VJson.Core.Isa
 import VJson.Automaton
+import VJson.Unescape
 
 /-!
   The parser and the string decoder as portable programs, with their tables.
@@ -72,8 +73,7 @@ def transition (s k : Nat) : Nat :=
 @[irreducible] def parseTable : List Byte := List.ofFn (n := 49 * 64) fun i =>
   .ofNat 8 (if i.val < 256 then cls (.ofNat 8 i.val) else transition (i.val / 64) (i.val % 64))
 
-def escapeByte (b : Byte) : Byte := (simpleEscape b).getD 0
-def hexByte (b : Byte) : Byte := .ofNat 8 ((hexVal b).getD 0)
+def hexByte (b : Byte) : Byte := .ofNat 8 (hexNat b)
 
 /-- Simple escapes by character, then hex digit values by character. -/
 @[irreducible] def unescapeTable : List Byte := List.ofFn (n := 512) fun i =>

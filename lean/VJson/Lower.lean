@@ -24,13 +24,6 @@ def prog : Prog M.Instr M.Cond → Prog N.Instr N.Cond
     | [] => .while (T.cond c).2 (prog b)
     | pre => .seq (.block pre) (.while (T.cond c).2 (.seq (prog b) (.block pre)))
 
-/-- Every instruction and condition of a program passes a check. -/
-def _root_.VJson.Prog.all {I C : Type} (f : I → Bool) (g : C → Bool) : Prog I C → Bool
-  | .block is => is.all f
-  | .seq p q => p.all f g && q.all f g
-  | .ite c p q => g c && p.all f g && q.all f g
-  | .while c b => g c && b.all f g
-
 variable {T}
 
 theorem exec_append {ok : N.Instr → N.State → Prop} {is js : List N.Instr} {s u v : N.State} {a b : Nat}

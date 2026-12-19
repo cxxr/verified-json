@@ -13,7 +13,8 @@ def header (arch : String) : String :=
     "#if defined(__AARCH64EB__) || defined(__ARMEB__)\n#error vjson requires little-endian Arm\n#endif\n"
    else "") ++
   "#ifdef __APPLE__\n#define SYM(x) _##x\n#else\n#define SYM(x) x\n#endif\n" ++
-  "#ifdef __ELF__\n#define FUNCTION(x) .type x, %function\n#else\n#define FUNCTION(x)\n#endif\n"
+  "#ifdef __ELF__\n#define FUNCTION(x) .type x, %function\n#define HIDDEN(x) .hidden x\n" ++
+  "#else\n#define FUNCTION(x)\n#define HIDDEN(x) .private_extern SYM(x)\n#endif\n"
 
 def footer : String :=
   "#if defined(__linux__) && defined(__ELF__)\n.section .note.GNU-stack,\"\",%progbits\n#endif\n#endif\n"

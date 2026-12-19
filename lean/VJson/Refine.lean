@@ -43,14 +43,14 @@ variable {size : Nat}
 
 theorem load_src (h : MemRel L m₀ src tab size out m) {i : Nat} (hi : i < src.length) :
     m (L.src.base + .ofNat w i) = src.getD i 0 ∧ L.CanRead (L.src.base + .ofNat w i).toNat 1 := by
-  refine ⟨h.src i _ (getD_of_lt hi), .inl ?_⟩
+  refine ⟨h.src i _ (getD_of_lt hi), fun _ => Nat.one_dvd _, .inl ?_⟩
   rw [addr_toNat h.valid.src_fits (by rw [h.src_size]; exact hi)]
   have := h.src_size
   constructor <;> omega
 
 theorem load_tab (h : MemRel L m₀ src tab size out m) {i : Nat} (hi : i < tab.length) :
     m (L.tab.base + .ofNat w i) = tab.getD i 0 ∧ L.CanRead (L.tab.base + .ofNat w i).toNat 1 := by
-  refine ⟨h.tab i _ (getD_of_lt hi), .inr (.inr (.inl ?_))⟩
+  refine ⟨h.tab i _ (getD_of_lt hi), fun _ => Nat.one_dvd _, .inr (.inr (.inl ?_))⟩
   rw [addr_toNat h.valid.tab_fits (by rw [h.tab_size]; exact hi)]
   have := h.tab_size
   constructor <;> omega
@@ -62,9 +62,15 @@ theorem out_addr (h : MemRel L m₀ src tab size out m) {i k : Nat} (hk : 0 < k)
   refine ⟨this, ?_⟩
   rw [this]; constructor <;> omega
 
-theorem load_out (h : MemRel L m₀ src tab size out m) {i : Nat} (hi : i + 4 ≤ size) :
+theorem out_aligned (h : MemRel L m₀ src tab size out m) {i : Nat} (hi : i + 4 ≤ size) (h4 : 4 ∣ i) :
+    L.aligned = true → 4 ∣ (L.out.base + BitVec.ofNat w i).toNat := by
+  intro ha
+  rw [(h.out_addr (k := 4) (by decide) hi).1]
+  exact Nat.dvd_add (h.valid.starts_aligned ha).1 h4
+
+theorem load_out (h : MemRel L m₀ src tab size out m) (hread : L.readOut = true) {i : Nat} (hi : i + 4 ≤ size) (h4 : 4 ∣ i) :
     m.load32 (L.out.base + .ofNat w i) = rd32 out i ∧ L.CanRead (L.out.base + .ofNat w i).toNat 4 := by
-  refine ⟨?_, .inr (.inl (h.out_addr (by decide) hi).2)⟩
+  refine ⟨?_, h.out_aligned hi h4, .inr (.inl ⟨hread, (h.out_addr (by decide) hi).2⟩)⟩
   simp only [Mem.load32, rd32, BitVec.add_assoc, ← BitVec.ofNat_add]
   rw [h.out _ (by omega), h.out _ (by omega), h.out _ (by omega), h.out _ (by omega)]
 
@@ -101,17 +107,17 @@ private theorem write (h : MemRel L m₀ src tab size out m) {m' : Mem w} {out' 
       · exact v.out_tab _ hx htab
       · exact v.frame_tab _ hx htab
   · intro x hx
-    rw [hother x fun hx' => hx (inside x hx')]
+    rw [hother x fun hx' => hx ⟨fun _ => Nat.one_dvd _, inside x hx'⟩]
     exact h.same x hx
 
-theorem store32_out (h : MemRel L m₀ src tab size out m) {i : Nat} (hi : i + 4 ≤ size) (v : BitVec 32) :
+theorem store32_out (h : MemRel L m₀ src tab size out m) {i : Nat} (hi : i + 4 ≤ size) (h4 : 4 ∣ i) (v : BitVec 32) :
     MemRel L m₀ src tab size (wr32 out i v) (m.store32 (L.out.base + .ofNat w i) v) ∧
       L.CanWrite (L.out.base + .ofNat w i).toNat 4 := by
   obtain ⟨e, hr⟩ := h.out_addr (by decide) hi
   have hf := h.valid.out_fits
   have hs := h.out_size
   have hn : (L.out.base + BitVec.ofNat w i).toNat + 4 ≤ 2 ^ w := by omega
-  refine ⟨h.write (.inl hr) (fun x hx => ?_) (fun j hj => ?_), .inl hr⟩
+  refine ⟨h.write (.inl hr) (fun x hx => ?_) (fun j hj => ?_), h.out_aligned hi h4, .inl hr⟩
   · simp only [Mem.store32]; rw [ite_eq_right]; rw [(near hn).1]; exact hx
   · have ej := addr_toNat hf (show j < L.out.size by omega)
     obtain ⟨n1, n2⟩ := near (x := L.out.base + BitVec.ofNat w j) hn
@@ -133,7 +139,7 @@ theorem store8_out (h : MemRel L m₀ src tab size out m) {i : Nat} (hi : i < si
   obtain ⟨e, hr⟩ := h.out_addr (k := 1) (by decide) hi
   have hf := h.valid.out_fits
   have hs := h.out_size
-  refine ⟨h.write (.inl hr) (fun x hx => ?_) (fun j hj => ?_), .inl hr⟩
+  refine ⟨h.write (.inl hr) (fun x hx => ?_) (fun j hj => ?_), fun _ => Nat.one_dvd _, .inl hr⟩
   · simp only [Mem.store8]; rw [ite_eq_right]; rintro rfl; exact hx (by omega)
   · have ej := addr_toNat hf (show j < L.out.size by omega)
     simp only [Mem.store8, wr8]
@@ -144,14 +150,15 @@ theorem store8_out (h : MemRel L m₀ src tab size out m) {i : Nat} (hi : i < si
       · intro he; have := congrArg BitVec.toNat he; omega
 
 /-- A write to scratch stack space leaves the picture alone. -/
-theorem store32_frame (h : MemRel L m₀ src tab size out m) {a : BitVec w} (ha : L.frame.Has a.toNat 4) (v : BitVec 32) :
+theorem store32_frame (h : MemRel L m₀ src tab size out m) {a : BitVec w} (ha : L.frame.Has a.toNat 4)
+    (hal : L.aligned = true → 4 ∣ a.toNat) (v : BitVec 32) :
     MemRel L m₀ src tab size out (m.store32 a v) ∧ L.CanWrite a.toNat 4 := by
   have hf := h.valid.frame_fits
   have hs := h.out_size
   have hn : a.toNat + 4 ≤ 2 ^ w := by have := ha.2; omega
   have other : ∀ x : BitVec w, ¬ (a.toNat ≤ x.toNat ∧ x.toNat < a.toNat + 4) → m.store32 a v x = m x := by
     intro x hx; simp only [Mem.store32]; rw [ite_eq_right]; rw [(near hn).1]; exact hx
-  refine ⟨h.write (.inr ha) other (fun j hj => ?_), .inr ha⟩
+  refine ⟨h.write (.inr ha) other (fun j hj => ?_), hal, .inr ha⟩
   rw [other _ fun hx => ?_]
   · exact h.out j hj
   · have ej := addr_toNat h.valid.out_fits (show j < L.out.size by omega)
@@ -161,30 +168,35 @@ theorem store32_frame (h : MemRel L m₀ src tab size out m) {a : BitVec w} (ha 
 
 /-! ### From the portable results to the contract -/
 
+/-- A 32-bit load from output memory, whether or not the program itself may do one. -/
+theorem word (h : MemRel L m₀ src tab size out m) {i : Nat} (hi : i + 4 ≤ size) : m.load32 (L.out.base + .ofNat w i) = rd32 out i := by
+  simp only [Mem.load32, rd32, BitVec.add_assoc, ← BitVec.ofNat_add]
+  rw [h.out _ (by omega), h.out _ (by omega), h.out _ (by omega), h.out _ (by omega)]
+
 theorem tape (h : MemRel L m₀ src tab size out m) {t : List Entry} (ht : TapeAt out t) (hs : 8 * t.length ≤ size) :
     TapeIn m L.out.base t := by
   intro j e hj
   have hlt := (List.getElem?_eq_some_iff.mp hj).1
-  rw [(h.load_out (by omega)).1, (h.load_out (by omega)).1]
+  rw [h.word (by omega), h.word (by omega)]
   exact ht j e hj
 
-theorem parseOK (h : MemRel L m₀ src tab size out m) {cap : Nat} (hs : 8 * cap ≤ size) {r : BitVec 32}
-    (hr : ParseResult src cap out r) : ParseOK src cap m L.out.base r := by
-  rcases hr with ⟨t, h1, h2, h3, h4, h5⟩ | h' | ⟨h1, h2, h3⟩
-  · exact .inl ⟨h5, t, h1, h2, h.tape h3 (by omega), h4⟩
-  · exact .inr (.inl h')
-  · exact .inr (.inr ⟨h1, by omega, h3⟩)
+/-- Output memory before the call. -/
+def _root_.VJson.Layout.before (L : Layout w) (m₀ : Mem w) : Nat → Byte := fun i => m₀ (L.out.base + .ofNat w i)
 
-theorem unescapeOK (h : MemRel L m₀ src tab size out m) (hs : src.length ≤ size) (hn : src.length < 2 ^ 31) {r : BitVec 32}
-    (hr : r = .ofNat 32 (unesc src).length ∧ (unesc src).length ≤ src.length ∧ BytesAt out (unesc src)) :
-    UnescapeOK src m L.out.base r := by
-  obtain ⟨rfl, h2, h3⟩ := hr
-  have e := Core.toNat_ofNat (show (unesc src).length < 2 ^ 32 by omega)
-  refine ⟨by rw [e]; exact h2, fun d hd => ?_⟩
-  rw [e]
-  have hu := unesc_chars hd
-  subst hu
-  refine ⟨rfl, fun i b hi => ?_⟩
+theorem parseOK (h : MemRel L m₀ src tab size out m) {cap : Nat} (hs : size = 8 * cap) {r : BitVec 32}
+    (hr : ParseResult src cap (L.before m₀) out r) : ParseOK src cap m₀ m L.out.base r := by
+  rcases hr with ⟨h1, t, h2, h3, h4, h5, h6⟩ | h' | h'
+  · exact .inl ⟨h1, t, h2, h3, h4, h.tape h5 (by omega), fun n a b => (h.out n (by omega)).trans (h6 n a)⟩
+  · exact .inr (.inl h')
+  · exact .inr (.inr h')
+
+theorem unescapeOK (h : MemRel L m₀ src tab size out m) (hs : size = src.length) (hn : src.length < 2 ^ 31) {r : BitVec 32}
+    (hr : r = .ofNat 32 (unesc src).length ∧ (unesc src).length ≤ src.length ∧ BytesAt out (unesc src) ∧
+      ∀ i, (unesc src).length ≤ i → out i = L.before m₀ i) :
+    UnescapeOK src m₀ m L.out.base r := by
+  obtain ⟨rfl, h2, h3, h4⟩ := hr
+  refine ⟨unesc src, Core.toNat_ofNat (by omega), h2, fun i b hi => ?_, fun n a b => (h.out n (by omega)).trans (h4 n a),
+    fun d hd => unesc_chars hd, rfl⟩
   have hlt := (List.getElem?_eq_some_iff.mp hi).1
   rw [h.out i (by omega)]
   exact h3 i b hi
@@ -212,11 +224,28 @@ theorem runs_const {p : P} {s : State} {n : Nat} {Q : State → Prop} (h : isa.R
   exact ⟨u, c, e, hc, hq, this⟩
 
 /-- What a target has to arrange, and what it gets, for the parser and the string decoder alike. -/
-structure Entry (src tab : List Byte) (size : Nat) (s : State) : Prop where
+structure Entry (o₀ : Nat → Byte) (src tab : List Byte) (size : Nat) (s : State) : Prop where
   input : s.src = src
   tab : s.tab = tab
   size : s.size = size
   n : s.r 1 = .ofNat 32 src.length
+  out : s.out = o₀
+
+/-- Whether an instruction leaves the output unread. -/
+def noReadBack : Instr → Bool
+  | .ldw .. => false
+  | _ => true
+
+/-- The instructions a target may translate, given what the layout allows. -/
+def readable (L : Layout w) (i : Instr) : Bool := L.readOut || noReadBack i
+
+theorem readable_all {L : Layout w} {p : P} (h : L.readOut = true ∨ p.all noReadBack (fun _ => true) = true) :
+    p.all (readable L) (fun _ => true) = true := by
+  rcases h with h | h
+  · induction p <;> simp_all [Prog.all, readable]
+  · induction p <;> simp_all [Prog.all, readable]
+
+theorem unescape_noReadBack : unescape.all noReadBack (fun _ => true) = true := by decide
 
 end Core
 

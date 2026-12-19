@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { parse, VJsonError } from "../src/index.ts";
 
 const utf8 = (text: string) => new TextEncoder().encode(text);
@@ -61,6 +63,43 @@ test("does not pollute prototypes", () => {
   assert.equal(Object.getPrototypeOf(value), Object.prototype);
   assert.deepEqual(Object.keys(value), ["__proto__", "constructor", "toString", "hasOwnProperty"]);
   assert.equal(({} as Record<string, unknown>)["admin"], undefined);
+});
+
+test("defines inherited names instead of assigning them", () => {
+  let leaked: unknown;
+  Object.defineProperty(Object.prototype, "secret", { set: (v) => { leaked = v; }, configurable: true });
+  Object.defineProperty(Object.prototype, "fixed", { value: 0, writable: false, configurable: true });
+  try {
+    const value = parse('{"secret":42,"fixed":1,"toString":2}') as object;
+    assert.deepEqual(Object.entries(value), [["secret", 42], ["fixed", 1], ["toString", 2]]);
+    assert.equal(leaked, undefined);
+  } finally {
+    delete (Object.prototype as Record<string, unknown>)["secret"];
+    delete (Object.prototype as Record<string, unknown>)["fixed"];
+  }
+});
+
+test("ignores what an object claims about its own length and type", () => {
+  // A negative length once put the tape over the lookup tables, which broke every later call.
+  class Liar extends Uint8Array {
+    override get length() { return -4096; }
+  }
+  const liar = new Liar(41);
+  liar.set(utf8("[".repeat(20) + "1" + "]".repeat(20)));
+  assert.deepEqual(parse(liar), JSON.parse("[".repeat(20) + "1" + "]".repeat(20)));
+  parse('["top-secret-value-1234567890"]');
+  const long = Object.defineProperty(utf8("1"), "length", { value: 31 });
+  assert.equal(parse(long), 1);
+  assert.throws(() => parse({ [Symbol.toStringTag]: "Uint8Array", length: -4096 } as never), TypeError);
+  assert.deepEqual(parse('{"a":[1,2,"x"]}'), { a: [1, 2, "x"] });
+});
+
+test("reads WebAssembly memory correctly on big-endian hosts", () => {
+  execFileSync(process.execPath, [fileURLToPath(new URL("big-endian.mjs", import.meta.url))], { stdio: "inherit" });
+});
+
+test("reports a position even inside a character", () => {
+  assert.equal(failure(Uint8Array.from([0x22, 0xf0, 0x9f, 0x98, 0x22])).offset, 4);
 });
 
 test("numbers", () => {

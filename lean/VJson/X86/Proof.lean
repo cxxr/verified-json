@@ -46,8 +46,8 @@ theorem Rel.set (h : Rel L t₀ s t) (d : Core.Reg) (v : BitVec 32) : Rel L t₀
     simp only [State.set32, State.set, this, ite_false]; exact h.keep r hr
 
 theorem sound (L : Layout 64) (t₀ : State) :
-    lower.Sound Core.ok (ok L) (Rel L t₀) (fun _ => true) (fun _ => true) 1 := by
-  refine ⟨fun i s t _ hi h => ?_, fun c s t _ h => ?_, fun i => by cases i <;> simp [lower], fun c => by cases c <;> simp [lower]⟩
+    lower.Sound Core.ok (ok L) (Rel L t₀) (Core.readable L) (fun _ => true) 1 := by
+  refine ⟨fun i s t hread hi h => ?_, fun c s t _ h => ?_, fun i => by cases i <;> simp [lower], fun c => by cases c <;> simp [lower]⟩
   · cases i with
     | li d imm => exact ⟨trivial, h.set d _⟩
     | mov d a => exact ⟨trivial, by simp only [step, h.e]; exact h.set d _⟩
@@ -68,14 +68,14 @@ theorem sound (L : Layout 64) (t₀ : State) :
       exact ⟨hr, h.set d _⟩
     | ldw d k f =>
       have hf := f.isLt
-      obtain ⟨e, hr⟩ := h.mem.load_out (i := 8 * (s.r k).toNat + 4 * f.val) (by simp only [Core.ok] at hi; omega)
+      obtain ⟨e, hr⟩ := h.mem.load_out (by simpa [Core.readable, Core.noReadBack] using hread) (i := 8 * (s.r k).toNat + 4 * f.val) (by simp only [Core.ok] at hi; omega) (by omega)
       simp only [lower, Isa.Block, ok, step, h.out, h.reg, index_eq, BitVec.add_assoc, ← BitVec.ofNat_add]
       refine ⟨hr, ?_⟩
       show Rel L t₀ (s.set d _) (State.set32 _ _ (t.mem.load32 _))
       rw [e]; exact h.set d _
     | stw k f v =>
       have hf := f.isLt
-      obtain ⟨e, hr⟩ := h.mem.store32_out (i := 8 * (s.r k).toNat + 4 * f.val) (by simp only [Core.ok] at hi; omega) (s.r v)
+      obtain ⟨e, hr⟩ := h.mem.store32_out (i := 8 * (s.r k).toNat + 4 * f.val) (by simp only [Core.ok] at hi; omega) (by omega) (s.r v)
       simp only [lower, Isa.Block, ok, step, h.out, h.reg, h.e, index_eq, BitVec.add_assoc, ← BitVec.ofNat_add]
       exact ⟨hr, h.reg, h.out, h.src, h.tab, e, h.keep, h.saved⟩
     | stb j off v =>
@@ -88,6 +88,8 @@ theorem sound (L : Layout 64) (t₀ : State) :
     address is at the top of the stack, which the output may not overlap. -/
 structure Call (L : Layout 64) (src tab : List Byte) (t : State) : Prop where
   layout : L.Valid
+  /-- nothing on the stack may be written -/
+  no_frame : L.frame.size = 0
   arg_out : t.r 7 = L.out.base
   arg_src : t.r 6 = L.src.base
   arg_len : t.e 2 = .ofNat 32 src.length
@@ -96,7 +98,8 @@ structure Call (L : Layout 64) (src tab : List Byte) (t : State) : Prop where
   tab_size : L.tab.size = tab.length
   src_mem : t.mem.Holds L.src.base src
   tab_mem : t.mem.Holds L.tab.base tab
-  return_slot : L.args = ⟨t.r 4, 8⟩
+  no_args : L.args.size = 0
+  return_slot : L.ret = ⟨t.r 4, 8⟩
 
 /-- rbx, rsp, rbp and r12–r15 are preserved, and so is the return address. -/
 def Saved (t u : State) : Prop :=
@@ -110,7 +113,8 @@ theorem set32_e (t : State) (d n : Reg) (v : BitVec 32) : (t.set32 d v).e n = if
 
 theorem routine_runs {src tab : List Byte} (h : Call L src tab t) {p : Core.P} {n : Nat}
     {Q : (Nat → Byte) → BitVec 32 → Prop}
-    (hp : ∀ s, Core.Entry src tab L.out.size s → s.r 3 = t.e 1 →
+    (hread : L.readOut = true ∨ p.all Core.noReadBack (fun _ => true) = true)
+    (hp : ∀ s, Core.Entry (L.before t.mem) src tab L.out.size s → s.r 3 = t.e 1 →
       Core.isa.Runs Core.ok p s n (fun u => Q u.out (u.r 2))) :
     isa.Runs (ok L) (routine p) t (n + 17) (fun u =>
       (∃ out, MemRel L t.mem src tab L.out.size out u.mem ∧ Q out (u.e 0)) ∧ Saved t u) := by
@@ -128,7 +132,7 @@ theorem routine_runs {src tab : List Byte} (h : Call L src tab t) {p : Core.P} {
     · rcases hr with rfl | rfl | rfl | rfl <;>
         simp +decide only [enter, Isa.runBlock, step, State.set32, State.set, ite_false]
     · simp +decide only [enter, Isa.runBlock, step, State.set32, State.set, ite_true, ite_false, and_self]
-  have run := (sound L t).runs (Core.runs_const (hp s ⟨rfl, rfl, rfl, h.arg_len⟩ rfl)) (all_true p) hr
+  have run := (sound L t).runs (Core.runs_const (hp s ⟨rfl, rfl, rfl, h.arg_len, rfl⟩ rfl)) (Core.readable_all hread) hr
   refine Isa.Runs.mono (n := 13 + (1 * n + 4)) ?_ (by omega) (fun _ h => h)
   refine .seq (.block (Isa.block_of_run (by simp only [enter, Isa.okBlock, ok, and_self]) ?_))
   refine .seq (run.mono (Nat.le_refl _) ?_)
@@ -153,41 +157,38 @@ theorem routine_runs {src tab : List Byte} (h : Call L src tab t) {p : Core.P} {
     simp only [r12, r5, r3, r0, ite_false]
     refine hv.keep r ?_
     revert hr r12 r5 r3; revert r; decide
-  · refine hm.same _ fun hw => ?_
-    have hf := h.layout.args_fits
-    have ha : L.args.Has (t.r 4 + BitVec.ofNat 64 i).toNat 1 := by
-      have e := addr_toNat hf (i := i) (by rw [h.return_slot]; exact hi)
-      rw [h.return_slot] at e ⊢
-      simp only at e
-      rw [e]; constructor <;> simp only <;> omega
-    rcases hw with hw | hw
-    · exact h.layout.out_args _ hw ha
-    · exact h.layout.frame_args _ hw ha
+  · refine hm.same.region h.layout.out_ret h.layout.frame_ret ?_
+    have e := addr_toNat h.layout.ret_fits (i := i) (by rw [h.return_slot]; exact hi)
+    rw [h.return_slot] at e ⊢
+    simp only at e
+    rw [e]; constructor <;> simp only <;> omega
 
 /-- **The parser.** From any call that respects the layout it finishes in linear
     time, touches only permitted memory, answers as the contract says and
     leaves everything else as it was. -/
 theorem parse_correct {src : List Byte} {cap : Nat} (h : Call L src parseTable t) (hn : src.length ≤ maxInput)
-    (hcap : cap < 2 ^ 32) (arg_cap : t.e 1 = .ofNat 32 cap) (out_size : L.out.size = 8 * cap) :
-    isa.Runs (ok L) parse t (46 * src.length + 75) (fun u =>
-      ParseOK src cap u.mem L.out.base (u.e 0) ∧ L.Unchanged t.mem u.mem ∧ Saved t u) := by
+    (hcap : cap < 2 ^ 32) (arg_cap : t.e 1 = .ofNat 32 cap) (out_size : L.out.size = 8 * cap)
+    (read_back : L.readOut = true) :
+    isa.Runs (safe L) parse t (46 * src.length + 75) (fun u =>
+      ParseOK src cap t.mem u.mem L.out.base (u.e 0) ∧ L.Unchanged t.mem u.mem ∧ Saved t u) := by
   unfold maxInput at hn
-  refine (routine_runs h (p := Core.parse) (Q := ParseResult src cap) fun s e e3 =>
-    Core.parse_runs (by omega) hcap ⟨e.input, e.tab, e.size.trans out_size, e.n, e3.trans arg_cap⟩).mono (by omega) ?_
-  rintro u ⟨⟨out, hm, hq⟩, hs⟩
-  exact ⟨hm.parseOK (by omega) hq, hm.same, hs⟩
+  refine ((routine_runs h (p := Core.parse) (Q := ParseResult src cap (L.before t.mem)) (.inl read_back) fun s e e3 =>
+    Core.parse_runs (by omega) hcap ⟨e.input, e.tab, e.size.trans out_size, e.n, e3.trans arg_cap, e.out⟩).checked (fun _ => ()) (fun _ _ _ => rfl) (by decide)).mono (by omega) ?_
+  rintro u ⟨⟨⟨out, hm, hq⟩, hs⟩, hk⟩
+  exact ⟨hm.parseOK out_size hq, hm.same, hs⟩
 
 /-- **The string decoder.** The same, and right whenever `src` is the inside of a valid string. -/
 theorem unescape_correct {src : List Byte} (h : Call L src unescapeTable t) (hn : src.length ≤ maxInput)
     (out_size : L.out.size = src.length) :
-    isa.Runs (ok L) unescape t (99 * src.length + 20) (fun u =>
-      UnescapeOK src u.mem L.out.base (u.e 0) ∧ L.Unchanged t.mem u.mem ∧ Saved t u) := by
+    isa.Runs (safe L) unescape t (99 * src.length + 20) (fun u =>
+      UnescapeOK src t.mem u.mem L.out.base (u.e 0) ∧ L.Unchanged t.mem u.mem ∧ Saved t u) := by
   unfold maxInput at hn
-  refine (routine_runs h (p := Core.unescape) (Q := fun out r => r = .ofNat 32 (unesc src).length ∧
-      (unesc src).length ≤ src.length ∧ BytesAt out (unesc src)) fun s e _ =>
-    Core.unescape_runs (by omega) ⟨e.input, e.tab, e.size.trans out_size, e.n⟩).mono (by omega) ?_
-  rintro u ⟨⟨out, hm, hq⟩, hs⟩
-  exact ⟨hm.unescapeOK (by omega) (by omega) hq, hm.same, hs⟩
+  refine ((routine_runs h (p := Core.unescape) (Q := fun out r => r = .ofNat 32 (unesc src).length ∧
+      (unesc src).length ≤ src.length ∧ BytesAt out (unesc src) ∧ ∀ i, (unesc src).length ≤ i → out i = L.before t.mem i)
+      (.inr Core.unescape_noReadBack) fun s e _ =>
+    Core.unescape_runs (by omega) ⟨e.input, e.tab, e.size.trans out_size, e.n, e.out⟩).checked (fun _ => ()) (fun _ _ _ => rfl) (by decide)).mono (by omega) ?_
+  rintro u ⟨⟨⟨out, hm, hq⟩, hs⟩, hk⟩
+  exact ⟨hm.unescapeOK out_size (by omega) hq, hm.same, hs⟩
 
 /-- The assembler can encode every instruction. -/
 theorem encodable_all : parse.all encodable encodableCond = true ∧ unescape.all encodable encodableCond = true := by decide

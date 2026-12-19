@@ -26,23 +26,30 @@ typedef struct {
 
 /* Parse strict RFC 8259 JSON in UTF-8 into a tape of at most capacity entries.
    A capacity of n entries is always enough.
-     > 0   src is valid, and the result is the number of entries written
-     0     the tape is too short (never returned when capacity >= n)
-     < 0   src is not valid JSON, or VJSON_TOO_LARGE
+     > 0   src is valid. The result is the number of entries written, and
+           nothing after them was touched.
+     0     the tape is too short (never returned when capacity >= n). This
+           says nothing about whether the rest of src is valid.
+     < 0   src is not valid JSON, or VJSON_TOO_LARGE. The tape's contents are
+           unspecified.
    Rejects malformed UTF-8, a byte order mark, unpaired surrogate escapes and
    anything after the value. Accepts duplicate object keys, which the caller
-   must handle. Keep src stable and disjoint from tape throughout. On failure
-   the tape's contents are unspecified. */
+   must handle.
+   src and tape must not overlap. Until the call returns, src must not change
+   and no other thread may write to tape: while an array or object is open, its
+   entry holds a link that the parser follows. */
 int32_t vjson_parse(vjson_entry *tape, size_t capacity, const uint8_t *src, size_t n);
 
-/* Offset at which src stopped being valid JSON, for a negative result other
-   than VJSON_TOO_LARGE. It equals n when the input ended too early. */
+/* Offset of the first byte that no valid document could have there, for a
+   negative result other than VJSON_TOO_LARGE. It equals n when src ended too
+   early. */
 static inline size_t vjson_error_offset(int32_t result) { return (size_t)(-(result + 1)); }
 
 /* Decode the inside of a JSON string, that is src[start + 1] up to
    src[stop - 1] of an accepted string, to UTF-8. Writes at most n bytes to dst
-   and returns how many. dst must have room for n bytes and not overlap src.
-   Text the parser would not accept yields unspecified bytes, still in bounds. */
+   and returns how many. dst must have room for n bytes and not overlap src,
+   and src must not change during the call. Text that the parser would not
+   accept gives meaningless bytes, but stays in bounds. */
 int32_t vjson_unescape(uint8_t *dst, const uint8_t *src, size_t n);
 
 /* Name of the implementation in use. */

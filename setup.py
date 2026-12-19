@@ -1,26 +1,5 @@
-import os
-import platform
-import sys
-
 from setuptools import Extension, setup
 from setuptools.command.build_ext import build_ext
-
-ASM_BY_MACHINE = {
-    "arm64": "aarch64.S",
-    "aarch64": "aarch64.S",
-    "x86_64": "x86_64.S",
-    "amd64": "x86_64.S",
-    "armv7l": "armv7.S",
-    "i686": "i686.S",
-    "i386": "i686.S",
-}
-
-
-def asm_source():
-    machine = os.environ.get("VJSON_ARCH") or platform.machine().lower()
-    if machine not in ASM_BY_MACHINE:
-        sys.exit(f"vjson: no assembly implementation for {machine!r}")
-    return f"asm/{ASM_BY_MACHINE[machine]}"
 
 
 class BuildExt(build_ext):
@@ -33,9 +12,19 @@ setup(
     ext_modules=[
         Extension(
             "vjson._vjson",
-            sources=["python/vjson/_vjson.c", "src/dispatch.c", asm_source()],
+            # Every assembly file is guarded by its architecture, so the compiler
+            # picks the right one, also in universal macOS and cross builds.
+            sources=[
+                "python/vjson/_vjson.c",
+                "src/dispatch.c",
+                "asm/aarch64.S",
+                "asm/armv7.S",
+                "asm/i686.S",
+                "asm/x86_64.S",
+            ],
             include_dirs=["include"],
             depends=["include/vjson.h"],
+            extra_compile_args=["-fvisibility=hidden"],
         )
     ],
     cmdclass={"build_ext": BuildExt},

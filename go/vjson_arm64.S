@@ -10,12 +10,15 @@
 #endif
 #ifdef __ELF__
 #define FUNCTION(x) .type x, %function
+#define HIDDEN(x) .hidden x
 #else
 #define FUNCTION(x)
+#define HIDDEN(x) .private_extern SYM(x)
 #endif
 .text
 .p2align 4
 .globl SYM(vjson_parse_aarch64)
+HIDDEN(vjson_parse_aarch64)
 FUNCTION(vjson_parse_aarch64)
 SYM(vjson_parse_aarch64):
     adr x12, Ltable_vjson_parse_aarch64
@@ -348,6 +351,7 @@ Ltable_vjson_parse_aarch64:
 .text
 .p2align 4
 .globl SYM(vjson_unescape_aarch64)
+HIDDEN(vjson_unescape_aarch64)
 FUNCTION(vjson_unescape_aarch64)
 SYM(vjson_unescape_aarch64):
     adr x12, Ltable_vjson_unescape_aarch64
