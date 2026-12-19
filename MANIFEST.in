@@ -1,0 +1,5 @@
+graft asm
+graft include
+graft src
+graft python/tests
+global-exclude *.py[cod] *.so

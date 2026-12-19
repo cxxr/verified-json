@@ -1,0 +1,195 @@
+import VJson.X86.Code
+import VJson.Refine
+
+/-! The x86-64 routines meet the contract. -/
+
+namespace VJson.X86
+
+/-- r13, r14, r15 and rsp are never written. -/
+def Untouched (r : Reg) : Prop := r = 4 ∨ r = 13 ∨ r = 14 ∨ r = 15
+instance : DecidablePred Untouched := fun _ => inferInstanceAs (Decidable (_ ∨ _ ∨ _ ∨ _))
+
+/-- The registers and memory represent a portable state. `t₀` is the state at entry. -/
+structure Rel (L : Layout 64) (t₀ : State) (s : Core.State) (t : State) : Prop where
+  reg : ∀ q, t.r (loc q) = (s.r q).setWidth 64
+  out : t.r 7 = L.out.base
+  src : t.r 6 = L.src.base
+  tab : t.r 12 = L.tab.base
+  mem : MemRel L t₀.mem s.src s.tab s.size s.out t.mem
+  keep : ∀ r, Untouched r → t.r r = t₀.r r
+  saved : t.v 0 = t₀.r 3 ∧ t.v 1 = t₀.r 5 ∧ t.v 2 = t₀.r 12
+
+variable {L : Layout 64} {t₀ t : State} {s : Core.State}
+
+theorem loc_inj : ∀ {a b : Core.Reg}, loc a = loc b → a = b := by decide
+theorem loc_ne (d : Core.Reg) : loc d ≠ 7 ∧ loc d ≠ 6 ∧ loc d ≠ 12 ∧ ¬ Untouched (loc d) := by
+  revert d; decide
+
+theorem narrow_zext (v : BitVec 32) : (v.setWidth 64).setWidth 32 = v := by
+  apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_setWidth]; have := v.isLt; omega
+
+theorem Rel.e (h : Rel L t₀ s t) (q : Core.Reg) : t.e (loc q) = s.r q := by
+  rw [State.e, h.reg q, narrow_zext]
+
+/-- Writing a portable register. -/
+theorem Rel.set (h : Rel L t₀ s t) (d : Core.Reg) (v : BitVec 32) : Rel L t₀ (s.set d v) (t.set32 (loc d) v) := by
+  obtain ⟨h0, h1, h2, h3⟩ := loc_ne d
+  refine ⟨fun q => ?_, ?_, ?_, ?_, h.mem, fun r hr => ?_, h.saved⟩
+  · simp only [Core.State.set, State.set32, State.set]
+    by_cases e : q = d
+    · subst e; simp
+    · rw [ite_eq_right e, ite_eq_right fun e' => e (loc_inj e')]; exact h.reg q
+  · simp only [State.set32, State.set, Ne.symm h0, ite_false]; exact h.out
+  · simp only [State.set32, State.set, Ne.symm h1, ite_false]; exact h.src
+  · simp only [State.set32, State.set, Ne.symm h2, ite_false]; exact h.tab
+  · have : r ≠ loc d := by rintro rfl; exact h3 hr
+    simp only [State.set32, State.set, this, ite_false]; exact h.keep r hr
+
+theorem sound (L : Layout 64) (t₀ : State) :
+    lower.Sound Core.ok (ok L) (Rel L t₀) (fun _ => true) (fun _ => true) 1 := by
+  refine ⟨fun i s t _ hi h => ?_, fun c s t _ h => ?_, fun i => by cases i <;> simp [lower], fun c => by cases c <;> simp [lower]⟩
+  · cases i with
+    | li d imm => exact ⟨trivial, h.set d _⟩
+    | mov d a => exact ⟨trivial, by simp only [step, h.e]; exact h.set d _⟩
+    | addi d imm => exact ⟨trivial, by simp only [step, h.e]; exact h.set d _⟩
+    | subi d imm => exact ⟨trivial, by simp only [step, h.e]; exact h.set d _⟩
+    | add d a => exact ⟨trivial, by simp only [step, h.e]; exact h.set d _⟩
+    | sub d a => exact ⟨trivial, by simp only [step, h.e]; exact h.set d _⟩
+    | shl d k => exact ⟨trivial, by simp only [step, h.e]; exact h.set d _⟩
+    | shr d k => exact ⟨trivial, by simp only [step, h.e]; exact h.set d _⟩
+    | low d k => exact ⟨trivial, by simp only [step, h.e]; exact h.set d _⟩
+    | ldsrc d i =>
+      obtain ⟨e, hr⟩ := h.mem.load_src hi
+      simp only [lower, Isa.Block, ok, step, h.src, h.reg, zext_eq, e]
+      exact ⟨hr, h.set d _⟩
+    | ldtab d i =>
+      obtain ⟨e, hr⟩ := h.mem.load_tab hi
+      simp only [lower, Isa.Block, ok, step, h.tab, h.reg, zext_eq, e]
+      exact ⟨hr, h.set d _⟩
+    | ldw d k f =>
+      have hf := f.isLt
+      obtain ⟨e, hr⟩ := h.mem.load_out (i := 8 * (s.r k).toNat + 4 * f.val) (by simp only [Core.ok] at hi; omega)
+      simp only [lower, Isa.Block, ok, step, h.out, h.reg, index_eq, BitVec.add_assoc, ← BitVec.ofNat_add]
+      refine ⟨hr, ?_⟩
+      show Rel L t₀ (s.set d _) (State.set32 _ _ (t.mem.load32 _))
+      rw [e]; exact h.set d _
+    | stw k f v =>
+      have hf := f.isLt
+      obtain ⟨e, hr⟩ := h.mem.store32_out (i := 8 * (s.r k).toNat + 4 * f.val) (by simp only [Core.ok] at hi; omega) (s.r v)
+      simp only [lower, Isa.Block, ok, step, h.out, h.reg, h.e, index_eq, BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact ⟨hr, h.reg, h.out, h.src, h.tab, e, h.keep, h.saved⟩
+    | stb j off v =>
+      obtain ⟨e, hr⟩ := h.mem.store8_out (i := (s.r j).toNat + off.val) hi (s.r v)
+      simp only [lower, Isa.Block, ok, step, h.out, h.reg, h.e, zext_eq, BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact ⟨hr, fun q => by rw [← zext_eq]; exact h.reg q, h.out, h.src, h.tab, by rw [← zext_eq]; exact e, h.keep, h.saved⟩
+  · cases c <;> exact ⟨h, by simp only [lower, test, Core.test, h.e]⟩
+
+/-- What a caller sets up. The table is part of the routine. The return
+    address is at the top of the stack, which the output may not overlap. -/
+structure Call (L : Layout 64) (src tab : List Byte) (t : State) : Prop where
+  layout : L.Valid
+  arg_out : t.r 7 = L.out.base
+  arg_src : t.r 6 = L.src.base
+  arg_len : t.e 2 = .ofNat 32 src.length
+  table : t.table = L.tab.base
+  src_size : L.src.size = src.length
+  tab_size : L.tab.size = tab.length
+  src_mem : t.mem.Holds L.src.base src
+  tab_mem : t.mem.Holds L.tab.base tab
+  return_slot : L.args = ⟨t.r 4, 8⟩
+
+/-- rbx, rsp, rbp and r12–r15 are preserved, and so is the return address. -/
+def Saved (t u : State) : Prop :=
+  (∀ r : Reg, r = 3 ∨ r = 4 ∨ r = 5 ∨ 12 ≤ r.val → u.r r = t.r r) ∧
+  ∀ i < 8, u.mem (t.r 4 + .ofNat 64 i) = t.mem (t.r 4 + .ofNat 64 i)
+
+theorem set32_e (t : State) (d n : Reg) (v : BitVec 32) : (t.set32 d v).e n = if n = d then v else t.e n := by
+  simp only [State.e, State.set32, State.set]; split
+  · exact narrow_zext v
+  · rfl
+
+theorem routine_runs {src tab : List Byte} (h : Call L src tab t) {p : Core.P} {n : Nat}
+    {Q : (Nat → Byte) → BitVec 32 → Prop}
+    (hp : ∀ s, Core.Entry src tab L.out.size s → s.r 3 = t.e 1 →
+      Core.isa.Runs Core.ok p s n (fun u => Q u.out (u.r 2))) :
+    isa.Runs (ok L) (routine p) t (n + 17) (fun u =>
+      (∃ out, MemRel L t.mem src tab L.out.size out u.mem ∧ Q out (u.e 0)) ∧ Saved t u) := by
+  let s : Core.State := { r := fun q => t.e (loc q), src := src, tab := tab, size := L.out.size
+                          out := fun i => t.mem (L.out.base + .ofNat 64 i) }
+  have hr : Rel L t s (Isa.runBlock (M := isa) enter t) := by
+    refine ⟨fun q => ?_, ?_, ?_, ?_, ?_, fun r hr => ?_, ?_⟩
+    · match q with
+      | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 =>
+        simp +decide only [enter, Isa.runBlock, step, State.set32, State.set, State.e, ite_true, ite_false, s, loc]
+    · simpa +decide only [enter, Isa.runBlock, step, State.set32, State.set, ite_false] using h.arg_out
+    · simpa +decide only [enter, Isa.runBlock, step, State.set32, State.set, ite_false] using h.arg_src
+    · simpa +decide only [enter, Isa.runBlock, step, State.set32, State.set, ite_true] using h.table
+    · exact ⟨h.layout, h.src_size, h.tab_size, rfl, h.src_mem, h.tab_mem, fun _ _ => rfl, fun _ _ => rfl⟩
+    · rcases hr with rfl | rfl | rfl | rfl <;>
+        simp +decide only [enter, Isa.runBlock, step, State.set32, State.set, ite_false]
+    · simp +decide only [enter, Isa.runBlock, step, State.set32, State.set, ite_true, ite_false, and_self]
+  have run := (sound L t).runs (Core.runs_const (hp s ⟨rfl, rfl, rfl, h.arg_len⟩ rfl)) (all_true p) hr
+  refine Isa.Runs.mono (n := 13 + (1 * n + 4)) ?_ (by omega) (fun _ h => h)
+  refine .seq (.block (Isa.block_of_run (by simp only [enter, Isa.okBlock, ok, and_self]) ?_))
+  refine .seq (run.mono (Nat.le_refl _) ?_)
+  rintro v ⟨u, ⟨hq, h1, h2, h3⟩, hv⟩
+  have hm := hv.mem; rw [h1, h2, h3] at hm
+  obtain ⟨s1, s2, s3⟩ := hv.saved
+  refine .block ⟨trivial, trivial, trivial, trivial, ⟨u.out, hm, ?_⟩, fun r hr => ?_, fun i hi => ?_⟩
+  · have : (step (.restore 12 2) (step (.restore 5 1) (step (.restore 3 0) (step (.mov 0 (loc 2)) v)))).e 0 = v.e (loc 2) := by
+      simp +decide only [step, State.set32, State.set, State.e, ite_true, ite_false]
+      exact narrow_zext _
+    show Q u.out _
+    rw [this, hv.e]; exact hq
+  · show (step (.restore 12 2) (step (.restore 5 1) (step (.restore 3 0) (step (.mov 0 (loc 2)) v)))).r r = t.r r
+    simp only [step, State.set32, State.set, s1, s2, s3]
+    by_cases r12 : r = 12
+    · subst r12; rfl
+    by_cases r5 : r = 5
+    · subst r5; rfl
+    by_cases r3 : r = 3
+    · subst r3; rfl
+    have r0 : r ≠ 0 := by rintro rfl; revert hr; decide
+    simp only [r12, r5, r3, r0, ite_false]
+    refine hv.keep r ?_
+    revert hr r12 r5 r3; revert r; decide
+  · refine hm.same _ fun hw => ?_
+    have hf := h.layout.args_fits
+    have ha : L.args.Has (t.r 4 + BitVec.ofNat 64 i).toNat 1 := by
+      have e := addr_toNat hf (i := i) (by rw [h.return_slot]; exact hi)
+      rw [h.return_slot] at e ⊢
+      simp only at e
+      rw [e]; constructor <;> simp only <;> omega
+    rcases hw with hw | hw
+    · exact h.layout.out_args _ hw ha
+    · exact h.layout.frame_args _ hw ha
+
+/-- **The parser.** From any call that respects the layout it finishes in linear
+    time, touches only permitted memory, answers as the contract says and
+    leaves everything else as it was. -/
+theorem parse_correct {src : List Byte} {cap : Nat} (h : Call L src parseTable t) (hn : src.length ≤ maxInput)
+    (hcap : cap < 2 ^ 32) (arg_cap : t.e 1 = .ofNat 32 cap) (out_size : L.out.size = 8 * cap) :
+    isa.Runs (ok L) parse t (46 * src.length + 75) (fun u =>
+      ParseOK src cap u.mem L.out.base (u.e 0) ∧ L.Unchanged t.mem u.mem ∧ Saved t u) := by
+  unfold maxInput at hn
+  refine (routine_runs h (p := Core.parse) (Q := ParseResult src cap) fun s e e3 =>
+    Core.parse_runs (by omega) hcap ⟨e.input, e.tab, e.size.trans out_size, e.n, e3.trans arg_cap⟩).mono (by omega) ?_
+  rintro u ⟨⟨out, hm, hq⟩, hs⟩
+  exact ⟨hm.parseOK (by omega) hq, hm.same, hs⟩
+
+/-- **The string decoder.** The same, and right whenever `src` is the inside of a valid string. -/
+theorem unescape_correct {src : List Byte} (h : Call L src unescapeTable t) (hn : src.length ≤ maxInput)
+    (out_size : L.out.size = src.length) :
+    isa.Runs (ok L) unescape t (99 * src.length + 20) (fun u =>
+      UnescapeOK src u.mem L.out.base (u.e 0) ∧ L.Unchanged t.mem u.mem ∧ Saved t u) := by
+  unfold maxInput at hn
+  refine (routine_runs h (p := Core.unescape) (Q := fun out r => r = .ofNat 32 (unesc src).length ∧
+      (unesc src).length ≤ src.length ∧ BytesAt out (unesc src)) fun s e _ =>
+    Core.unescape_runs (by omega) ⟨e.input, e.tab, e.size.trans out_size, e.n⟩).mono (by omega) ?_
+  rintro u ⟨⟨out, hm, hq⟩, hs⟩
+  exact ⟨hm.unescapeOK (by omega) (by omega) hq, hm.same, hs⟩
+
+/-- The assembler can encode every instruction. -/
+theorem encodable_all : parse.all encodable encodableCond = true ∧ unescape.all encodable encodableCond = true := by decide
+
+end VJson.X86

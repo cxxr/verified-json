@@ -1,0 +1,10 @@
+.lake/
+build/
+*.o
+python/vjson/_vjson*.so
+python/build/
+*.egg-info/
+__pycache__/
+typescript/node_modules/
+typescript/dist/
+*.tgz

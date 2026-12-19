@@ -1,0 +1,55 @@
+import VJson.Wasm.Isa
+import VJson.Core.Code
+import VJson.Lower
+
+/-
+  WebAssembly routines (untrusted: proven in `Proof.lean`).
+
+    parse(tape, src, n, capacity) -> i32
+    unescape(dst, src, n) -> i32
+-/
+
+namespace VJson.Wasm
+
+/-- Where each portable register lives. Locals 0 and 1 keep the output and
+    input addresses and local 11 the table address. -/
+def loc (r : Core.Reg) : Local :=
+  match r with
+  | 0 => 4 | 1 => 2 | 2 => 5 | 3 => 3 | 4 => 6 | 5 => 7 | 6 => 8 | 7 => 9 | 8 => 10
+
+def lower : Lowering Core.isa isa where
+  instr
+    | .li d imm => [.const (loc d) imm]
+    | .mov d a => [.copy (loc d) (loc a)]
+    | .addi d imm => [.opi .add (loc d) (loc d) imm]
+    | .subi d imm => [.opi .sub (loc d) (loc d) imm]
+    | .add d a => [.op .add (loc d) (loc d) (loc a)]
+    | .sub d a => [.op .sub (loc d) (loc d) (loc a)]
+    | .shl d k => [.opi .shl (loc d) (loc d) k]
+    | .shr d k => [.opi .shr (loc d) (loc d) k]
+    | .low d k => [.opi .and (loc d) (loc d) (2 ^ k - 1)]
+    | .ldsrc d i => [.loadb (loc d) 1 (loc i)]
+    | .ldtab d i => [.loadb (loc d) 11 (loc i)]
+    | .ldw d k f => [.load (loc d) 0 (loc k) (4 * f.val)]
+    | .stw k f v => [.store 0 (loc k) (4 * f.val) (loc v)]
+    | .stb j off v => [.storeb 0 (loc j) off.val (loc v)]
+  cond
+    | .lt a b => ([], .lt (loc a) (loc b))
+    | .lti a imm => ([], .lti (loc a) imm)
+    | .eqi a imm => ([], .eqi (loc a) imm)
+
+/-- Shift counts that WebAssembly would not reduce. -/
+def shiftsFit : Core.Instr → Bool
+  | .shl _ k | .shr _ k => k < 32
+  | _ => true
+
+/-- The caller's fourth argument is only read by the parser. -/
+def routine (p : Core.P) : P := .seq (.block [.tableAt 11]) (.seq (lower.prog p) (.block [.copy 0 (loc 2)]))
+
+def parse : P := routine Core.parse
+def unescape : P := routine Core.unescape
+
+def funcs : List Func :=
+  [⟨"parse", 4, parse, parseTable⟩, ⟨"unescape", 3, unescape, unescapeTable⟩]
+
+end VJson.Wasm

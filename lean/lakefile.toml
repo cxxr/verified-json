@@ -1,0 +1,12 @@
+name = "VJson"
+defaultTargets = ["VJson", "emit"]
+
+[leanOptions]
+linter.unusedSimpArgs = false
+
+[[lean_lib]]
+name = "VJson"
+
+[[lean_exe]]
+name = "emit"
+root = "Emit"

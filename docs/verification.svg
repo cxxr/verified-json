@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="230" viewBox="0 0 880 230"
+     role="img" aria-labelledby="title desc">
+  <title id="title">How verified-json builds from one source</title>
+  <desc id="desc">A parser and a string decoder written once in Lean are translated to five targets. Lean checks the parser and every translation, and prints the results as assembly for AArch64, ARMv7, x86-64 and i686 and as a WebAssembly module.</desc>
+  <defs>
+    <clipPath id="panel"><rect width="880" height="230" rx="22"/></clipPath>
+  </defs>
+  <g clip-path="url(#panel)">
+    <rect width="880" height="230" fill="#071937"/>
+    <path d="M0 189 Q90 175 190 208 T402 211 T656 215 T880 175 V230 H0Z" fill="#113653"/>
+    <path d="M0 204 Q103 227 211 211 T427 222 T636 222 T880 198 V230 H0Z" fill="#075c68"/>
+  </g>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Source program -->
+    <g transform="translate(111 39)" stroke-width="4">
+      <rect x="5" y="6" width="91" height="68" rx="10" fill="#11858b" stroke="#11858b"/>
+      <rect width="91" height="68" rx="10" fill="#fff4db" stroke="#fff4db"/>
+      <path d="M0 17H91" stroke="#071937"/>
+      <path d="M10 8H11 M20 8H21 M30 8H31" stroke="#071937" stroke-width="5"/>
+      <path d="M29 32L17 43 29 54 M62 32L74 43 62 54 M51 29L40 57" stroke="#071937" stroke-width="6"/>
+    </g>
+    <path d="M228 91H271Q294 91 294 68V67Q294 56 310 56H347" stroke="#69f4b5" stroke-width="4"/>
+    <path d="M271 91Q294 91 294 114V139Q294 153 310 153H347" stroke="#ffbf26" stroke-width="4"/>
+    <path d="M337 46L347 56 337 66" stroke="#69f4b5" stroke-width="4"/>
+    <path d="M337 143L347 153 337 163" stroke="#ffbf26" stroke-width="4"/>
+    <circle cx="271" cy="91" r="6" fill="#fff4db"/>
+    <!-- Proof check and printed files -->
+    <g transform="translate(399 56)">
+      <circle r="29" fill="#69f4b5"/>
+      <path d="M-14 0L-4 10 15 -11" stroke="#071937" stroke-width="7"/>
+    </g>
+    <g transform="translate(399 153)" stroke="#071937" stroke-width="3">
+      <rect x="-25" y="-24" width="40" height="51" rx="6" fill="#ee9635" transform="rotate(-12)"/>
+      <rect x="-15" y="-29" width="42" height="52" rx="6" fill="#ffbf26" transform="rotate(5)"/>
+      <path d="M-5 -15L16 -13 M-6 -5L15 -3 M-7 5L6 6" stroke-width="4"/>
+    </g>
+    <path d="M74 55V71 M66 63H82 M224 26V38 M218 32H230" stroke="#ffbf26" stroke-width="4"/>
+    <circle cx="84" cy="103" r="4" stroke="#42b5bd" stroke-width="3"/>
+    <circle cx="64" cy="119" r="6" stroke="#42b5bd" stroke-width="3"/>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <g fill="#fff4db" font-size="26" font-weight="bold">
+      <text x="155" y="158" text-anchor="middle">One parser in Lean</text>
+      <text x="455" y="51">Lean checks the proofs</text>
+      <text x="455" y="148">The printer emits five targets</text>
+    </g>
+    <g fill="#cae8f4" font-size="21">
+      <text x="455" y="81">Results, memory bounds and steps</text>
+      <text x="455" y="178">AArch64 · ARMv7 · x86-64 · i686 · Wasm</text>
+    </g>
+  </g>
+</svg>

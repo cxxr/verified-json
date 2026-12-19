@@ -1,0 +1,54 @@
+#ifndef VJSON_H
+#define VJSON_H
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* One tape entry per value and per object key, in document order. start is
+   the byte offset where the value begins, so src[start] tells its kind:
+   { [ " t f n or the start of a number. For strings, numbers and literals stop
+   is the offset just past the end. For objects and arrays stop is the index
+   of the first tape entry after the last descendant. In an object, keys and
+   values alternate. */
+typedef struct {
+  uint32_t start;
+  uint32_t stop;
+} vjson_entry;
+
+/* Longest supported input in bytes. */
+#define VJSON_MAX_INPUT ((size_t)0x7ffffffe)
+
+/* Returned by both functions for a longer input, without reading it. */
+#define VJSON_TOO_LARGE INT32_MIN
+
+/* Parse strict RFC 8259 JSON in UTF-8 into a tape of at most capacity entries.
+   A capacity of n entries is always enough.
+     > 0   src is valid, and the result is the number of entries written
+     0     the tape is too short (never returned when capacity >= n)
+     < 0   src is not valid JSON, or VJSON_TOO_LARGE
+   Rejects malformed UTF-8, a byte order mark, unpaired surrogate escapes and
+   anything after the value. Accepts duplicate object keys, which the caller
+   must handle. Keep src stable and disjoint from tape throughout. On failure
+   the tape's contents are unspecified. */
+int32_t vjson_parse(vjson_entry *tape, size_t capacity, const uint8_t *src, size_t n);
+
+/* Offset at which src stopped being valid JSON, for a negative result other
+   than VJSON_TOO_LARGE. It equals n when the input ended too early. */
+static inline size_t vjson_error_offset(int32_t result) { return (size_t)(-(result + 1)); }
+
+/* Decode the inside of a JSON string, that is src[start + 1] up to
+   src[stop - 1] of an accepted string, to UTF-8. Writes at most n bytes to dst
+   and returns how many. dst must have room for n bytes and not overlap src.
+   Text the parser would not accept yields unspecified bytes, still in bounds. */
+int32_t vjson_unescape(uint8_t *dst, const uint8_t *src, size_t n);
+
+/* Name of the implementation in use. */
+const char *vjson_impl(void);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

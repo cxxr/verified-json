@@ -1,0 +1,140 @@
+import gc
+import json
+import random
+import sys
+import tracemalloc
+import unittest
+
+import vjson
+
+REJECTED = [
+    b"", b" ", b"nul", b"NaN", b"Infinity", b"-Infinity", b"01", b"1.", b".5", b"+1", b"[1,]", b"[,1]", b'{"a":1,}', b"{a:1}",
+    b"{'a':1}", b"[1 2]", b"[1}", b'{"a":1]', b'"\n"', b'"\\x"', b'"\\u12"', b'"\\ud800"', b'"\\udc00"', b'"\\ud800\\u0041"',
+    b'"\xc0\x80"', b'"\xed\xa0\x80"', b'"\xf4\x90\x80\x80"', b'"\xff"', b"\xef\xbb\xbf{}", b"1 2", b"[1]//", b"1\0",
+]
+
+
+def random_value(rng, depth):
+    kind = rng.randrange(8 if depth else 5)
+    if kind == 0:
+        return rng.choice([None, True, False])
+    if kind == 1:
+        return rng.randrange(-(10**rng.randrange(1, 40)), 10**20)
+    if kind == 2:
+        return rng.uniform(-1e6, 1e6) * 10.0 ** rng.randrange(-200, 200)
+    if kind < 5:
+        return "".join(rng.choice(["a", '"', "\\", "/", "\n", "\x00", "é", "€", "😀", "\ufeff", "\x7f"]) for _ in range(rng.randrange(8)))
+    if kind < 7:
+        return [random_value(rng, depth - 1) for _ in range(rng.randrange(5))]
+    return {str(random_value(rng, 0)): random_value(rng, depth - 1) for _ in range(rng.randrange(5))}
+
+
+class LoadsTest(unittest.TestCase):
+    def test_values(self):
+        self.assertEqual(vjson.loads('[1, -0, 2.5, 1e2, "a", null, true, false, {}, []]'), [1, 0, 2.5, 100.0, "a", None, True, False, {}, []])
+        self.assertIs(type(vjson.loads("1")), int)
+        self.assertIs(type(vjson.loads("1e0")), float)
+        self.assertEqual(vjson.loads(b'{"a": {"b": [1]}, "\\u0063": "\\ud83d\\ude00"}'), {"a": {"b": [1]}, "c": "😀"})
+        self.assertEqual(list(vjson.loads('{"b":1,"a":2}')), ["b", "a"])
+
+    def test_rejects(self):
+        for text in REJECTED:
+            with self.subTest(text=text), self.assertRaises(vjson.Error):
+                vjson.loads(text)
+
+    def test_error(self):
+        self.assertTrue(issubclass(vjson.Error, ValueError))
+        self.assertIsNone(vjson.Error.offset)
+        for text, offset, message in [("[1,]", 3, "invalid"), ("[1", 2, "unexpected end"), ('["é",]', 6, "invalid")]:
+            with self.subTest(text=text), self.assertRaisesRegex(vjson.Error, message) as caught:
+                vjson.loads(text)
+            self.assertEqual(caught.exception.offset, offset)
+
+    def test_duplicate_keys(self):
+        for text, offset in [('{"a":1,"a":2}', 7), ('{"a":1,"\\u0061":2}', 7), ('[{"x":{"k":1,"j":2,"k":[]}}]', 19), ('{"":0,"":0}', 6)]:
+            with self.subTest(text=text), self.assertRaisesRegex(vjson.Error, "duplicate") as caught:
+                vjson.loads(text)
+            self.assertEqual(caught.exception.offset, offset)
+        self.assertEqual(vjson.loads('[{"a":1},{"a":2}]'), [{"a": 1}, {"a": 2}])
+
+    def test_numbers(self):
+        self.assertEqual(vjson.loads("123456789012345678901234567890"), 123456789012345678901234567890)
+        self.assertEqual(vjson.loads("1e-999"), 0.0)
+        for text in ["1e999", "-1e999", "[1, 1e400]"]:
+            with self.subTest(text=text), self.assertRaisesRegex(vjson.Error, "out of range"):
+                vjson.loads(text)
+        with self.assertRaisesRegex(vjson.Error, "too many digits"):
+            vjson.loads("9" * (sys.get_int_max_str_digits() + 1))
+        seen = []
+        vjson.loads("[1, 2.50, -3e4]", parse_int=lambda s: seen.append(("int", s)), parse_float=lambda s: seen.append(("float", s)))
+        self.assertEqual(seen, [("int", "1"), ("float", "2.50"), ("float", "-3e4")])
+
+    def test_input_types(self):
+        for data in ["[1]", b"[1]", bytearray(b"[1]"), memoryview(b"[1]"), memoryview(b"x[1]x")[1:4]]:
+            self.assertEqual(vjson.loads(data), [1])
+        for data in [None, 1, ["[1]"]]:
+            with self.assertRaises(TypeError):
+                vjson.loads(data)
+        with self.assertRaises(vjson.Error):
+            vjson.loads('"\ud800"')
+
+    def test_hook_cannot_change_input(self):
+        data = bytearray(b'[1, "abc", "def"]')
+
+        def hook(text):
+            data[:] = b"\xff" * len(data)
+            return int(text)
+
+        self.assertEqual(vjson.loads(data, parse_int=hook), [1, "abc", "def"])
+
+    def test_hook_errors_propagate(self):
+        def hook(text):
+            raise KeyError(text)
+
+        with self.assertRaises(KeyError):
+            vjson.loads('{"a":[{"b":[1]}]}', parse_int=hook)
+
+    def test_matches_json(self):
+        rng = random.Random(1)
+        for _ in range(3000):
+            value = random_value(rng, 5)
+            for text in [json.dumps(value), json.dumps(value, ensure_ascii=False), json.dumps(value, indent=1).encode()]:
+                self.assertEqual(vjson.loads(text), json.loads(text))
+
+    def test_nesting(self):
+        # About as deep as CPython can free without trouble on every version.
+        depth = 100_000
+        value = vjson.loads("[" * depth + "]" * depth)
+        for _ in range(depth - 1):
+            value = value[0]
+        self.assertEqual(value, [])
+        for text in ["[" * depth, "[" * depth + "]" * (depth - 1) + "}", '{"a":' * depth + "1" + "}" * (depth - 1) + "]"]:
+            with self.assertRaises(vjson.Error):
+                vjson.loads(text)
+
+    def test_no_leaks(self):
+        def work():
+            vjson.loads('[{"a":[1,2.5,"\\n",{}]}]')
+            for text in ['[{"a":[1,{"b":2,"b":3}]}]', '[[["x",1e999]]]', "[[[", '"\ud800"']:
+                try:
+                    vjson.loads(text)
+                except vjson.Error:
+                    pass
+
+        work()
+        gc.collect()
+        tracemalloc.start()
+        before = tracemalloc.get_traced_memory()[0]
+        for _ in range(2000):
+            work()
+        gc.collect()
+        grown = tracemalloc.get_traced_memory()[0] - before
+        tracemalloc.stop()
+        self.assertLess(grown, 20_000)
+
+    def test_impl(self):
+        self.assertIn(vjson.impl(), {"aarch64", "x86_64", "armv7", "i686"})
+
+
+if __name__ == "__main__":
+    unittest.main()

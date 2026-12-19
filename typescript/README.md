@@ -1,0 +1,40 @@
+# vjson for TypeScript
+
+The verified JSON parser in this repository, compiled to WebAssembly. No
+dependencies and no native code.
+
+```ts
+import { parse, VJsonError } from "vjson";
+
+parse('[1, 2.5, "a", null, {"b": true}]'); // from a string
+parse(new Uint8Array(await request.arrayBuffer())); // or from UTF-8 bytes
+parse("[9007199254740993]", { number: BigInt }); // [ 9007199254740993n ]
+
+try {
+  parse("[1,]");
+} catch (error) {
+  if (error instanceof VJsonError) console.log(error.offset); // 3
+}
+```
+
+`parse` throws `VJsonError`, a subclass of `SyntaxError`, on
+
+- anything RFC 8259 does not allow
+- malformed UTF-8, a byte order mark and unpaired surrogates, including
+  escapes such as `"\ud800"`, which `JSON.parse` accepts
+- duplicate keys in an object, where `JSON.parse` keeps the last
+- numbers too large for a double, which `JSON.parse` turns into `Infinity`
+
+`offset` is an index into a string input, or a byte offset into byte input.
+A `"__proto__"` key becomes an ordinary property and never changes a prototype.
+
+By default numbers are converted with `Number`, so integers above 2^53 are
+rounded, as with `JSON.parse`. The `number` option receives the exact text.
+
+It is slower than the engine's built-in `JSON.parse`, by about 2 to 10 times in
+[our measurements](../IMPLEMENTATION.md#performance). It is meant for input
+you do not trust. In browsers, a Content Security Policy must allow
+`'wasm-unsafe-eval'`.
+
+The package needs an ES2024 runtime such as Node 20. From the repository
+root, `make ts-test` runs the tests with Node 22.18 or later.

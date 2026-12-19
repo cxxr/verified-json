@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vjson"
+version = "0.1.0"
+description = "Strict RFC 8259 JSON with a Lean-verified parser"
+readme = "python/README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+
+[tool.setuptools]
+packages = ["vjson"]
+package-dir = { "" = "python" }

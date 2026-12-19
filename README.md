@@ -1,0 +1,150 @@
+<h1 align="center">verified-json</h1>
+
+<p align="center">
+  Strict JSON for C, Go, Python and TypeScript. The parser's machine code has proofs checked by Lean 4.
+</p>
+
+Every input is either a valid JSON document or an error, on every path. The
+parser accepts exactly RFC 8259 in well-formed UTF-8. It rejects trailing
+commas, `NaN`, leading zeros, comments, a byte order mark, half of a surrogate
+pair and anything after the value. The language packages also reject
+duplicate object keys, such as `{"admin":false,"admin":true}`, which other
+parsers silently resolve in different ways.
+
+The idea came from [CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability).
+V8 built objects while it parsed, and some errors in nested input returned
+without undoing that work in order, which corrupted memory. Here the parser
+only fills in a flat index of the input, called a tape. It allocates nothing,
+does not recurse, and is proven to stay in bounds on malformed input too.
+Objects are built from the tape afterwards, so malformed input never reaches
+that code.
+
+## Try it
+
+Run the examples from the repository root on AArch64 or x86-64 Linux or macOS.
+The generated code ships with the source, so you can build without Lean.
+Native builds don't support Windows yet, but the TypeScript package runs
+anywhere WebAssembly does. For ARMv7 and i686, see the [32-bit build instructions](IMPLEMENTATION.md#selecting-a-target).
+
+### Python
+
+In a CPython 3.10+ virtual environment, run `python3 -m pip install .`.
+
+```python
+import vjson
+
+vjson.loads('{"name": "seal", "tags": [1, 2.5]}')  # {'name': 'seal', 'tags': [1, 2.5]}
+vjson.loads(b'[1,]')        # vjson.Error: invalid JSON at byte 3
+vjson.loads('{"a":1,"a":2}')  # vjson.Error: duplicate object key at byte 7
+```
+
+See the [Python API](python/README.md).
+
+<details>
+<summary><strong>TypeScript</strong> · Node, browsers and bundlers</summary>
+
+The package runs the parser as WebAssembly. Save this as `seal.ts` and run it
+with `node seal.ts` on Node 22.18 or later.
+
+```ts
+import { parse } from "./typescript/src/index.ts";
+
+console.log(parse('{"name": "seal", "tags": [1, 2.5]}'));
+console.log(parse("[12345678901234567890]", { number: BigInt })); // [ 12345678901234567890n ]
+```
+
+See the [TypeScript API](typescript/README.md).
+
+</details>
+
+<details>
+<summary><strong>Go</strong> · Parse into Go values</summary>
+
+Save this as `seal.go`. The [Go package](go/vjson.go) uses cgo and Go 1.22+.
+
+```go
+package main
+
+import (
+    "fmt"
+
+    vjson "github.com/plaid/verified-json/go"
+)
+
+func main() {
+    v, err := vjson.ParseString(`{"name": "seal", "tags": [1, 2.5]}`)
+    if err != nil {
+        panic(err)
+    }
+    fmt.Println(v) // map[name:seal tags:[1 2.5]]
+}
+```
+
+```sh
+(cd go && go run ../seal.go)
+```
+
+</details>
+
+<details>
+<summary><strong>C</strong> · Read the tape directly</summary>
+
+Save this as `seal.c`. See the [buffer contract](IMPLEMENTATION.md#buffer-contract).
+
+```c
+#include <stdio.h>
+#include <string.h>
+#include "vjson.h"
+
+int main(void) {
+    const char *src = "{\"name\": \"seal\", \"tags\": [1, 2.5]}";
+    vjson_entry tape[16];
+    int32_t n = vjson_parse(tape, 16, (const uint8_t *)src, strlen(src));
+    if (n < 0) {
+        fprintf(stderr, "invalid JSON at byte %zu\n", vjson_error_offset(n));
+        return 1;
+    }
+    for (int32_t i = 0; i < n; i++)
+        printf("%c starts at byte %u\n", src[tape[i].start], tape[i].start);
+}
+```
+
+```sh
+make
+arch=$(uname -m | sed 's/arm64/aarch64/')
+cc -Iinclude seal.c "build/$arch/libvjson.a" -o seal
+./seal
+```
+
+C callers have to check for duplicate keys and convert numbers themselves.
+
+</details>
+
+## What Lean checks
+
+![One parser written in Lean is proven correct, translated to AArch64, ARMv7, x86-64, i686 and WebAssembly with a proof for each, and printed.](docs/verification.svg)
+
+For every input just under 2 GiB or shorter, on each of the five targets, Lean
+checks that the parser
+
+- accepts exactly the documents in the [specification](lean/VJson/Spec.lean)
+  and returns the tape the specification gives them, or reports that the
+  caller's tape is too short
+- checks out every memory access before it happens, on valid and invalid input
+- finishes within a number of instructions proportional to the input length
+- leaves all other memory and the caller's registers as they were
+
+The decoder for string escapes has the same guarantees. Its text is right for
+every string the parser accepts, and it stays in bounds on anything else.
+
+The proofs stop at the instruction model. The printers, toolchain, C entry
+points and the code that builds objects in each language are tested, not
+proven. Unlike [verified-base64](https://github.com/plaid/verified-base64),
+the running time depends on the input's contents, so don't use this parser
+where timing must not reveal a secret.
+
+Run `make test` for native tests. With Lean installed through `elan`, run
+`make check-asm` to check the proofs and compare the generated code with
+the checked-in files.
+
+**[Implementation guide](IMPLEMENTATION.md)** · [Target support](IMPLEMENTATION.md#target-guide) · [Tests](IMPLEMENTATION.md#building-and-testing) · [Benchmarks](IMPLEMENTATION.md#performance) · [MIT license](LICENSE)
