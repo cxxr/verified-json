@@ -137,4 +137,18 @@ theorem document_or_stops (src : List Byte) : (∃ t, Document src t) ∨ ∃ of
   · obtain ⟨i, hi⟩ := full_exact h hs
     have := hi.short; omega
 
+/-- No offset on the tape is cut short by storing it in 32 bits. -/
+theorem Document.fits {src : List Byte} {t : List Entry} (d : Document src t) (hn : src.length ≤ maxInput) : ∀ e ∈ t, e.start < 2 ^ 31 ∧ e.stop < 2 ^ 31 := by
+  unfold maxInput at hn
+  intro e he
+  obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem he
+  have w := d.wellFormed
+  have hl := d.length_le
+  have at_ : ∀ {i c}, src[i]? = some c → i < src.length := fun e => (List.getElem?_eq_some_iff.mp e).1
+  cases w.entries j t[j] (List.getElem?_eq_getElem hj) with
+  | box a _ h => refine ⟨?_, by omega⟩; rcases a with a | a <;> (have := at_ a; omega)
+  | string a _ h _ => have := at_ a; omega
+  | literal a _ h _ => rcases a with a | a | a <;> (have := at_ a; omega)
+  | number a _ h _ => rcases a with a | ⟨_, a, _⟩ <;> (have := at_ a; omega)
+
 end VJson

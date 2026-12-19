@@ -1,3 +1,5 @@
+//go:build !arm || arm.7
+
 // Package vjson parses strict RFC 8259 JSON with a parser verified in Lean.
 //
 // The proofs cover the machine code that validates the input and records
@@ -23,6 +25,11 @@ import (
 	"unsafe"
 )
 
+// MaxDepth is how deeply arrays and objects may be nested, as in encoding/json.
+// The parser itself needs no limit. But Go cannot recover from a stack
+// overflow, so printing or comparing a deeper value could end the program.
+const MaxDepth = 10000
+
 // Error describes input that is not strict JSON.
 type Error struct {
 	Offset int // byte offset into the input
@@ -36,8 +43,13 @@ type entry struct{ start, stop uint32 }
 
 // Parse returns the value of a JSON document: nil, bool, string, json.Number,
 // []any or map[string]any. Numbers keep their exact text, so converting one
-// can fail, for example when it does not fit a float64. Malformed input and
-// duplicate object keys return an *Error.
+// can fail, for example when it does not fit a float64. Malformed input,
+// duplicate object keys and nesting deeper than MaxDepth return an *Error.
+//
+// Keys that differ in case or Unicode normalization are different keys. When
+// encoding/json fills a struct it ignores case, so {"admin":false,"Admin":true}
+// passes here and sets a field named Admin to true there. Check the struct that
+// you will use, not a map that was parsed separately.
 func Parse(src []byte) (any, error) {
 	if uint64(len(src)) > C.VJSON_MAX_INPUT {
 		return nil, &Error{0, "input is too large"}
@@ -59,7 +71,7 @@ func Parse(src []byte) (any, error) {
 		}
 		return nil, &Error{at, "invalid JSON"}
 	}
-	return build(src, tape[:n]), nil
+	return build(src, tape[:n])
 }
 
 // ParseString is Parse for a string.
@@ -102,7 +114,7 @@ type open struct {
 
 // build walks the tape once. Nesting lives in a slice, not on the call stack.
 // The parser has already rejected objects that repeat a key.
-func build(src []byte, tape []entry) any {
+func build(src []byte, tape []entry) (any, error) {
 	stack := make([]open, 0, 16)
 	// A finished array is stored into its parent when it closes, because
 	// append may move it while it grows.
@@ -131,7 +143,7 @@ func build(src []byte, tape []entry) any {
 			finish(v)
 		}
 		if i == len(tape) {
-			return last
+			return last, nil
 		}
 		e := tape[i]
 		if len(stack) > 0 {
@@ -140,8 +152,12 @@ func build(src []byte, tape []entry) any {
 				continue
 			}
 		}
+		kind := src[e.start]
+		if (kind == '{' || kind == '[') && len(stack) == MaxDepth {
+			return nil, &Error{int(e.start), "nested too deeply"}
+		}
 		var v any
-		switch src[e.start] {
+		switch kind {
 		case '{':
 			stack = append(stack, open{object: map[string]any{}, end: int(e.stop)})
 			continue

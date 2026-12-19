@@ -98,16 +98,20 @@ def ok (L : Layout 32) : Instr → State → Prop
   | .strb _ n off, s => L.CanWrite (s.r n + .ofNat 32 off).toNat 1
   | _, _ => True
 
-/-- sp, lr and pc may not even be named, because reading or writing them does
-    more than the model says, and d8–d15 may not be written. -/
+/-- sp, lr and pc may not be named, because reading or writing them does more
+    than the model says, and neither may the callee-saved d8–d15. -/
 def confined : Instr → Bool
   | .movi d _ | .adr d => d.val < 13
   | .mov d n | .addi d n _ | .subi d n _ | .lsl d n _ | .lsr d n _ | .low d n _ | .ldr d n _ | .str d n _ | .strb d n _ => d.val < 13 && n.val < 13
   | .add d n m | .sub d n m | .lea d n m _ | .ldrb d n m => d.val < 13 && n.val < 13 && m.val < 13
   | .save d n m => d.val < 8 && n.val < 13 && m.val < 13
-  | .restore n m _ => n.val < 13 && m.val < 13
+  | .restore n m d => n.val < 13 && m.val < 13 && d.val < 8
   | .park d _ n => d.val < 8 && n.val < 13
-  | .fetch n _ _ => n.val < 13
+  | .fetch n d _ => n.val < 13 && d.val < 8
+
+def confinedCond : Cond → Bool
+  | .lt n m => n.val < 13 && m.val < 13
+  | .lti n _ | .eqi n _ => n.val < 13
 
 /-- What every single step of a routine has to respect. -/
 def safe (L : Layout 32) (i : Instr) (s : State) : Prop := ok L i s ∧ confined i = true

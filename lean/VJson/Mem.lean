@@ -49,13 +49,15 @@ structure Layout (w : Nat) where
   frame : Region w := ⟨0, 0⟩
   /-- whether the output may also be read back -/
   readOut : Bool := true
-  /-- whether every access must be at a multiple of its own size -/
+  /-- whether every access to a word must be at a multiple of 4 -/
   aligned : Bool := false
 
+/-- The `k` bytes at address `a` may be loaded together by an instruction that does not care where they start. -/
+def Layout.Readable (L : Layout w) (a k : Nat) : Prop :=
+  L.src.Has a k ∨ (L.readOut = true ∧ L.out.Has a k) ∨ L.tab.Has a k ∨ L.args.Has a k ∨ L.frame.Has a k
+
 /-- The `k` bytes at address `a` may be loaded together. -/
-def Layout.CanRead (L : Layout w) (a k : Nat) : Prop :=
-  (L.aligned = true → k ∣ a) ∧
-  (L.src.Has a k ∨ (L.readOut = true ∧ L.out.Has a k) ∨ L.tab.Has a k ∨ L.args.Has a k ∨ L.frame.Has a k)
+def Layout.CanRead (L : Layout w) (a k : Nat) : Prop := (L.aligned = true → k ∣ a) ∧ L.Readable a k
 
 /-- The `k` bytes at address `a` may be stored together. -/
 def Layout.CanWrite (L : Layout w) (a k : Nat) : Prop :=
@@ -87,6 +89,13 @@ def Mem.Holds (m : Mem w) (a : BitVec w) (l : List Byte) : Prop := ∀ i b, l[i]
 
 /-- Memory outside the writable regions is untouched. -/
 def Layout.Unchanged (L : Layout w) (m m' : Mem w) : Prop := ∀ a, ¬ L.CanWrite a.toNat 1 → m' a = m a
+
+/-- What something else may write to while a routine runs: the input, except where it overlaps the
+    lookup table, the arguments or the return address, which belong to the program and the call. -/
+def Layout.Shared (L : Layout w) (a : BitVec w) : Prop := L.src.Has a.toNat 1 ∧ ¬ L.tab.Has a.toNat 1 ∧ ¬ L.args.Has a.toNat 1 ∧ ¬ L.ret.Has a.toNat 1
+
+/-- `m'` is `m` after something else wrote to the input. -/
+def Layout.InputChanged (L : Layout w) (m m' : Mem w) : Prop := ∀ a, ¬ L.Shared a → m' a = m a
 
 /-- So any region that does not overlap them is intact. -/
 theorem Layout.Unchanged.region {L : Layout w} {m m' : Mem w} (h : L.Unchanged m m') {r : Region w} (ho : L.out.Disjoint r)

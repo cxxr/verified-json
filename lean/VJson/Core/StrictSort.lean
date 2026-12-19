@@ -75,7 +75,7 @@ theorem Env.same {R V o} {s u : State} (h : Env src cap s) (k : Same R V o s u) 
 theorem compareEntries_runs (hn : src.length < 2 ^ 31) (hcap : cap < 2 ^ 32) (h : Env src cap s) {ia ib : Nat} {a b : Entry}
     (ha : s.r 6 = .ofNat 32 ia) (hb : s.r 4 = .ofNat 32 ib) (la : EntryAt s.out ia a) (lb : EntryAt s.out ib b) (ia' : ia < cap) (ib' : ib < cap)
     (ka : KeyOK src a) (kb : KeyOK src b) :
-    isa.Runs ok compareEntries s (48 * min a.len b.len + 167) (fun u => Verdict (pts src a) (pts src b) u ∧
+    isa.Runs ok compareEntries s (54 * min a.len b.len + 191) (fun u => Verdict (pts src a) (pts src b) u ∧
       u.r 8 = s.r 8 ∧ u.v = s.v ∧ u.out = s.out ∧ Env src cap u) := by
   obtain ⟨⟨ra, ea⟩, na⟩ := ka.slice
   obtain ⟨⟨rb, eb⟩, nb⟩ := kb.slice
@@ -86,7 +86,7 @@ theorem compareEntries_runs (hn : src.length < 2 ^ 31) (hcap : cap < 2 ^ 32) (h 
     rw [ofNat_sub (by omega)]; congr 1; unfold Entry.len; omega
   have sb : BitVec.ofNat 32 b.stop - BitVec.ofNat 32 1 = .ofNat 32 (b.start + 1 + b.len) := by
     rw [ofNat_sub (by omega)]; congr 1; unfold Entry.len; omega
-  have main : isa.Runs ok compareEntries s (8 + (48 * min a.len b.len + 159)) (Verdict (pts src a) (pts src b)) := by
+  have main : isa.Runs ok compareEntries s (8 + (54 * min a.len b.len + 183)) (Verdict (pts src a) (pts src b)) := by
     refine .seq (.block ?_)
     simp +decide only [Isa.Block, step, State.set, ok, h.size, ha, hb, a1, b1, true_and, ite_true, Fin.isValue, Fin.reduceEq, reduceIte,
       Fin.val_zero, Fin.val_one, Nat.mul_zero, Nat.mul_one, Nat.add_zero, la.1, la.2, lb.1, lb.2, sa, sb, ← BitVec.ofNat_add]
@@ -129,11 +129,11 @@ theorem choose_runs (hn : src.length < 2 ^ 31) (hcap : cap < 2 ^ 32) (h : Env sr
     (ra : s.r 6 = .ofNat 32 ia) (rb : s.r 4 = .ofNat 32 ib)
     (va : s.v vPI = .ofNat 32 ia) (vb : s.v vPR = .ofNat 32 ib) (vd : s.v vPD = .ofNat 32 d) (la : EntryAt s.out ia a) (lb : EntryAt s.out ib b)
     (ia' : ia < cap) (ib' : ib < cap) (id : d < cap) (ka : KeyOK src a) (kb : KeyOK src b) :
-    isa.Runs ok choose s (48 * min a.len b.len + 185) (fun u => if keyLe src a b then Took vPI ia d a s u else Took vPR ib d b s u) := by
+    isa.Runs ok choose s (54 * min a.len b.len + 209) (fun u => if keyLe src a b then Took vPI ia d a s u else Took vPR ib d b s u) := by
   have a1 := toNat_ofNat (show ia < 2 ^ 32 by omega); have b1 := toNat_ofNat (show ib < 2 ^ 32 by omega)
   have as : a.start < 2 ^ 31 := by have := ka.1; have := ka.2.1; omega
   have bs : b.start < 2 ^ 31 := by have := kb.1; have := kb.2.1; omega
-  refine Isa.Runs.mono (n := (48 * min a.len b.len + 167) + (2 + (5 + 11))) ?_ (by omega) fun _ h => h
+  refine Isa.Runs.mono (n := (54 * min a.len b.len + 191) + (2 + (5 + 11))) ?_ (by omega) fun _ h => h
   refine .seq ((compareEntries_runs hn hcap h ra rb la lb ia' ib' ka kb).mono (Nat.le_refl _) ?_)
   rintro u ⟨hv, u8, uv, uo, ue⟩
   refine .seq ((differ_runs u).mono (Nat.le_refl _) ?_)
@@ -223,9 +223,9 @@ theorem mergeHead_runs (h : Merging src cap w pend pi pr pd l r s) (h1 : pi + l.
   rintro u ⟨⟨a, b⟩, k⟩; exact ⟨a, b, k⟩
 
 /-- An upper bound on the work one key causes in one pass. -/
-def cost (l : List Entry) : Nat := (l.map fun e => 48 * e.len + 202).sum
+def cost (l : List Entry) : Nat := (l.map fun e => 54 * e.len + 226).sum
 
-theorem cost_cons (e : Entry) (l : List Entry) : cost (e :: l) = 48 * e.len + 202 + cost l := by simp [cost]
+theorem cost_cons (e : Entry) (l : List Entry) : cost (e :: l) = 54 * e.len + 226 + cost l := by simp [cost]
 theorem cost_nil : cost [] = 0 := rfl
 theorem cost_append (l l' : List Entry) : cost (l ++ l') = cost l + cost l' := by simp [cost]
 theorem cost_perm {l l' : List Entry} (h : l.Perm l') : cost l = cost l' := (h.map _).sum_nat
@@ -270,9 +270,9 @@ theorem mergeStep_runs (hn : src.length < 2 ^ 31) (hcap : cap < 2 ^ 31) {w pend 
     (h1 : s.r 1 = .ofNat 32 (pi + l.length + (pr + r.length)))
     (hl : ∀ e ∈ l, KeyOK src e) (hr : ∀ e ∈ r, KeyOK src e) (hne : 0 < l.length + r.length) :
     ∃ e l' r' pi' pr', l.merge r (keyLe src) = e :: l'.merge r' (keyLe src) ∧ (∀ x ∈ l', x ∈ l) ∧ (∀ x ∈ r', x ∈ r) ∧
-      l'.length + r'.length + 1 = l.length + r.length ∧ cost l' + cost r' + (48 * e.len + 202) = cost l + cost r ∧
+      l'.length + r'.length + 1 = l.length + r.length ∧ cost l' + cost r' + (54 * e.len + 226) = cost l + cost r ∧
       pi ≤ pi' ∧ pr ≤ pr' ∧ pi' + l'.length = pi + l.length ∧ pr' + r'.length = pr + r.length ∧
-      isa.Runs ok mergeStep s (48 * e.len + 201) (fun u => Merging src cap w pend pi' pr' (pd + 1) l' r' u ∧ u.out = put s.out pd e ∧
+      isa.Runs ok mergeStep s (54 * e.len + 225) (fun u => Merging src cap w pend pi' pr' (pd + 1) l' r' u ∧ u.out = put s.out pd e ∧
         u.r 0 = .ofNat 32 (pi' + pr') ∧ u.r 1 = .ofNat 32 (pi' + l'.length + (pr' + r'.length))) := by
   obtain ⟨⟨lo, m1, m2, m3⟩, m4, m5⟩ := id rm
   have hstop := h.stop
@@ -284,10 +284,10 @@ theorem mergeStep_runs (hn : src.length < 2 ^ 31) (hcap : cap < 2 ^ 31) {w pend 
     simp +decide only [Isa.Block, step, State.set, ok, true_and, Fin.isValue, Fin.reduceEq, reduceIte, h1, h.mid, h.vpi, h.vpr, and_true]
     rw [ofNat_sub (by omega)]; congr 1; omega
   -- what is left after moving the entry `e`
-  have finish : ∀ {pick : P} {n : Nat} {e : Entry} {l' r' : List Entry} {pi' pr' : Nat}, pi' + l'.length = pi + l.length → pr' + r'.length = pr + r.length → n ≤ 48 * e.len + 187 →
+  have finish : ∀ {pick : P} {n : Nat} {e : Entry} {l' r' : List Entry} {pi' pr' : Nat}, pi' + l'.length = pi + l.length → pr' + r'.length = pr + r.length → n ≤ 54 * e.len + 211 →
       (∀ u, Merging src cap w pend pi pr pd l r u → u.r 5 = .ofNat 32 (pr + r.length) → u.r 6 = .ofNat 32 pi → u.r 4 = .ofNat 32 pr →
         isa.Runs ok pick u n (fun v => Merging src cap w pend pi' pr' (pd + 1) l' r' v ∧ v.out = put u.out pd e)) →
-      isa.Runs ok (seqs [.block [mov 5 1, sub 5 MID, ldv 6 vPI, ldv 4 vPR], pick, mergeHead]) s (48 * e.len + 201) (fun u =>
+      isa.Runs ok (seqs [.block [mov 5 1, sub 5 MID, ldv 6 vPI, ldv 4 vPR], pick, mergeHead]) s (54 * e.len + 225) (fun u =>
         Merging src cap w pend pi' pr' (pd + 1) l' r' u ∧ u.out = put s.out pd e ∧ u.r 0 = .ofNat 32 (pi' + pr') ∧
         u.r 1 = .ofNat 32 (pi' + l'.length + (pr' + r'.length))) := by
     intro pick n e l' r' pi' pr' e1 e2 hn hp
@@ -329,21 +329,21 @@ theorem mergeStep_runs (hn : src.length < 2 ^ 31) (hcap : cap < 2 ^ 31) {w pend 
       have hm' := hm
       simp only [List.length_cons] at m3 m5 hm' hstop
       have pick : ∀ u, Merging src cap w pend pi pr pd (a :: l) (b :: r) u → u.r 5 = .ofNat 32 (pr + (b :: r).length) → u.r 6 = .ofNat 32 pi → u.r 4 = .ofNat 32 pr →
-          isa.Runs ok (.ite (.lt 6 MID) (.ite (.lt 4 5) choose (take vPI)) (take vPR)) u (48 * min a.len b.len + 187)
+          isa.Runs ok (.ite (.lt 6 MID) (.ite (.lt 4 5) choose (take vPI)) (take vPR)) u (54 * min a.len b.len + 211)
             (fun v => if keyLe src a b then Took vPI pi pd a u v else Took vPR pr pd b u v) := by
         intro u hu h5 h6 h4
-        refine .iteT (by rw [leftTest u hu h6]; simp) (n := 48 * min a.len b.len + 186) (.iteT (by rw [rightTest u h5 h4]; simp) (n := 48 * min a.len b.len + 185) ?_)
+        refine .iteT (by rw [leftTest u hu h6]; simp) (n := 54 * min a.len b.len + 210) (.iteT (by rw [rightTest u h5 h4]; simp) (n := 54 * min a.len b.len + 209) ?_)
         exact choose_runs hn (by omega) hu.env h6 h4 hu.vpi hu.vpr hu.vpd (listAt_cons.mp hu.left).1 (listAt_cons.mp hu.right).1 (by omega) (by omega) (by omega)
           (hl a (by simp)) (hr b (by simp))
       by_cases hk : keyLe src a b = true
       · simp only [hk, ite_true] at pick
         refine ⟨a, l, b :: r, pi + 1, pr, List.cons_merge_cons_pos _ _ _ hk, fun x hx => List.mem_cons_of_mem _ hx, fun _ h => h, by simp; omega,
-          by rw [cost_cons a]; omega, by omega, Nat.le_refl _, by simp; omega, rfl, finish (n := 48 * min a.len b.len + 187) (by simp; omega) rfl (by omega) ?_⟩
+          by rw [cost_cons a]; omega, by omega, Nat.le_refl _, by simp; omega, rfl, finish (n := 54 * min a.len b.len + 211) (by simp; omega) rfl (by omega) ?_⟩
         intro u hu h5 h6 h4
         exact (pick u hu h5 h6 h4).mono (Nat.le_refl _) fun v hv => ⟨hu.tookLeft rm hm hv, hv.out⟩
       · simp only [hk, ite_false] at pick
         refine ⟨b, a :: l, r, pi, pr + 1, List.cons_merge_cons_neg _ _ _ hk, fun _ h => h, fun x hx => List.mem_cons_of_mem _ hx, by simp; omega,
-          by rw [cost_cons b]; omega, Nat.le_refl _, by omega, rfl, by simp; omega, finish (n := 48 * min a.len b.len + 187) rfl (by simp; omega) (by omega) ?_⟩
+          by rw [cost_cons b]; omega, Nat.le_refl _, by omega, rfl, by simp; omega, finish (n := 54 * min a.len b.len + 211) rfl (by simp; omega) (by omega) ?_⟩
         intro u hu h5 h6 h4
         exact (pick u hu h5 h6 h4).mono (Nat.le_refl _) fun v hv => ⟨hu.tookRight rm hm hv, hv.out⟩
 
@@ -372,7 +372,7 @@ theorem mergeLoop_runs (hn : src.length < 2 ^ 31) (hcap : cap < 2 ^ 31) {w pend 
     obtain ⟨⟨lo, m1, m2, m3⟩, m4, m5⟩ := id rm
     have hs := h.stop
     obtain ⟨a, l', r', pi', pr', e1, el, er, e2, e3, e4, e5, e6, e7, run⟩ := mergeStep_runs hn hcap h (e ▸ rm) hw hm h1 hl hr (by omega)
-    refine Isa.Runs.mono (n := (48 * a.len + 201) + (cost l' + cost r' + 1) + 1) ?_ (by omega) fun _ h => h
+    refine Isa.Runs.mono (n := (54 * a.len + 225) + (cost l' + cost r' + 1) + 1) ?_ (by omega) fun _ h => h
     refine .whileT (by rw [test_lt h0 h1 (by omega) (by omega), decide_eq_true_eq]; omega) (run.mono (Nat.le_refl _) ?_)
     rintro u ⟨u1, u2, u3, u4⟩
     refine (ih (by omega) u1 ⟨⟨lo, by omega, by omega, by omega⟩, m4, by omega⟩ (by omega) u3 u4 (fun x hx => hl x (el x hx)) (fun x hx => hr x (er x hx))).mono
@@ -388,23 +388,26 @@ theorem mergeLoop_runs (hn : src.length < 2 ^ 31) (hcap : cap < 2 ^ 31) {w pend 
 
 theorem Env.set (h : Env src cap s) (q : Reg) (v : BitVec 32) : Env src cap (s.set q v) := ⟨h.input, h.tab, h.size⟩
 
+theorem clamp_core {x w e : Nat} (h0 : s.r 0 = .ofNat 32 x) (h1 : s.r 1 = .ofNat 32 e) (hw : s.v vW = .ofNat 32 w) (hx : x + w < 2 ^ 32) (he : e < 2 ^ 32) :
+    isa.Runs ok (.seq (.block [ldv 2 vW, add 0 2]) (.ite (.lt 1 0) (.block [mov 0 1]) (.block []))) s (2 + 2) (fun u => u.r 0 = .ofNat 32 (min (x + w) e)) := by
+  refine .seq (.block ?_)
+  simp +decide only [Isa.Block, step, State.set, ok, true_and, Fin.isValue, Fin.reduceEq, reduceIte, h0, hw, ← BitVec.ofNat_add]
+  refine .ite (fun hc => ?_) (fun hc => ?_) (n := 1) <;>
+    rw [test_lt (x := e) (y := x + w) (by simp +decide only [Fin.isValue, Fin.reduceEq, reduceIte, h1]) (by simp +decide only [Fin.isValue, Fin.reduceEq, reduceIte]) he hx] at hc
+  · simp only [decide_eq_true_eq] at hc
+    refine .block ?_
+    simp +decide only [Isa.Block, step, State.set, ok, true_and, Fin.isValue, Fin.reduceEq, reduceIte, h1]
+    congr 1; omega
+  · simp only [decide_eq_false_iff_not] at hc
+    refine nop ?_
+    simp +decide only [Fin.isValue, Fin.reduceEq, reduceIte]
+    congr 1; omega
+
 /-- `r0 := min(r0 + W, r1)`. -/
 theorem clamp_runs {x w e : Nat} (h0 : s.r 0 = .ofNat 32 x) (h1 : s.r 1 = .ofNat 32 e) (hw : s.v vW = .ofNat 32 w) (hx : x + w < 2 ^ 32) (he : e < 2 ^ 32)
     {q : P} {n : Nat} {Q : State → Prop} (hq : ∀ u, u.r 0 = .ofNat 32 (min (x + w) e) → Same [0, 2] [] false s u → isa.Runs ok q u n Q) :
     isa.Runs ok (.seq (.block [ldv 2 vW, add 0 2]) (.seq (.ite (.lt 1 0) (.block [mov 0 1]) (.block [])) q)) s (2 + (2 + n)) Q := by
-  have main : isa.Runs ok (.seq (.block [ldv 2 vW, add 0 2]) (.ite (.lt 1 0) (.block [mov 0 1]) (.block []))) s (2 + 2) (fun u => u.r 0 = .ofNat 32 (min (x + w) e)) := by
-    refine .seq (.block ?_)
-    simp +decide only [Isa.Block, step, State.set, ok, true_and, Fin.isValue, Fin.reduceEq, reduceIte, h0, hw, ← BitVec.ofNat_add]
-    refine .ite (fun hc => ?_) (fun hc => ?_) (n := 1) <;>
-      rw [test_lt (x := e) (y := x + w) (by simp +decide only [Fin.isValue, Fin.reduceEq, reduceIte, h1]) (by simp +decide only [Fin.isValue, Fin.reduceEq, reduceIte]) he hx] at hc
-    · simp only [decide_eq_true_eq] at hc
-      refine .block ?_
-      simp +decide only [Isa.Block, step, State.set, ok, true_and, Fin.isValue, Fin.reduceEq, reduceIte, h1]
-      congr 1; omega
-    · simp only [decide_eq_false_iff_not] at hc
-      refine nop ?_
-      simp +decide only [Fin.isValue, Fin.reduceEq, reduceIte]
-      congr 1; omega
+  have main := clamp_core h0 h1 hw hx he
   have := (runs_same [0, 2] [] false main (by decide)).mono (Nat.le_refl _) (Q := fun u => isa.Runs ok q u n Q) fun u ⟨a, b⟩ => hq u a b
   have := Isa.Runs.assoc (.seq this)
   rw [show 2 + 2 + n = 2 + (2 + n) by omega] at this; exact this
@@ -513,6 +516,38 @@ structure Sorting (src : List Byte) (cap k m w p q : Nat) (l : List Entry) (s : 
   at_ : ListAt s.out p l
   place : p = k ∧ q = k + m ∨ p = k + m ∧ q = k
 
+/-- The buffers trade places and `W` doubles. -/
+theorem swap_runs {k m w p q : Nat} {l : List Entry} {u : State} (env : Env src cap u) (uk : u.v vK = .ofNat 32 k) (uw : u.v vW = .ofNat 32 w)
+    (ue : u.v vPEND = .ofNat 32 (p + m)) (u3 : u.v vPD = .ofNat 32 (q + m)) (hp : p = k ∧ q = k + m ∨ p = k + m ∧ q = k) (hm : 0 < m) (htop : k + 2 * m < 2 ^ 31)
+    (hlen : l.length = m) (u1 : ListAt u.out q l) :
+    isa.Runs ok swap u 13 (fun v => Sorting src cap k m (2 * w) q p l v ∧ v.r 0 = .ofNat 32 (2 * w) ∧ v.r 1 = .ofNat 32 m ∧ v.out = u.out) := by
+  have two : w + w = 2 * w := by omega
+  have dif : BitVec.ofNat 32 (q + m) - BitVec.ofNat 32 q = .ofNat 32 m := by rw [ofNat_sub (by omega)]; congr 1; omega
+  refine .seq (n := 4) (m := 9) (.block ?_)
+  simp +decide only [Isa.Block, step, State.set, State.setV, ok, true_and, Fin.isValue, Fin.reduceEq, reduceIte, ue, u3, uk]
+  refine .seq (n := 3) (m := 6) (Isa.Runs.mono (P := fun v : State => v.v vPI = .ofNat 32 q ∧ v.v vPD = .ofNat 32 p ∧ v.v vPEND = .ofNat 32 (q + m) ∧ v.v vK = .ofNat 32 k ∧
+    v.v vW = .ofNat 32 w ∧ v.out = u.out ∧ Env src cap v) ?_ (Nat.le_refl _) ?_)
+  · refine .ite (fun hc => ?_) (fun hc => ?_) (n := 2) <;>
+      rw [test_lt (x := q + m) (y := p + m) (by simp +decide only [Fin.isValue, Fin.reduceEq, reduceIte]) (by simp +decide only [Fin.isValue, Fin.reduceEq, reduceIte]) (by omega) (by omega)] at hc
+    · simp only [decide_eq_true_eq] at hc
+      refine block_run (by decide) ?_
+      simp +decide only [Isa.Block, step, State.set, State.setV, ok, true_and, Fin.isValue, Fin.reduceEq, reduceIte, u3, uk, uw, and_true]
+      exact ⟨congrArg _ (by omega), congrArg _ (by omega), env.input, env.tab, env.size⟩
+    · simp only [decide_eq_false_iff_not] at hc
+      refine .block ?_
+      simp +decide only [Isa.Block, step, State.set, State.setV, ok, true_and, Fin.isValue, Fin.reduceEq, reduceIte, uk, uw]
+      exact ⟨congrArg _ (by omega), congrArg _ (by omega), env.input, env.tab, env.size⟩
+  · rintro v ⟨v1, v2, v3, v4, v5, v6, v7⟩
+    refine .block ?_
+    simp +decide only [Isa.Block, step, State.set, State.setV, ok, true_and, Fin.isValue, Fin.reduceEq, reduceIte, v1, v3, v5, ← BitVec.ofNat_add, two, dif, v6, and_true]
+    refine ⟨⟨v7.input, v7.tab, v7.size⟩, ?_, ?_, ?_, ?_, ?_, hlen, ?_, by omega⟩
+    · simp +decide only [Fin.isValue, Fin.reduceEq, reduceIte, v4]
+    · simp +decide only [Fin.isValue, Fin.reduceEq, reduceIte]
+    · simp +decide only [Fin.isValue, Fin.reduceEq, reduceIte, v1]
+    · simp +decide only [Fin.isValue, Fin.reduceEq, reduceIte, v3]
+    · simp +decide only [Fin.isValue, Fin.reduceEq, reduceIte, v2]
+    · exact u1
+
 /-- **The sort** leaves the keys in order, in one of the two buffers. -/
 theorem sort_runs (hn : src.length < 2 ^ 31) (hcap : cap < 2 ^ 31) {k m : Nat} (htop : k + 2 * m ≤ cap) :
     ∀ (i : Nat) {w p q : Nat} {l : List Entry} {s : State}, m < w * 2 ^ i → 0 < w → w < 2 ^ 31 → Sorting src cap k m w p q l s → Sorted (keyLe src) w l →
@@ -552,33 +587,7 @@ theorem sort_runs (hn : src.length < 2 ^ 31) (hcap : cap < 2 ^ 31) {k m : Nat} (
     have uw : u.v vW = .ofNat 32 w := (ku.v _ (by decide)).trans h.vw
     have ue : u.v vPEND = .ofNat 32 (p + m) := (ku.v _ (by decide)).trans h.vpend
     -- the buffers trade places
-    have swapped : isa.Runs ok swap u 13 (fun v => Sorting src cap k m (2 * w) q p (pass (keyLe src) w l) v ∧ v.r 0 = .ofNat 32 (2 * w) ∧ v.r 1 = .ofNat 32 m ∧ v.out = u.out) := by
-      have two : w + w = 2 * w := by omega
-      have dif : BitVec.ofNat 32 (q + m) - BitVec.ofNat 32 q = .ofNat 32 m := by rw [ofNat_sub (by omega)]; congr 1; omega
-      refine .seq (n := 4) (m := 9) (.block ?_)
-      simp +decide only [Isa.Block, step, State.set, State.setV, ok, true_and, Fin.isValue, Fin.reduceEq, reduceIte, ue, u3, uk]
-      refine .seq (n := 3) (m := 6) (Isa.Runs.mono (P := fun v : State => v.v vPI = .ofNat 32 q ∧ v.v vPD = .ofNat 32 p ∧ v.v vPEND = .ofNat 32 (q + m) ∧ v.v vK = .ofNat 32 k ∧
-        v.v vW = .ofNat 32 w ∧ v.out = u.out ∧ Env src cap v) ?_ (Nat.le_refl _) ?_)
-      · refine .ite (fun hc => ?_) (fun hc => ?_) (n := 2) <;>
-          rw [test_lt (x := q + m) (y := p + m) (by simp +decide only [Fin.isValue, Fin.reduceEq, reduceIte]) (by simp +decide only [Fin.isValue, Fin.reduceEq, reduceIte]) (by omega) (by omega)] at hc
-        · simp only [decide_eq_true_eq] at hc
-          refine block_run (by decide) ?_
-          simp +decide only [Isa.Block, step, State.set, State.setV, ok, true_and, Fin.isValue, Fin.reduceEq, reduceIte, u3, uk, uw, and_true]
-          exact ⟨congrArg _ (by omega), congrArg _ (by omega), env.input, env.tab, env.size⟩
-        · simp only [decide_eq_false_iff_not] at hc
-          refine .block ?_
-          simp +decide only [Isa.Block, step, State.set, State.setV, ok, true_and, Fin.isValue, Fin.reduceEq, reduceIte, uk, uw]
-          exact ⟨congrArg _ (by omega), congrArg _ (by omega), env.input, env.tab, env.size⟩
-      · rintro v ⟨v1, v2, v3, v4, v5, v6, v7⟩
-        refine .block ?_
-        simp +decide only [Isa.Block, step, State.set, State.setV, ok, true_and, Fin.isValue, Fin.reduceEq, reduceIte, v1, v3, v5, ← BitVec.ofNat_add, two, dif, v6, and_true]
-        refine ⟨⟨v7.input, v7.tab, v7.size⟩, ?_, ?_, ?_, ?_, ?_, by rw [perm.length_eq]; exact h.len, ?_, by omega⟩
-        · simp +decide only [Fin.isValue, Fin.reduceEq, reduceIte, v4]
-        · simp +decide only [Fin.isValue, Fin.reduceEq, reduceIte]
-        · simp +decide only [Fin.isValue, Fin.reduceEq, reduceIte, v1]
-        · simp +decide only [Fin.isValue, Fin.reduceEq, reduceIte, v3]
-        · simp +decide only [Fin.isValue, Fin.reduceEq, reduceIte, v2]
-        · exact u1
+    have swapped := swap_runs env uk uw ue u3 hp (by omega) (by omega) (perm.length_eq.trans h.len) u1
     refine swapped.mono (Nat.le_refl _) ?_
     rintro v ⟨v1, v2, v3, v4⟩
     have hc := cost_perm perm

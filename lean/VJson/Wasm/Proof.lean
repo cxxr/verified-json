@@ -41,9 +41,32 @@ theorem shift_index (v : BitVec 32) : v <<< 3 = BitVec.ofNat 32 (8 * v.toNat) :=
 theorem shift_mod {k : Nat} (h : k < 32) : (BitVec.ofNat 32 k).toNat % 32 = k := by
   rw [BitVec.toNat_ofNat]; omega
 
+/-- The `v128` locals are scratch. -/
+theorem Rel.vector (h : Rel L t₀ s t) (v : VLocal) (x : Vec) : Rel L t₀ s (t.setQ v x) := ⟨h.reg, h.out, h.src, h.tab, h.mem, h.vars⟩
+
+theorem set_l (t : State) (d n : Local) (v : BitVec 32) : (t.set d v).l n = if n = d then v else t.l n := rfl
+
+theorem count_block (h : Rel L t₀ s t) (d : Core.Reg) {b : Nat → Byte} (hb : ∀ j : Fin 16, t.q 0 j = b j.val) :
+    Isa.Block (M := isa) (ok L) (count (loc d)) t (Rel L t₀ (s.set d (.ofNat 32 (run (fun k => plainByte (b k)) 16)))) := by
+  refine ⟨trivial, trivial, trivial, trivial, trivial, trivial, ?_⟩
+  obtain ⟨u, hu⟩ : ∃ u, u = step (.vdrop 1 0 0x5C) (step (.vdrop 1 0 0x22) (step (.vgt 1 0 0x1F) t)) := ⟨_, rfl⟩
+  have hm : ∀ j : Fin 16, u.q 1 j = if plainByte (b j.val) then 0xFF else 0 := fun j => by
+    rw [hu, plainByte_eq, ← mask_and_not, ← mask_and_not, ← hb j]; rfl
+  have hr : Rel L t₀ s u := by rw [hu]; exact ((h.vector 1 _).vector 1 _).vector 1 _
+  have h2 := (lowestBit_mask (p := fun k => plainByte (b k)) hm).2
+  have e : (step (.opi .add (loc d) (loc d) 1) (step (.bitmask (loc d) 1) u)).l (loc d) = .ofNat 32 ((u.q 1).topBits 16) + .ofNat 32 1 := by
+    simp only [step, set_l, ite_true, Op.eval]
+  have := ((hr.set d (.ofNat 32 ((u.q 1).topBits 16))).set d (.ofNat 32 ((u.q 1).topBits 16) + .ofNat 32 1)).set d (.ofNat 32 (run (fun k => plainByte (b k)) 16))
+  rw [Core.set_set, Core.set_set] at this
+  show Rel L t₀ _ (State.set (step (.opi .add (loc d) (loc d) 1) (step (.bitmask (loc d) 1) (step (.vdrop 1 0 0x5C) (step (.vdrop 1 0 0x22) (step (.vgt 1 0 0x1F) t))))) (loc d)
+    (.ofNat 32 (lowestBit ((step (.opi .add (loc d) (loc d) 1) (step (.bitmask (loc d) 1) (step (.vdrop 1 0 0x5C) (step (.vdrop 1 0 0x22) (step (.vgt 1 0 0x1F) t))))).l (loc d)))))
+  rw [← hu, e, h2]
+  simp only [step, set_l, ite_true, Op.eval]
+  exact this
+
 theorem sound (L : Layout 32) (t₀ : State) :
-    lower.Sound Core.ok (ok L) (Rel L t₀) (fun i => shiftsFit i && Core.readable L i) (fun _ => true) 1 := by
-  refine ⟨fun i s t hc hi h => ?_, fun c s t _ h => ?_, fun i => by cases i <;> simp [lower], fun c => by cases c <;> simp [lower]⟩
+    lower.Sound Core.ok (ok L) (Rel L t₀) (fun i => shiftsFit i && Core.readable L i) (fun _ => true) 1 Core.cost := by
+  refine ⟨fun i s t hc hi h => ?_, fun c s t _ h => ?_, fun i => by cases i <;> simp [lower, count, Core.cost], fun c => by cases c <;> simp [lower]⟩
   · obtain ⟨hf, hread⟩ : shiftsFit i = true ∧ Core.readable L i = true := by simpa using hc
     cases i with
     | li d imm => exact ⟨trivial, h.set d _⟩
@@ -111,6 +134,14 @@ theorem sound (L : Layout 32) (t₀ : State) :
         · subst e; simp [Core.step, Core.State.setV]
         · have : vloc j ≠ vloc i := fun h => e (Fin.ext (by simpa [vloc] using h))
           simp only [this, ite_false, Core.step, Core.State.setV, e]; exact h.vars j
+    | plain d i =>
+      obtain ⟨e, hr⟩ := h.mem.load_vector hi
+      have ea : t.l 1 + t.l (loc i) = L.src.base + .ofNat 32 (s.r i).toNat := by rw [h.src, h.reg, ← self_eq]
+      refine ⟨by simp only [ok, ea]; exact hr, ?_⟩
+      exact count_block (h.vector 0 _) d (b := fun k => s.src.getD ((s.r i).toNat + k) 0) fun j => by
+        show t.mem (t.l 1 + t.l (loc i) + .ofNat 32 j.val) = _
+        rw [ea]; exact e j.val j.isLt
+    | tick => exact h
   · cases c <;> exact ⟨h, by simp only [lower, test, Core.test, h.reg]⟩
 
 /-- What a caller sets up. The table is part of the module. -/
@@ -131,23 +162,30 @@ theorem both {I C : Type} {f g : I → Bool} {c : C → Bool} {p : Prog I C} (hf
     p.all (fun i => f i && g i) c = true := by
   induction p <;> simp_all [Prog.all]
 
-theorem routine_runs {src tab : List Byte} (h : Call L src tab t) {p : Core.P} (hshift : p.all shiftsFit (fun _ => true) = true)
+/-- The portable state that the caller's registers amount to. -/
+def start (L : Layout 32) (t : State) (src tab : List Byte) : Core.State :=
+  { r := fun q => t.l (loc q), v := fun i => t.l (vloc i), src := src, tab := tab, size := L.out.size,
+    out := fun i => t.mem (L.out.base + .ofNat 32 i) }
+
+theorem enter_rel {src tab : List Byte} (v : L.Valid) (h0 : t.l 0 = L.out.base) (h1 : t.l 1 = L.src.base) (h2 : t.table = L.tab.base) (h3 : L.src.size = src.length)
+    (h4 : L.tab.size = tab.length) (h5 : t.mem.Holds L.src.base src) (h6 : t.mem.Holds L.tab.base tab) : Rel L t (start L t src tab) (step (.tableAt 11) t) := by
+  refine ⟨fun q => ?_, h0, h1, h2, ?_, fun i => ?_⟩
+  · have := (loc_ne q).2.2.1
+    simp only [step, State.set, this, ite_false, start]
+  · exact ⟨v, h3, h4, rfl, h5, h6, fun _ _ => rfl, fun _ _ => rfl⟩
+  · have : vloc i ≠ 11 := by revert i; decide
+    simp only [step, State.set, this, ite_false, start]
+
+
+theorem routine_runs {src tab : List Byte} (h : Call L src tab t) {p : Core.P} (hshift : p.all shiftsFit (fun _ => true) = true) (cov : p.covered Core.cost 0 = true)
     {n : Nat} {Q : (Nat → Byte) → BitVec 32 → Prop}
     (hread : L.readOut = true ∨ p.all Core.noReadBack (fun _ => true) = true)
     (hp : ∀ s, Core.Entry (L.before t.mem) src tab L.out.size s → s.r 3 = t.l 3 →
       Core.isa.Runs Core.ok p s n (fun u => Q u.out (u.r 2))) :
     isa.Runs (ok L) (routine p) t (n + 2) (fun u =>
       ∃ out, MemRel L t.mem src tab L.out.size out u.mem ∧ Q out (u.l 0)) := by
-  let s : Core.State := { r := fun q => t.l (loc q), v := fun i => t.l (vloc i), src := src, tab := tab, size := L.out.size
-                          out := fun i => t.mem (L.out.base + .ofNat 32 i) }
-  have hr : Rel L t s (step (.tableAt 11) t) := by
-    refine ⟨fun q => ?_, h.arg_out, h.arg_src, h.table, ?_, fun i => ?_⟩
-    · have := (loc_ne q).2.2.1
-      simp only [step, State.set, this, ite_false, s]
-    · exact ⟨h.layout, h.src_size, h.tab_size, rfl, h.src_mem, h.tab_mem, fun _ _ => rfl, fun _ _ => rfl⟩
-    · have : vloc i ≠ 11 := by revert i; decide
-      simp only [step, State.set, this, ite_false, s]
-  have run := (sound L t).runs (Core.runs_const (hp s ⟨rfl, rfl, rfl, h.arg_len, rfl⟩ rfl)) (both hshift (Core.readable_all hread)) hr
+  have hr := enter_rel h.layout h.arg_out h.arg_src h.table h.src_size h.tab_size h.src_mem h.tab_mem
+  have run := (sound L t).runs (Core.runs_const (hp (start L t src tab) ⟨rfl, rfl, rfl, h.arg_len, rfl⟩ rfl)) (both hshift (Core.readable_all hread)) cov hr
   refine Isa.Runs.mono (n := 1 + (1 * n + 1)) ?_ (by omega) (fun _ h => h)
   refine .seq (.block ⟨trivial, ?_⟩)
   refine .seq (run.mono (Nat.le_refl _) ?_)
@@ -162,10 +200,10 @@ theorem routine_runs {src tab : List Byte} (h : Call L src tab t) {p : Core.P} (
 theorem parse_correct {src : List Byte} {cap : Nat} (h : Call L src parseTable t) (hn : src.length ≤ maxInput)
     (hcap : cap < 2 ^ 32) (arg_cap : t.l 3 = .ofNat 32 cap) (out_size : L.out.size = 8 * cap)
     (read_back : L.readOut = true) :
-    isa.Runs (ok L) parse t (46 * src.length + 60) (fun u =>
+    isa.Runs (ok L) parse t (parseSteps true src.length + 2) (fun u =>
       ParseOK src cap t.mem u.mem L.out.base (u.l 0) ∧ L.Unchanged t.mem u.mem) := by
   unfold maxInput at hn
-  refine (routine_runs h (by decide) (p := Core.parse) (Q := ParseResult src cap (L.before t.mem)) (.inl read_back) fun s e e3 =>
+  refine (routine_runs h (p := Core.parse true) (by decide) (Core.parse_covered true) (Q := ParseResult src cap (L.before t.mem)) (.inl read_back) fun s e e3 =>
     Core.parse_runs (by omega) hcap ⟨e.input, e.tab ▸ covers_self, e.size.trans out_size, e.n, e3.trans arg_cap, e.out⟩).mono (by omega) ?_
   rintro u ⟨out, hm, hq⟩
   exact ⟨hm.parseOK out_size hq, hm.same⟩
@@ -174,10 +212,10 @@ theorem parse_correct {src : List Byte} {cap : Nat} (h : Call L src parseTable t
 theorem strict_correct {src : List Byte} {cap : Nat} (h : Call L src strictTable t) (hn : src.length ≤ maxInput)
     (hcap : cap < 2 ^ 31) (arg_cap : t.l 3 = .ofNat 32 cap) (out_size : L.out.size = 8 * cap)
     (read_back : L.readOut = true) :
-    isa.Runs (ok L) strict t (strictSteps src.length + 2) (fun u =>
+    isa.Runs (ok L) strict t (strictSteps true src.length + 2) (fun u =>
       StrictOK src cap u.mem L.out.base (u.l 0) ∧ L.Unchanged t.mem u.mem) := by
   unfold maxInput at hn
-  refine (routine_runs h (by decide) (p := Core.parseStrict) (Q := StrictResult src cap) (.inl read_back) fun s e e3 =>
+  refine (routine_runs h (p := Core.parseStrict true) (by decide) (Core.strict_covered true) (Q := StrictResult src cap) (.inl read_back) fun s e e3 =>
     Core.parseStrict_runs (by omega) hcap ⟨e.input, e.tab ▸ covers_strict, e.size.trans out_size, e.n, e3.trans arg_cap, e.out⟩ e.tab).mono (by omega) ?_
   rintro u ⟨out, hm, hq⟩
   exact ⟨hm.strictOK out_size hq, hm.same⟩
@@ -188,7 +226,7 @@ theorem unescape_correct {src : List Byte} (h : Call L src unescapeTable t) (hn 
     isa.Runs (ok L) unescape t (99 * src.length + 5) (fun u =>
       UnescapeOK src t.mem u.mem L.out.base (u.l 0) ∧ L.Unchanged t.mem u.mem) := by
   unfold maxInput at hn
-  refine (routine_runs h (by decide) (p := Core.unescape) (Q := fun out r => r = .ofNat 32 (unesc src).length ∧
+  refine (routine_runs h (p := Core.unescape) (by decide) Core.unescape_covered (Q := fun out r => r = .ofNat 32 (unesc src).length ∧
       (unesc src).length ≤ src.length ∧ BytesAt out (unesc src) ∧ ∀ i, (unesc src).length ≤ i → out i = L.before t.mem i)
       (.inr Core.unescape_noReadBack) fun s e _ =>
     Core.unescape_runs (by omega) ⟨e.input, e.tab, e.size.trans out_size, e.n, e.out⟩).mono (by omega) ?_

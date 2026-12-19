@@ -48,7 +48,7 @@ theorem scanLoop_runs (hn : src.length < 2 ^ 31) (hcap : cap < 2 ^ 31) {e : Nat}
     have hbs : b.start < 2 ^ 31 := by have := kb.1; have := kb.2.1; omega
     obtain ⟨lb, ll⟩ := listAt_cons.mp lb
     have i1 := toNat_ofNat (show i + 1 < 2 ^ 32 by omega)
-    refine Isa.Runs.mono (n := (4 + ((48 * min a.len b.len + 167) + (2 + (5 + 3)))) + (cost l + 1) + 1) ?_ (by rw [cost_cons]; omega) fun _ h => h
+    refine Isa.Runs.mono (n := (4 + ((54 * min a.len b.len + 191) + (2 + (5 + 3)))) + (cost l + 1) + 1) ?_ (by rw [cost_cons]; omega) fun _ h => h
     refine .whileT (by rw [test_lt r0 r1 (by omega) (by omega), decide_eq_true_eq]; omega) (.seq (.block ?_))
     simp only [Isa.Block, step, ok, true_and]
     -- the two neighbours
@@ -280,7 +280,7 @@ def ObjectDone (src : List Byte) (cap : Nat) (t : List Entry) (j : Nat) (u : Sta
   (u.r 0 = u.r 2 ∧ Spare src t cap j ∧ ∃ i, Repeats src t j i ∧ (∀ i' < i, ¬ Repeats src t j i') ∧ i < t.length ∧ (ent t i).start < 2 ^ 31 - 1 ∧
     u.r 2 = .ofNat 32 0 - .ofNat 32 ((ent t i).start + 1))
 
-theorem cost_le {t : List Entry} {ks : List Nat} : cost (ks.map (ent t)) + 21 * ks.length + 17 ≤ 56 * weight t ks := by
+theorem cost_le {t : List Entry} {ks : List Nat} : cost (ks.map (ent t)) + 21 * ks.length + 17 ≤ 62 * weight t ks := by
   unfold cost weight
   induction ks with
   | nil => simp
@@ -288,7 +288,7 @@ theorem cost_le {t : List Entry} {ks : List Nat} : cost (ks.map (ent t)) + 21 * 
 
 theorem object_runs (hn : src.length < 2 ^ 31 - 1) (hcap : cap < 2 ^ 31) {t : List Entry} (w : WellFormed src t) (ht : t.length ≤ cap) {j I : Nat} {ks : List Nat}
     (hk : ObjectKeys src t j ks) (hI : ks.length < 2 ^ I) (hks : ks.length ≤ t.length) (h : Checking src cap t j s) :
-    isa.Runs ok object s (56 * (I + 1) * weight t ks + 13) (ObjectDone src cap t j) := by
+    isa.Runs ok object s (62 * (I + 1) * weight t ks + 15) (ObjectDone src cap t j) := by
   have okk := hk.ok w
   obtain ⟨o, h1, h2, h3⟩ := id hk
   have hj := (List.getElem?_eq_some_iff.mp h1).1
@@ -307,10 +307,10 @@ theorem object_runs (hn : src.length < 2 ^ 31 - 1) (hcap : cap < 2 ^ 31) {t : Li
   rw [Nat.zero_add] at ho
   -- total cost
   have hcost := cost_le (t := t) (ks := ks)
-  have total : I * (cost (ks.map (ent t)) + 21 * ks.length + 17) + (cost (ks.map (ent t)) + 21 * ks.length + 17) ≤ 56 * (I + 1) * weight t ks := by
-    rw [show 56 * (I + 1) * weight t ks = (I + 1) * (56 * weight t ks) by rw [Nat.mul_comm 56, Nat.mul_assoc], ← Nat.succ_mul]
+  have total : I * (cost (ks.map (ent t)) + 21 * ks.length + 17) + (cost (ks.map (ent t)) + 21 * ks.length + 17) ≤ 62 * (I + 1) * weight t ks := by
+    rw [show 62 * (I + 1) * weight t ks = (I + 1) * (62 * weight t ks) by rw [Nat.mul_comm 62, Nat.mul_assoc], ← Nat.succ_mul]
     exact Nat.mul_le_mul_left _ hcost
-  refine Isa.Runs.mono (n := 6 + ((13 * ks.length + 1) + (3 + ((7 + ((I * (cost (ks.map (ent t)) + 21 * ks.length + 17) + 1) + ((cost (ks.map (ent t)) + 6) + 5))) + 1))))
+  refine Isa.Runs.mono (n := 6 + (2 + ((13 * ks.length + 1) + (3 + ((7 + ((I * (cost (ks.map (ent t)) + 21 * ks.length + 17) + 1) + ((cost (ks.map (ent t)) + 6) + 5))) + 1)))))
     ?_ (by omega) fun _ h => h
   refine .seq (.block ?_)
   simp +decide only [Isa.Block, step, State.set, State.setV, ok, h.env.size, h.r0, h.r2, h.vcap, a1, true_and, Fin.isValue, Fin.reduceEq, reduceIte,
@@ -329,6 +329,8 @@ theorem object_runs (hn : src.length < 2 ^ 31 - 1) (hcap : cap < 2 ^ 31) {t : Li
   have wc : s'.v vCAP = .ofNat 32 cap := by subst hs'; simp +decide only [Fin.isValue, Fin.reduceEq, reduceIte]; exact h.vcap
   have wj : s'.v vJ = .ofNat 32 j := by subst hs'; simp +decide only [Fin.isValue, Fin.reduceEq, reduceIte]
   clear hs'
+  -- the object does end inside the tape
+  refine .seq (.iteF (by rw [test_lt q2 q5 (by omega) (by omega), decide_eq_false_iff_not]; omega) (n := 1) (nop ?_))
   refine .seq ((runs_same [4, 6, 8] [] true (collect_runs (by omega) hcap w h3 env' q4 q5 q6 q7 (out' ▸ h.tape) (Nat.le_refl _) ht hstop) (by decide)).mono (Nat.le_refl _) ?_)
   rintro u ⟨⟨u1, u2⟩, k⟩
   have r2 := (k.r 2 (by decide)).trans q2; have r7 := (k.r 7 (by decide)).trans q7
@@ -446,7 +448,7 @@ theorem beyond {t : List Entry} {j : Nat} (h : t.length ≤ j) : Spare src t cap
 theorem checkLoop_runs (hn : src.length < 2 ^ 31 - 1) (hcap : cap < 2 ^ 31) {t : List Entry} (doc : Document src t) (hpos : 0 < t.length) (ht : t.length ≤ cap) {I S : Nat}
     (hI : src.length < 2 ^ I) {j n c : Nat} (load : Load src t S j n c) :
     ∀ {s : State}, n = t.length → Checking src cap t j s → (∀ j' < j, Spare src t cap j' ∧ ∀ i, ¬ Repeats src t j' i) →
-    isa.Runs ok (.while (.lt 0 2) checkStep) s (56 * (I + 1) * c + 17 * (n - j) + 1) (fun u => StrictResult src cap u.out (u.r 2)) := by
+    isa.Runs ok (.while (.lt 0 2) checkStep) s (62 * (I + 1) * c + 19 * (n - j) + 1) (fun u => StrictResult src cap u.out (u.r 2)) := by
   have w := doc.wellFormed
   have hlen := doc.length_le
   -- look at the byte that begins entry `j`
@@ -494,7 +496,7 @@ theorem checkLoop_runs (hn : src.length < 2 ^ 31 - 1) (hcap : cap < 2 ^ 31) {t :
   | @other j n e c he hno rest ih =>
     intro s en h before
     have hj := (List.getElem?_eq_some_iff.mp he).1
-    refine Isa.Runs.mono (n := (3 + 1) + (56 * (I + 1) * c + 17 * (n - (j + 1)) + 1) + 1) ?_ (by omega) fun _ h => h
+    refine Isa.Runs.mono (n := (3 + 1) + (62 * (I + 1) * c + 19 * (n - (j + 1)) + 1) + 1) ?_ (by omega) fun _ h => h
     refine .whileT (by rw [test_lt h.r0 h.r2 (by omega) (by omega), decide_eq_true_eq]; omega) (look he h (b := false) (by simpa using hno) fun u hu => ?_)
     refine .block ⟨trivial, ih en ⟨⟨hu.env.input, hu.env.tab, hu.env.size⟩, ?_, ?_, hu.vk, hu.vcap, hu.tape⟩ fun j' hj' => ?_⟩
     · simp +decide only [step, State.set, Fin.isValue, Fin.reduceEq, reduceIte, hu.r0, ← BitVec.ofNat_add]
@@ -520,11 +522,11 @@ theorem checkLoop_runs (hn : src.length < 2 ^ 31 - 1) (hcap : cap < 2 ^ 31) {t :
         rcases a with a | ⟨b, a, a'⟩
         · simp at a
         · simp only [Option.some.injEq] at a; subst a; exact absurd a' (by decide)
-    refine Isa.Runs.mono (n := (3 + (56 * (I + 1) * weight t ks + 13)) + (56 * (I + 1) * c + 17 * (n - (j + 1)) + 1) + 1) ?_ (by rw [Nat.mul_add (56 * (I + 1))]; omega) fun _ h => h
+    refine Isa.Runs.mono (n := (3 + (62 * (I + 1) * weight t ks + 15)) + (62 * (I + 1) * c + 19 * (n - (j + 1)) + 1) + 1) ?_ (by rw [Nat.mul_add (62 * (I + 1))]; omega) fun _ h => h
     refine .whileT (by rw [test_lt h.r0 h.r2 (by omega) (by omega), decide_eq_true_eq]; omega) (look he h (b := true) (by simpa using hobj) fun u hu => ?_)
     refine (object_runs hn hcap w ht hk (by omega) hks hu).mono (Nat.le_refl _) ?_
     have over : ∀ v : State, v.r 0 = v.r 2 → StrictResult src cap v.out (v.r 2) →
-        isa.Runs ok (.while (.lt 0 2) checkStep) v (56 * (I + 1) * c + 17 * (n - (j + 1)) + 1) (fun u => StrictResult src cap u.out (u.r 2)) := by
+        isa.Runs ok (.while (.lt 0 2) checkStep) v (62 * (I + 1) * c + 19 * (n - (j + 1)) + 1) (fun u => StrictResult src cap u.out (u.r 2)) := by
       intro v e h
       refine (Isa.Runs.whileF ?_ h).mono (by omega) fun _ h => h
       simp only [test, e, BitVec.lt_irrefl, decide_false]
@@ -546,18 +548,18 @@ namespace Core
 open Strict
 
 /-- Steps that are always enough, for an input of `n` bytes. -/
-def _root_.VJson.strictSteps (n : Nat) : Nat := (56 * (Nat.log2 n + 2) + 63) * n + 60
+def _root_.VJson.strictSteps (wide : Bool) (n : Nat) : Nat := (62 * (Nat.log2 n + 2) + 19) * n + loopSteps wide n + 13
 
 /-- **The strict parser** answers as `StrictResult` says, in `n log n` steps for every input. -/
-theorem parseStrict_runs {o₀ : Nat → Byte} {src : List Byte} {cap : Nat} {s : State} (hn : src.length < 2 ^ 31 - 1) (hcap : cap < 2 ^ 31)
+theorem parseStrict_runs {wide : Bool} {o₀ : Nat → Byte} {src : List Byte} {cap : Nat} {s : State} (hn : src.length < 2 ^ 31 - 1) (hcap : cap < 2 ^ 31)
     (h : ParsePre o₀ src cap s) (htab : s.tab = strictTable) :
-    isa.Runs ok parseStrict s (strictSteps src.length) (fun u => StrictResult src cap u.out (u.r K)) := by
-  refine (parse_then hn (by omega) h (q := check) (m := 56 * (Nat.log2 src.length + 2) * src.length + 17 * src.length + 4) ?_
+    isa.Runs ok (parseStrict wide) s (strictSteps wide src.length) (fun u => StrictResult src cap u.out (u.r K)) := by
+  refine (parse_then hn (by omega) h (q := check) (m := 62 * (Nat.log2 src.length + 2) * src.length + 19 * src.length + 4) ?_
     (fun u i h h' => .inr (.inl ⟨h, .inl ⟨i, h'⟩⟩)) (fun u off h1 h2 h3 => .inr (.inr ⟨off, h1, .inl ⟨h2, h3⟩⟩))).mono (by unfold strictSteps; rw [Nat.add_mul]; omega) fun _ h => h
   intro x u doc hne hfit hlen hrel same
   obtain ⟨S, c, load, _, hc⟩ := doc.load
-  have hcost : 56 * (Nat.log2 src.length + 1 + 1) * c ≤ 56 * (Nat.log2 src.length + 2) * src.length := Nat.mul_le_mul_left _ hc
-  refine Isa.Runs.mono (n := 3 + (56 * (Nat.log2 src.length + 1 + 1) * c + 17 * (x.tape.length - 0) + 1)) ?_ (by omega) fun _ h => h
+  have hcost : 62 * (Nat.log2 src.length + 1 + 1) * c ≤ 62 * (Nat.log2 src.length + 2) * src.length := Nat.mul_le_mul_left _ hc
+  refine Isa.Runs.mono (n := 3 + (62 * (Nat.log2 src.length + 1 + 1) * c + 19 * (x.tape.length - 0) + 1)) ?_ (by omega) fun _ h => h
   refine .seq (.block ⟨trivial, trivial, trivial, ?_⟩)
   refine checkLoop_runs hn hcap doc hne hfit Nat.lt_log2_self load rfl ⟨⟨hrel.input, same.trans htab, hrel.size⟩, ?_, ?_, ?_, ?_, tapeAt_iff.mp hrel.out⟩ (by omega)
   · simp +decide only [step, State.set, State.setV, Fin.isValue, Fin.reduceEq, reduceIte]

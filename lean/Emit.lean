@@ -17,8 +17,14 @@ def header (arch : String) : String :=
   "#elif defined(__APPLE__)\n#define FUNCTION(x)\n#define HIDDEN(x) .private_extern SYM(x)\n" ++
   "#else\n#define FUNCTION(x)\n#define HIDDEN(x)\n#endif\n"
 
+/-- What the linker wants to hear from every object, also from one that is empty because it is
+    for another architecture. Without the first note it makes all stacks executable. Without the
+    second it turns off branch target checks and shadow stacks for the whole program. -/
 def footer : String :=
-  "#if defined(__linux__) && defined(__ELF__)\n.section .note.GNU-stack,\"\",%progbits\n#endif\n#endif\n"
+  "#endif\n#if defined(__linux__) && defined(__ELF__)\n.section .note.GNU-stack,\"\",%progbits\n" ++
+  "#if defined(__x86_64__) || defined(__aarch64__)\n.section .note.gnu.property,\"a\"\n.p2align 3\n.long 4, 16, 5\n.asciz \"GNU\"\n" ++
+  "#ifdef __x86_64__\n.long 0xc0000002, 4, 3, 0 // indirect branch tracking, shadow stack\n" ++
+  "#else\n.long 0xc0000000, 4, 3, 0 // branch target identification, pointer authentication\n#endif\n#endif\n#endif\n"
 
 /-- The TypeScript wrapper puts its buffers from this address on (`HEAP` in `index.ts`). -/
 def wasmHeap : Nat := 8192

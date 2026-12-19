@@ -18,8 +18,10 @@ open Instr Cond
 
 /-! ## Reading one character
 
-`p` is the position of the next byte and `v` receives the code point. `C` and
-`T` are scratch. -/
+`p` is the position of the next byte, before `e`, and `v` receives the code
+point. `C` and `T` are scratch. The parser has already accepted the string, so
+it cannot end in the middle of a character. The checks for that are there in
+case the input has changed since, and then `v` means nothing. -/
 
 namespace Strict
 
@@ -34,20 +36,26 @@ def digit (p v : Reg) : List Instr := [ldsrc C p, addi C digits, ldtab C C, shl 
 def quad (p v : Reg) : List Instr := li v 0 :: (digit p v ++ digit p v ++ digit p v ++ digit p v)
 def tail (p v : Reg) : List Instr := [ldsrc C p, low C 6, shl v 6, add v C, addi p 1]
 
-def unicode (p v : Reg) : P :=
-  .seq (.block (quad p v ++ [li C 0xD800, mov T v, sub T C])) <|
-  .ite (lti T 0x400) (.block (addi p 2 :: quad p v ++ [shl T 10, add v T, li C 0x2400, add v C])) (.block [])
+/-- Run `q` if `k` bytes are left, and go to the end if not. -/
+def need (p e t : Reg) (k : Nat) (q : P) : P := .seq (.block [mov t e, sub t p]) (.ite (lti t k) (.block [mov p e]) q)
 
-def next (p v : Reg) : P :=
+def unicode (p v e : Reg) : P :=
+  need p e T 4 <|
+  .seq (.block (quad p v ++ [li C 0xD800, mov T v, sub T C])) <|
+  .ite (lti T 0x400) (need p e C 6 (.block (addi p 2 :: quad p v ++ [shl T 10, add v T, li C 0x2400, add v C]))) (.block [])
+
+def next (p v e : Reg) : P :=
   .seq (.block [ldsrc v p, addi p 1]) <|
   .ite (lti v 0x80)
     (.ite (eqi v 0x5C)
-      (.seq (.block [ldsrc v p, addi p 1]) <|
-        .ite (eqi v 0x75) (unicode p v) (.block [addi v escapes, ldtab v v]))
+      (.ite (lt p e)
+        (.seq (.block [ldsrc v p, addi p 1]) <|
+          .ite (eqi v 0x75) (unicode p v e) (.block [addi v escapes, ldtab v v]))
+        (.block []))
       (.block [])) <|
-  .ite (lti v 0xE0) (.block (low v 5 :: tail p v)) <|
-  .ite (lti v 0xF0) (.block (low v 4 :: tail p v ++ tail p v)) <|
-  .block (low v 3 :: tail p v ++ tail p v ++ tail p v)
+  .ite (lti v 0xE0) (.ite (lt p e) (.block (low v 5 :: tail p v)) (.block [])) <|
+  .ite (lti v 0xF0) (need p e T 2 (.block (low v 4 :: tail p v ++ tail p v))) <|
+  need p e T 3 (.block (low v 3 :: tail p v ++ tail p v ++ tail p v))
 
 /-! ## Comparing two keys
 
@@ -66,7 +74,7 @@ def differ : P := .block [mov C VA, sub C VB]
 
 def compareStep : P :=
   .ite (lt PB EB)
-    (seqs [next PA VA, next PB VB, differ, .ite (eqi C 0) (.block []) (.block [mov PA EA])])
+    (seqs [next PA VA EA, next PB VB EB, differ, .ite (eqi C 0) (.block []) (.block [mov PA EA])])
     (.block [li VA 1, li VB 0, mov PA EA])
 
 def compare : P :=
@@ -162,7 +170,9 @@ def verdict : P :=
   .ite (eqi BEST 0) (.block [ldv 0 vJ, addi 0 1, ldv 2 vK]) (.block [li 2 0, sub 2 BEST, mov 0 2])
 
 def object : P :=
-  seqs [.block [stv vJ 0, ldw 5 0 1, mov 4 0, addi 4 1, mov 6 2, ldv 7 vCAP], .while (lt 4 5) collectStep,
+  seqs [.block [stv vJ 0, ldw 5 0 1, mov 4 0, addi 4 1, mov 6 2, ldv 7 vCAP],
+    -- an object never ends past the tape, unless the byte that said it was one has changed
+    .ite (lt 2 5) (.block [mov 5 2]) (.block []), .while (lt 4 5) collectStep,
     .block [mov 8 6, sub 8 2, add 8 6],
     .ite (lt 7 8) (.block [li 2 0, mov 0 2]) <|
       seqs [.block [stv vPI 2, stv vPD 6, stv vPEND 6, mov 1 6, sub 1 2, li 0 1, stv vW 0], sort, scan, verdict]]
@@ -179,7 +189,7 @@ def finish : P :=
 end Strict
 
 /-- The parser, except that an object may not repeat a key. -/
-def parseStrict : P := seqs [.block parseInit, parseLoop, Strict.finish]
+def parseStrict (wide : Bool) : P := seqs [.block parseInit, parseLoop wide, Strict.finish]
 
 end Core
 end VJson

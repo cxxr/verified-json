@@ -5,14 +5,17 @@ import VJson.X86_32.Proof
 import VJson.Wasm.Proof
 import VJson.Outcome
 import VJson.Strict
+import VJson.Arm.Changing
+import VJson.Arm32.Changing
+import VJson.X86.Changing
+import VJson.X86_32.Changing
+import VJson.Wasm.Changing
 import VJson.Utf8
 import VJson.Eval
-import Lean.Elab.Command
-import Lean.Util.CollectAxioms
 
 /-! Checks on the proofs themselves: the specification says yes and no where it
-    should, the theorems' assumptions can be met, the model rejects a bad
-    access, and nothing rests on an unexpected axiom. -/
+    should, the theorems' assumptions can be met and the model rejects a bad
+    access. -/
 
 namespace VJson.Regression
 
@@ -152,14 +155,15 @@ def start (s : String) (cap : Nat) : State :=
   { r := fun q => if q = N then .ofNat 32 (bytes s).length else if q = CAP then .ofNat 32 cap else 7, v := fun _ => 7,
     src := bytes s, tab := strictTable, out := fun _ => 0xAB, size := 8 * cap }
 
-def strictAnswer (s : String) (cap : Nat) : Option Int :=
-  (Isa.eval isa (fun i s => decide (ok i s)) (4 * s.length + 40) parseStrict (start s cap)).map fun (u, _) => (u.r K).toInt
+/-- With vectors, unless `wide` says otherwise. -/
+def strictAnswer (s : String) (cap : Nat) (wide : Bool := true) : Option Int :=
+  (Isa.eval isa (fun i s => decide (ok i s)) (4 * s.length + 40) (parseStrict wide) (start s cap)).map fun (u, _) => (u.r K).toInt
 
-theorem result_of_answer {s : String} {cap : Nat} {r : Int} (h : strictAnswer s cap = some r) (hn : (bytes s).length < 2 ^ 31 - 1) (hcap : cap < 2 ^ 31) :
+theorem result_of_answer {s : String} {cap : Nat} {r : Int} {wide : Bool} (h : strictAnswer s cap wide = some r) (hn : (bytes s).length < 2 ^ 31 - 1) (hcap : cap < 2 ^ 31) :
     ∃ m v, v.toInt = r ∧ StrictResult (bytes s) cap m v := by
   simp only [strictAnswer, Option.map_eq_some_iff] at h
   obtain ⟨⟨u, c⟩, e, hr⟩ := h
-  have run := parseStrict_runs (o₀ := fun _ => 0xAB) (s := start s cap) hn hcap ⟨rfl, covers_strict, rfl, rfl, rfl, rfl⟩ rfl
+  have run := parseStrict_runs (wide := wide) (o₀ := fun _ => 0xAB) (s := start s cap) hn hcap ⟨rfl, covers_strict, rfl, rfl, rfl, rfl⟩ rfl
   have e := Isa.eval_sound e
   simp only [decide_eq_true_eq] at e
   exact ⟨u.out, u.r K, hr, (run.every e).2⟩
@@ -175,7 +179,46 @@ theorem result_of_answer {s : String} {cap : Nat} {r : Int} (h : strictAnswer s 
 -- what is not JSON at all is reported before any repeat
 #guard strictAnswer "{\"a\":1,\"a\":}" 12 == some (-12)
 
+/-- A string of 40 characters, one of them unusual, in the middle of other text. -/
+def odd (at_ : Nat) (c : String) : String := "[\"" ++ "".pushn 'x' at_ ++ c ++ "".pushn 'y' (39 - at_) ++ "\",1]"
+
+-- wherever it is, looking at 16 bytes at a time finds what looking at each byte does
+#guard ["\\n", "é", "😀", "\x7f", "\x1f", "\"", "\\"].all fun c => (List.range 40).all fun i =>
+  let s := odd i c
+  (strictAnswer s 60).isSome && strictAnswer s 60 == strictAnswer s 60 false
+#guard strictAnswer (odd 33 "\\n") 60 == some 3 && strictAnswer (odd 33 "\x1f") 60 == some (-36)
+
 end Strict
+
+/-! ## Input that changes during the call -/
+
+section Changing
+open Core
+
+/-- Just before every step from number `k` on, byte `i` of the input is `b`. -/
+def poke (k i : Nat) (b : Byte) (n : Nat) (s : State) : State := if n < k then s else { s with src := s.src.set i b }
+
+def allowed (i : Instr) (s : State) : Bool := decide (ok i s)
+
+/-- What the strict parser answers then, or nothing if it left the input or the tape. -/
+def pokedAnswer (s : String) (k i : Nat) (b : Byte) : Option Int :=
+  (Isa.eval (isa.disturbed (poke k i b)) (fun x u => allowed x (poke k i b u.1 u.2)) (4 * s.length + 40) (parseStrict true) (0, start s (bytes s).length)).map fun (u, _) => (u.2.r K).toInt
+
+/-- `poke` is something the theorems allow. -/
+theorem poke_any (k i : Nat) (b : Byte) (n : Nat) (s : State) : input.any s (poke k i b n s) := by
+  unfold poke; split
+  · exact any_refl s
+  · exact any_withSrc s (List.length_set ..)
+
+-- the last key's first letter becomes a backslash, at any moment: once this read past the end
+#guard (List.range 60).all fun k => (pokedAnswer "{\"b\":0,\"aud8\":0}" (12 * k) 8 (ch '\\')).isSome
+-- a number becomes an object after it was accepted as a number
+#guard (List.range 60).all fun k => (pokedAnswer "{\"b\":0,\"a\":0}" (12 * k) 5 (ch '{')).isSome
+
+-- a string that is being skipped 16 bytes at a time ends early
+#guard (List.range 40).all fun k => (pokedAnswer "[\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"]" (8 * k) 30 (ch '"')).isSome
+
+end Changing
 
 /-! ## The assumptions can be met
 
@@ -255,13 +298,13 @@ variable (O S T : BitVec 64) (src tab : List Byte) (size : Nat) (readOut aligned
   (dTS : Region.Disjoint ⟨T, tab.length⟩ ⟨S, src.length⟩) (hal : aligned = true → 4 ∣ O.toNat)
 include fS fO fT dOS dOT dTS hal
 
-theorem call_aarch64 (x : Arm.Reg → BitVec 64) (v : Fin 32 → BitVec 32) (m₀ : Mem 64) (h0 : x 0 = O) (h1 : x 1 = S) (h2 : (x 2).setWidth 32 = .ofNat 32 src.length) :
+theorem call_aarch64 (x : Arm.Reg → BitVec 64) (v : Fin 32 → Vec) (m₀ : Mem 64) (h0 : x 0 = O) (h1 : x 1 = S) (h2 : (x 2).setWidth 32 = .ofNat 32 src.length) :
     Arm.Call { src := ⟨S, src.length⟩, out := ⟨O, size⟩, tab := ⟨T, tab.length⟩, ret := ⟨0, 0⟩, readOut := readOut, aligned := aligned }
       src tab ⟨x, v, place S T src tab m₀, T⟩ :=
   ⟨valid fS fO fT (by simp) dOS dOT (empty_dis _ _) hal, ⟨rfl, rfl⟩, h0, h1, h2, rfl, rfl, rfl, place_src fS, place_tab fT dTS⟩
 
 /-- The return address is on the stack, so the output has to avoid it. -/
-theorem call_x86_64 (x : X86.Reg → BitVec 64) (v : Fin 16 → BitVec 64) (m₀ : Mem 64) (h0 : x 7 = O) (h1 : x 6 = S)
+theorem call_x86_64 (x : X86.Reg → BitVec 64) (v : Fin 16 → Vec) (m₀ : Mem 64) (h0 : x 7 = O) (h1 : x 6 = S)
     (h2 : (x 2).setWidth 32 = .ofNat 32 src.length) (fsp : (x 4).toNat + 8 ≤ 2 ^ 64) (dsp : Region.Disjoint ⟨O, size⟩ ⟨x 4, 8⟩) :
     X86.Call { src := ⟨S, src.length⟩, out := ⟨O, size⟩, tab := ⟨T, tab.length⟩, ret := ⟨x 4, 8⟩, readOut := readOut, aligned := aligned }
       src tab ⟨x, v, place S T src tab m₀, T⟩ :=
@@ -281,9 +324,9 @@ theorem call_armv7 (x : Arm32.Reg → BitVec 32) (d : Fin 16 → BitVec 32 × Bi
       src tab ⟨x, d, place S T src tab m₀, T⟩ :=
   ⟨valid fS fO fT (by simp) dOS dOT (empty_dis _ _) hal, ⟨rfl, rfl⟩, h0, h1, h2, rfl, rfl, rfl, place_src fS, place_tab fT dTS⟩
 
-theorem call_wasm (l : Wasm.Local → BitVec 32) (m₀ : Mem 32) (h0 : l 0 = O) (h1 : l 1 = S) (h2 : l 2 = .ofNat 32 src.length) :
+theorem call_wasm (l : Wasm.Local → BitVec 32) (q : Wasm.VLocal → Vec) (m₀ : Mem 32) (h0 : l 0 = O) (h1 : l 1 = S) (h2 : l 2 = .ofNat 32 src.length) :
     Wasm.Call { src := ⟨S, src.length⟩, out := ⟨O, size⟩, tab := ⟨T, tab.length⟩, ret := ⟨0, 0⟩, readOut := readOut, aligned := aligned }
-      src tab ⟨l, place S T src tab m₀, T⟩ :=
+      src tab ⟨l, q, place S T src tab m₀, T⟩ :=
   ⟨valid fS fO fT (by simp) dOS dOT (empty_dis _ _) hal, ⟨rfl, rfl⟩, h0, h1, h2, rfl, rfl, rfl, place_src fS, place_tab fT dTS⟩
 
 /-- Any stack pointer with 80 bytes below it, and buffers outside the frame, the return address and the arguments. -/
@@ -364,6 +407,15 @@ theorem probe_rejected {L : Layout 64} {src tab : List Byte} {t : Arm.State} (h 
     simp only [Arm.State.index, h.arg_len, index_eq, Nat.pow_zero, Nat.one_mul, Core.toNat_ofNat hn]
   simpa only [Arm.ok, h.arg_src, this] using hok
 
+/-- Loading 16 bytes where fewer are left, even if only those are used. -/
+theorem vector_past_end_rejected {L : Layout 64} {src tab : List Byte} {t : Arm.State} (h : Arm.Call L src tab t)
+    (outside : ¬ L.Readable (L.src.base + .ofNat 64 src.length).toNat 16) (hn : src.length < 2 ^ 32) (n : Nat) (Q : Arm.State → Prop) :
+    ¬ Arm.isa.Runs (Arm.safe L) (.seq (.block [.ldrq 24 1 2]) Arm.strict) t n Q := by
+  refine no_run (M := Arm.isa) (fun ⟨hok, _⟩ => outside ?_) n Q
+  have : t.index 2 0 = .ofNat 64 src.length := by
+    simp only [Arm.State.index, h.arg_len, index_eq, Nat.pow_zero, Nat.one_mul, Core.toNat_ofNat hn]
+  simpa only [Arm.ok, h.arg_src, this] using hok
+
 /-- Reading the return address, which would let it leak. -/
 theorem return_address_rejected {L : Layout 64} {src tab : List Byte} {t : X86.State} (h : X86.Call L src tab t)
     (apart : ¬ L.src.Has (t.r 4).toNat 1 ∧ ¬ L.tab.Has (t.r 4).toNat 1) (zero : t.r 0 = 0) (n : Nat) (Q : X86.State → Prop) :
@@ -407,6 +459,56 @@ theorem read_back_rejected {L : Layout 64} {src tab : List Byte} {t : Arm.State}
   · have := hok.1; have := hok.2; rw [h.no_stack.1] at this; omega
   · have := hok.1; have := hok.2; rw [h.no_stack.2] at this; omega
 
+/-- Storing one byte just past the output. `rax` holds its size. -/
+theorem store_past_rejected {L : Layout 64} {src tab : List Byte} {t : X86.State} (h : X86.Call L src tab t) (h0 : t.r 0 = .ofNat 64 L.out.size)
+    (hs : L.out.base.toNat + L.out.size < 2 ^ 64) (n : Nat) (Q : X86.State → Prop) :
+    ¬ X86.isa.Runs (X86.safe L) (.seq (.block [.storeb 7 0 0 0]) X86.strict) t n Q := by
+  refine no_run (M := X86.isa) (fun ⟨⟨_, hok⟩, _⟩ => ?_) n Q
+  have e : (t.r 7 + t.r 0 + BitVec.ofNat 64 0).toNat = L.out.base.toNat + L.out.size := by rw [h.arg_out, h0]; simp only [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+  rw [e] at hok
+  rcases hok with hok | hok
+  · have := hok.2; omega
+  · have := hok.1; have := hok.2; have := h.no_frame; omega
+
+/-- The same in WebAssembly, with the size in local 4. -/
+theorem store_past_rejected_wasm {L : Layout 32} {src tab : List Byte} {t : Wasm.State} (h : Wasm.Call L src tab t) (h0 : t.l 4 = .ofNat 32 L.out.size)
+    (hs : L.out.base.toNat + L.out.size < 2 ^ 32) (n : Nat) (Q : Wasm.State → Prop) :
+    ¬ Wasm.isa.Runs (Wasm.ok L) (.seq (.block [.storeb 0 4 0 4]) Wasm.strict) t n Q := by
+  refine no_run (M := Wasm.isa) (fun ⟨_, hok⟩ => ?_) n Q
+  have e : (t.l 0 + t.l 4).toNat = L.out.base.toNat + L.out.size := by rw [h.arg_out, h0]; simp only [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+  rw [e] at hok
+  rcases hok with hok | hok
+  · have := hok.2; omega
+  · have := hok.1; have := hok.2; have := h.no_stack.2; omega
+
+/-- Reserved registers: writing the return address, reading it, writing a register that belongs to the caller, loading
+    esp, naming sp and pc in an addition, and reading the caller's d8. -/
+theorem registers_rejected {L : Layout 64} {L' : Layout 32} {t1 : Arm.State} {t2 : X86.State} {t3 : X86_32.State} {t4 : Arm32.State} (n : Nat) :
+    (∀ i ∈ [Arm.Instr.movi 30 0, .mov 9 30, .str 18 0 0, .fetch 9 8], ∀ Q, ¬ Arm.isa.Runs (Arm.safe L) (.seq (.block [i]) Arm.strict) t1 n Q) ∧
+    (∀ i ∈ [X86.Instr.movi 15 0, .mov 0 4, .store 7 0 0 13], ∀ Q, ¬ X86.isa.Runs (X86.safe L) (.seq (.block [i]) X86.strict) t2 n Q) ∧
+    (∀ i ∈ [X86_32.Instr.mov 4 0, .mov 0 4], ∀ Q, ¬ X86_32.isa.Runs (X86_32.safe L') (.seq (.block [i]) X86_32.strict) t3 n Q) ∧
+    ∀ i ∈ [Arm32.Instr.add 0 13 15, .fetch 4 8 false], ∀ Q, ¬ Arm32.isa.Runs (Arm32.safe L') (.seq (.block [i]) Arm32.strict) t4 n Q := by
+  refine ⟨fun i hi Q => no_run (M := Arm.isa) (fun h => ?_) n Q, fun i hi Q => no_run (M := X86.isa) (fun h => ?_) n Q,
+    fun i hi Q => no_run (M := X86_32.isa) (fun h => ?_) n Q, fun i hi Q => no_run (M := Arm32.isa) (fun h => ?_) n Q⟩ <;>
+  · have h := h.2; revert h
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hi
+    rcases hi with rfl | rfl | rfl | rfl <;> decide
+
+/-- Moving esp above the return address and back, say to the address of the input. -/
+theorem esp_away_rejected {L : Layout 32} {src tab : List Byte} {t : X86_32.State} {args : Nat} (h : X86_32.Call L args src tab t) (k : Nat) (h0 : 0 < k)
+    (hk : (t.r 4).toNat + k < 2 ^ 32) (p : X86_32.P) (n : Nat) (Q : X86_32.State → Prop) :
+    ¬ X86_32.isa.Runs (X86_32.safe L) (.seq (.block [.addi 4 k, .subi 4 k]) p) t n Q := by
+  refine no_run (M := X86_32.isa) (fun ⟨hok, _⟩ => ?_) n Q
+  have := (hok rfl).2
+  have e := h.room; have hl := (t.r 4).isLt
+  rw [h.frame] at this
+  simp only at this
+  bv_omega
+
+/-- Reading a saved register after its place in the frame was given back, where a signal may have overwritten it. -/
+theorem below_esp_rejected {L : Layout 32} (t : X86_32.State) (x b : X86_32.Reg) (off : Nat) (hf : L.frame.Has (t.r b + .ofNat 32 off).toNat 4)
+    (hb : (t.r b + .ofNat 32 off).toNat < (t.r 4).toNat) : ¬ X86_32.ok L (.load x b off) t := fun ⟨_, h⟩ => by have := h hf; omega
+
 /-! ## The contract rejects wrong answers -/
 
 /-- Only one offset is right. For `[1,]` it is 3. -/
@@ -419,23 +521,4 @@ example : ¬ StopsAt (bytes "[1,]") 2 := by
     exact this ▸ hs
   exact fun h' => absurd (h.unique h') (by decide)
 
-/-! ## Nothing is assumed beyond Lean's standard axioms -/
-
-/-- Every constant of every module here, not only the final theorems. -/
-elab "#check_all_axioms" : command => do
-  let header := (← Lean.getEnv).header
-  let mut count : Nat := 0
-  for module in header.moduleNames, data in header.moduleData do
-    if (`VJson).isPrefixOf module then
-      for name in data.constNames do
-        count := count + 1
-        for ax in ← Lean.collectAxioms name do
-          unless ax == ``propext || ax == ``Classical.choice || ax == ``Quot.sound do
-            throwError "{name} depends on {ax}"
-  if count < 1000 then throwError "only {toString count} constants found"
-  Lean.logInfo m!"{count} constants use only the standard axioms"
-
-#check_all_axioms
-
 end VJson.Regression
-

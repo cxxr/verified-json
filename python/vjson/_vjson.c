@@ -142,14 +142,15 @@ error:
   return NULL;
 }
 
-static int32_t run_parse(vjson_entry *tape, size_t capacity, const uint8_t *src, size_t n) {
+typedef int32_t (*parser)(vjson_entry *, size_t, const uint8_t *, size_t);
+static int32_t run_parse(parser parse, vjson_entry *tape, size_t capacity, const uint8_t *src, size_t n) {
   int32_t r;
   if (n >= NOGIL_THRESHOLD) {
     Py_BEGIN_ALLOW_THREADS
-    r = vjson_parse(tape, capacity, src, n);
+    r = parse(tape, capacity, src, n);
     Py_END_ALLOW_THREADS
   } else {
-    r = vjson_parse(tape, capacity, src, n);
+    r = parse(tape, capacity, src, n);
   }
   return r;
 }
@@ -190,19 +191,19 @@ static PyObject *vjson_py_loads(PyObject *module, PyObject *args, PyObject *kwar
   }
   tape = PyMem_New(vjson_entry, capacity);
   if (tape == NULL) { PyErr_NoMemory(); goto done; }
-  int32_t r = run_parse(tape, capacity, b.src, size);
+  int32_t r = run_parse(vjson_parse, tape, capacity, b.src, size);
   if (r == 0) {
     PyMem_Free(tape);
     tape = PyMem_New(vjson_entry, size);
     if (tape == NULL) { PyErr_NoMemory(); goto done; }
     capacity = size;
-    r = run_parse(tape, capacity, b.src, size);
+    r = run_parse(vjson_parse, tape, capacity, b.src, size);
   }
   if (r <= 0) { /* not zero: a tape as long as the input is never too short */
     size_t at = vjson_error_offset(r);
     const char *message = "invalid JSON";
     if (at == size) message = "unexpected end of JSON";
-    else if (b.src[at] == '"' && vjson_parse_allow_duplicates(tape, capacity, b.src, size) > 0) message = "duplicate object key";
+    else if (b.src[at] == '"' && run_parse(vjson_parse_allow_duplicates, tape, capacity, b.src, size) > 0) message = "duplicate object key";
     fail(b.error, message, at);
     goto done;
   }

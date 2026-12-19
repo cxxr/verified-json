@@ -10,7 +10,8 @@ import VJson.Wasm.Code
   Test vectors for the instruction models. For each target this writes the
   instructions as assembly and, for many random machine states, what the model
   says each one does. `tests/model.c` and `tests/model.mjs` run the real
-  instructions and compare every register and every byte of memory.
+  instructions and compare every register that a shipped program uses and every
+  byte of memory.
 
   Covered: every distinct instruction and condition in the shipped programs,
   random variants of every kind of instruction, and random structured programs,
@@ -38,9 +39,23 @@ def word : Gen UInt64 := do
   | 2 => pure ((← bits) &&& 0xFFFFFFFF)
   | _ => bits
 
+/-- Eight lanes, many of them near what the comparisons look for. -/
+def lanes : Gen UInt64 := do
+  let mut x : UInt64 := 0
+  for _ in [0 : 8] do
+    let b ← if (← below 4) == 0 then bits else pick #[0, 0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23, 0x5B, 0x5C, 0x5D, 0x7F, 0x80, 0xFF]
+    x := (x <<< 8) ||| (b &&& 0xFF)
+  pure x
+
+/-- A number with any count of zero bits at the end, or 0. -/
+def zeros : Gen UInt64 := do
+  let k ← below 65
+  if k == 64 then pure 0 else pure (((← bits) ||| 1) <<< k.toUInt64)
+
 /-- Memory the tests may touch: `size` bytes at `base`, inside a larger mapping. -/
 def size : Nat := 256
-def slots : Nat := 32
+/-- General registers come first, and vector registers from slot 32 on, in two slots each. -/
+def slots : Nat := 64
 
 /-- Stands for the address of the table, which only the linker knows. -/
 def tableMark : UInt64 := 0x7AB1E0007AB1E000
@@ -51,6 +66,7 @@ def window {w : Nat} (base : Nat) : Layout w := { src := ⟨0, 0⟩, out := ⟨.
 
 instance {w : Nat} (r : Region w) (a k : Nat) : Decidable (r.Has a k) := inferInstanceAs (Decidable (_ ∧ _))
 instance {w : Nat} (L : Layout w) (a k : Nat) : Decidable (L.CanRead a k) := inferInstanceAs (Decidable ((_ → _) ∧ (_ ∨ (_ ∧ _) ∨ _ ∨ _ ∨ _)))
+instance {w : Nat} (L : Layout w) (a k : Nat) : Decidable (L.Readable a k) := inferInstanceAs (Decidable (_ ∨ (_ ∧ _) ∨ _ ∨ _ ∨ _))
 instance {w : Nat} (L : Layout w) (a k : Nat) : Decidable (L.CanWrite a k) := inferInstanceAs (Decidable ((_ → _) ∧ (_ ∨ _)))
 
 /-- What the generator needs to know about a target. -/
@@ -137,7 +153,7 @@ def Target.vectors (t : Target I C S) (cases : Array (Case I C)) (trials : Nat) 
     for _ in [0 : trials * 4] do
       if found == trials then break
       let mut regs := #[]
-      for _ in [0 : slots] do regs := regs.push (← word)
+      for i in [0 : slots] do regs := regs.push (← if i < 32 then word else lanes)
       let mut mem := #[]
       for _ in [0 : size] do mem := mem.push (← bits).toUInt8
       if let .instr i := cases[k] then regs ← t.aim i regs
@@ -211,6 +227,11 @@ def at' (r : Array UInt64) (i : Nat) : UInt64 := r.getD i 0
 def memOf {w : Nat} (base : Nat) (mem : Array UInt8) : Mem w := fun a =>
   if base ≤ a.toNat ∧ a.toNat < base + size then (mem.getD (a.toNat - base) 0).toBitVec else 0
 
+def vecOf (r : Array UInt64) (i : Nat) : Vec := fun j => (at' r (32 + 2 * i + j.val / 8) >>> (8 * (j.val % 8)).toUInt64).toUInt8.toBitVec
+/-- What slot `32 + i` holds, if `q` are the vector registers. -/
+def vecSlot (q : Nat → Vec) (i : Nat) : UInt64 :=
+  (List.range 8).foldr (fun k x => (x <<< 8) ||| (⟨q (i / 2) (.ofNat 16 (8 * (i % 2) + k))⟩ : UInt8).toUInt64) 0
+
 def small : Gen UInt64 := do pure (← below 64).toUInt64
 /-- A signed index in -8 … 7 as a 64-bit value. -/
 def signedIndex : Gen UInt64 := do pure ((← below 16).toUInt64 - 8)
@@ -219,11 +240,11 @@ namespace ArmT
 open Arm
 def base : Nat := 0x800000400
 def reg : Gen Reg := do pure (Fin.ofNat 32 (← below 18))
-def vector : Gen (Fin 32) := do pure (Fin.ofNat 32 (16 + (← below 8)))
+def vector : Gen (Fin 32) := do pure (Fin.ofNat 32 (16 + (← below 11)))
 def imm12 : Gen Nat := do pick #[0, 1, 63, 64, 128, 255, 256, ← below 4096]
 def instr : Gen Instr := do
   let d ← reg; let n ← reg; let m ← reg
-  match ← below 18 with
+  match ← below 28 with
   | 0 => pure (.movi d (← below 65536))
   | 1 => pure (.mov d n)
   | 2 => pure (.addi d n (← imm12))
@@ -240,6 +261,15 @@ def instr : Gen Instr := do
   | 14 => pure (.strb d n (← below 64))
   | 15 => pure (.park (← vector) n)
   | 16 => pure (.fetch d (← vector))
+  | 17 => pure (.ldrq (← vector) n m)
+  | 18 => pure (.movb (← vector) (← below 256))
+  | 19 => pure (.cmgt (← vector) (← vector) (← vector))
+  | 20 => pure (.cmeq (← vector) (← vector) (← vector))
+  | 21 => pure (.bic (← vector) (← vector) (← vector))
+  | 22 => pure (.shrn (← vector) (← vector))
+  | 23 => pure (.fmovx d (← vector))
+  | 24 => pure (.addx d n (← imm12))
+  | 25 | 26 => pure (.ctz d n)
   | _ => pure (.adr d)
 def cond : Gen Cond := do
   let n ← reg
@@ -250,19 +280,20 @@ def cond : Gen Cond := do
 def aim (i : Instr) (r : Array UInt64) : Gen (Array UInt64) := do
   let b := (base + 64 + (← below 64)).toUInt64
   match i with
-  | .ldrb _ n m => pure ((r.set! m.val (((← bits) <<< 32) ||| (← small))).set! n.val b)
+  | .ldrb _ n m | .ldrq _ n m => pure ((r.set! m.val (((← bits) <<< 32) ||| (← small))).set! n.val b)
+  | .ctz _ n => pure (r.set! n.val (← zeros))
   | .ldr _ n _ | .str _ n _ | .strb _ n _ => pure (r.set! n.val b)
   | _ => pure r
 instance (L : Layout 64) (i : Instr) (s : State) : Decidable (ok L i s) := by cases i <;> (simp only [ok]; infer_instance)
-/-- Slots 18–25 are s16–s23. -/
+/-- The vector slots are v16–v26. -/
 def target : Target Instr Cond State where
   name := "aarch64"
   step := step
   test := test
   allowed i s := decide (ok (window base) i s)
   base := base
-  make r mem := { x := fun i => (at' r i.val).toBitVec, s := fun v => (at' r (v.val + 2)).toBitVec.setWidth 32, mem := memOf base mem, table := tableMark.toBitVec }
-  regs s := (Array.range slots).map fun i => if i < 18 then ⟨s.x (Fin.ofNat 32 i)⟩ else if i < 26 then ⟨(s.s (Fin.ofNat 32 (i - 2))).setWidth 64⟩ else 0
+  make r mem := { x := fun i => (at' r i.val).toBitVec, q := fun v => vecOf r (v.val - 16), mem := memOf base mem, table := tableMark.toBitVec }
+  regs s := (Array.range slots).map fun i => if i < 18 then ⟨s.x (Fin.ofNat 32 i)⟩ else if 32 ≤ i && i < 54 then vecSlot (fun k => s.q (Fin.ofNat 32 (16 + k))) (i - 32) else 0
   read s a := ⟨s.mem (.ofNat 64 a)⟩
   used := programInstrs parse ++ programInstrs strict ++ programInstrs unescape
   usedConds := programConds parse ++ programConds strict ++ programConds unescape
@@ -271,7 +302,7 @@ def target : Target Instr Cond State where
   aim := aim
   loop n b := .seq (.block [.movi 17 0]) (.while (.lti 17 n) (.seq b (.block [.addi 17 17 1])))
   plain i := match i with
-    | .adr _ | .ldrb .. | .ldr .. | .str .. | .strb .. => false
+    | .adr _ | .ldrb .. | .ldr .. | .str .. | .strb .. | .ldrq .. => false
     | i => dest i ≠ some 17
 end ArmT
 
@@ -279,11 +310,11 @@ namespace X86T
 open X86
 def base : Nat := 0x800000400
 def reg : Gen Reg := pick #[0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12]
-def vector : Gen (Fin 16) := do pure (Fin.ofNat 16 (← below 11))
+def vector : Gen (Fin 16) := do pure (Fin.ofNat 16 (← below 14))
 def imm : Gen Nat := do pick #[0, 1, 63, 64, 127, 128, 255, 256, 0x7FFFFFFF, ← below (2 ^ 31)]
 def instr : Gen Instr := do
   let d ← reg; let n ← reg; let m ← reg
-  match ← below 19 with
+  match ← below 28 with
   | 0 => pure (.movi d (← pick #[0, 1, 0xFFFFFFFF, 0x80000000, ← below (2 ^ 32)]))
   | 1 => pure (.mov d n)
   | 2 => pure (.addi d (← imm))
@@ -301,6 +332,14 @@ def instr : Gen Instr := do
   | 15 => pure (.restore d (← vector))
   | 16 => pure (.park (← vector) n)
   | 17 => pure (.fetch d (← vector))
+  | 18 => pure (.movdqu (← vector) n m)
+  | 19 => pure (.movdqa (← vector) (← vector))
+  | 20 => pure (.splat (← vector) (← vector))
+  | 21 => pure (.pcmpgtb (← vector) (← vector))
+  | 22 => pure (.pcmpeqb (← vector) (← vector))
+  | 23 => pure (.pandn (← vector) (← vector))
+  | 24 => pure (.pmovmskb d (← vector))
+  | 25 | 26 => pure (.bsf d n)
   | _ => pure (.lea d)
 def cond : Gen Cond := do
   let n ← reg
@@ -311,10 +350,11 @@ def cond : Gen Cond := do
 def aim (i : Instr) (r : Array UInt64) : Gen (Array UInt64) := do
   let b := (base + 64 + (← below 64)).toUInt64
   match i with
-  | .loadb _ n m | .load _ n m _ | .store n m _ _ | .storeb n m _ _ => pure ((r.set! m.val (← signedIndex)).set! n.val b)
+  | .loadb _ n m | .load _ n m _ | .store n m _ _ | .storeb n m _ _ | .movdqu _ n m => pure ((r.set! m.val (← signedIndex)).set! n.val b)
+  | .bsf _ n => pure (r.set! n.val (← zeros))
   | _ => pure r
 instance (L : Layout 64) (i : Instr) (s : State) : Decidable (ok L i s) := by cases i <;> (simp only [ok]; infer_instance)
-/-- Slots 16–26 are xmm0–xmm10. rsp, r13, r14 and r15 belong to the harness. -/
+/-- The vector slots are xmm0–xmm13. rsp, r13, r14 and r15 belong to the harness. -/
 def live (i : Nat) : Bool := i < 13 && i != 4
 def target : Target Instr Cond State where
   name := "x86_64"
@@ -322,9 +362,9 @@ def target : Target Instr Cond State where
   test := test
   allowed i s := decide (ok (window base) i s)
   base := base
-  make r mem := { r := fun i => (at' r i.val).toBitVec, v := fun i => (at' r (16 + i.val)).toBitVec, mem := memOf base mem, table := tableMark.toBitVec }
+  make r mem := { r := fun i => (at' r i.val).toBitVec, q := fun i => vecOf r i.val, mem := memOf base mem, table := tableMark.toBitVec }
   regs s := (Array.range slots).map fun i =>
-    if live i then ⟨s.r (Fin.ofNat 16 i)⟩ else if 16 ≤ i && i < 27 then ⟨s.v (Fin.ofNat 16 (i - 16))⟩ else 0
+    if live i then ⟨s.r (Fin.ofNat 16 i)⟩ else if 32 ≤ i && i < 60 then vecSlot (fun k => s.q (Fin.ofNat 16 k)) (i - 32) else 0
   read s a := ⟨s.mem (.ofNat 64 a)⟩
   used := programInstrs parse ++ programInstrs strict ++ programInstrs unescape
   usedConds := programConds parse ++ programConds strict ++ programConds unescape
@@ -333,9 +373,9 @@ def target : Target Instr Cond State where
   aim := aim
   loop n b := .seq (.block [.movi 12 0]) (.while (.lti 12 n) (.seq b (.block [.addi 12 1])))
   plain i := match i with
-    | .lea _ | .loadb .. | .load .. | .store .. | .storeb .. => false
-    | .movi d _ | .mov d _ | .addi d _ | .subi d _ | .add d _ | .sub d _ | .shl d _ | .shr d _ | .low d _ | .restore d _ | .fetch d _ => d != 12
-    | .save .. | .park .. => true
+    | .lea _ | .loadb .. | .load .. | .store .. | .storeb .. | .movdqu .. | .bsf .. => false
+    | .movi d _ | .mov d _ | .addi d _ | .subi d _ | .add d _ | .sub d _ | .shl d _ | .shr d _ | .low d _ | .restore d _ | .fetch d _ | .pmovmskb d _ => d != 12
+    | _ => true
 end X86T
 
 /-- The 32-bit targets use the low half of each slot. -/
@@ -446,12 +486,15 @@ def aim (i : Instr) (r : Array UInt64) : Gen (Array UInt64) := do
   | .loadb _ n m => pure ((r.set! m.val (← signedIndex)).set! n.val b)
   | .load _ n _ | .store n _ _ | .storeb n _ _ => pure (r.set! n.val b)
   | _ => pure r
-instance (L : Layout 32) (i : Instr) (s : State) : Decidable (ok L i s) := by cases i <;> (simp only [ok]; infer_instance)
+instance (L : Layout 32) (i : Instr) (s : State) : Decidable (ok L i s) := by cases i <;> (simp only [ok, inFrame, live]; infer_instance)
 def target : Target Instr Cond State where
   name := "i686"
   step := step
   test := test
-  allowed i s := decide (ok (window base) i s)
+  -- the window has no frame for the stack pointer to stay in
+  allowed i s := match i with
+    | .addi .. | .subi .. => true
+    | _ => decide (ok (window base) i s)
   base := base
   -- the stack pointer always has to be usable
   make r mem := { r := fun i => if i = 4 then .ofNat 32 (base + 64 + 4 * ((at' r 4).toNat % 16)) else low32 r i.val
@@ -473,12 +516,13 @@ namespace WasmT
 open Wasm
 def base : Nat := 1024
 def reg : Gen Local := do pure (Fin.ofNat 20 (← below 20))
+def vector : Gen VLocal := do pure (Fin.ofNat 2 (← below 2))
 def imm : Gen Nat := do pick #[0, 1, 31, 32, 63, 64, 127, 128, 255, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, ← below (2 ^ 32), ← below 8192]
 instance : Inhabited Op := ⟨.add⟩
 def op : Gen Op := pick #[.add, .sub, .and, .shl, .shr]
 def instr : Gen Instr := do
   let d ← reg; let a ← reg; let b ← reg
-  match ← below 12 with
+  match ← below 19 with
   | 0 | 1 => pure (.const d (← imm))
   | 2 => pure (.copy d a)
   | 3 | 4 => pure (.op (← op) d a b)
@@ -487,6 +531,11 @@ def instr : Gen Instr := do
   | 8 => pure (.load d a b (← pick #[0, 4, ← below 40]))
   | 9 => pure (.store a b (← pick #[0, 4, ← below 40]) d)
   | 10 => pure (.storeb a b (← below 40) d)
+  | 11 => pure (.vload (← vector) a b)
+  | 12 | 13 => pure (.vgt (← vector) (← vector) (← pick #[0x1F, 0x7F, 0x80, ← below 256]))
+  | 14 | 15 => pure (.vdrop (← vector) (← vector) (← pick #[0x22, 0x5C, ← below 256]))
+  | 16 => pure (.bitmask d (← vector))
+  | 17 => pure (.ctz d a)
   | _ => pure (.tableAt d)
 def cond : Gen Cond := do
   let n ← reg
@@ -497,9 +546,12 @@ def cond : Gen Cond := do
 def aim (i : Instr) (r : Array UInt64) : Gen (Array UInt64) := do
   let b := (base + 64 + (← below 64)).toUInt64
   match i with
-  | .loadb _ n m | .load _ n m _ | .store n m _ _ | .storeb n m _ _ => pure ((r.set! m.val (← signedIndex)).set! n.val b)
+  | .loadb _ n m | .load _ n m _ | .store n m _ _ | .storeb n m _ _ | .vload _ n m => pure ((r.set! m.val (← signedIndex)).set! n.val b)
+  | .ctz _ n => pure (r.set! n.val (← zeros))
   | _ => pure r
 instance (L : Layout 32) (i : Instr) (s : State) : Decidable (ok L i s) := by cases i <;> (simp only [ok]; infer_instance)
+/-- The harness passes the `v128` locals in memory, because JavaScript cannot. -/
+def vectorsAt : Nat := 512
 /-- Every case's table sits after one filler table of this size. -/
 def tableAt : Nat := 77
 def target : Target Instr Cond State where
@@ -508,8 +560,8 @@ def target : Target Instr Cond State where
   test := test
   allowed i s := decide (ok (window base) i s)
   base := base
-  make r mem := { l := fun i => low32 r i.val, mem := memOf base mem, table := .ofNat 32 tableAt }
-  regs s := (Array.range slots).map fun i => if i < 20 then wide (s.l (Fin.ofNat 20 i)) else 0
+  make r mem := { l := fun i => low32 r i.val, q := fun i => vecOf r i.val, mem := memOf base mem, table := .ofNat 32 tableAt }
+  regs s := (Array.range slots).map fun i => if i < 20 then wide (s.l (Fin.ofNat 20 i)) else if 32 ≤ i && i < 36 then vecSlot (fun k => s.q (Fin.ofNat 2 k)) (i - 32) else 0
   read s a := ⟨s.mem (.ofNat 32 a)⟩
   used := programInstrs parse ++ programInstrs strict ++ programInstrs unescape
   usedConds := programConds parse ++ programConds strict ++ programConds unescape
@@ -518,8 +570,9 @@ def target : Target Instr Cond State where
   aim := aim
   loop n b := .seq (.block [.const 11 0]) (.while (.lti 11 n) (.seq b (.block [.opi .add 11 11 1])))
   plain i := match i with
-    | .tableAt _ | .loadb .. | .load .. | .store .. | .storeb .. => false
-    | .const d _ | .copy d _ | .op _ d _ _ | .opi _ d _ _ => d != 11
+    | .tableAt _ | .loadb .. | .load .. | .store .. | .storeb .. | .vload .. => false
+    | .const d _ | .copy d _ | .op _ d _ _ | .opi _ d _ _ | .bitmask d _ | .ctz d _ => d != 11
+    | .vgt .. | .vdrop .. => true
 /-- One exported function per case and local, so that every local can be read back. -/
 def write (dir : String) : IO Unit := do
   let showI (i : Instr) := " ; ".intercalate ((Wasm.instr tableAt i).map (·.text))
@@ -529,6 +582,11 @@ def write (dir : String) : IO Unit := do
     let vectors ← target.vectors cases 40
     pure (cases, vectors) : Gen _).run 0x9E3779B97F4A7C15
   checkCovered "wasm" (dedupe showI target.used).size missing
+  -- the same code, between loading and storing the `v128` locals
+  let code (f : Func) (table : Nat) : List Code :=
+    ([0, 1].flatMap fun v : VLocal => [Wasm.const (vectorsAt + 16 * v.val), simd "v128.load" 0 [0, 0], setV v]) ++
+    prog table f.body ++
+    ([0, 1].flatMap fun v : VLocal => [Wasm.const (vectorsAt + 32 + 16 * v.val), getV v, simd "v128.store" 11 [0, 0]]) ++ [get 0, endCode]
   let filler : Func := ⟨"filler", 20, .block [], List.replicate tableAt 0⟩
   let funcs := (cases.mapIdx fun k c => (List.range 20).map fun l =>
     let result : P := .block [.copy 0 (Fin.ofNat 20 l)]
@@ -541,7 +599,7 @@ def write (dir : String) : IO Unit := do
   let conds := (cases.mapIdx fun k c => match c with
     | .cond c => [(⟨s!"c{k}_taken", 20, .ite c (.block [.const 0 1]) (.block [.const 0 0]), []⟩ : Func)]
     | _ => []).toList.flatten
-  IO.FS.writeBinFile s!"{dir}/wasm_cases.wasm" ⟨(encodeModule (filler :: funcs ++ conds)).toArray⟩
+  IO.FS.writeBinFile s!"{dir}/wasm_cases.wasm" ⟨(encodeModule (filler :: funcs ++ conds) code).toArray⟩
   IO.FS.writeBinFile s!"{dir}/wasm.vec" (vectors.foldl (fun b v => b ++ v.bytes) (u32 cases.size ++ u32 vectors.size))
   let label : Case Instr Cond → String | .instr i => showI i | .cond c => "cond " ++ showC c | .prog _ => "program"
   IO.FS.writeFile s!"{dir}/wasm.txt" ("\n".intercalate (cases.map label).toList ++ "\n")

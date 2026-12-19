@@ -36,7 +36,7 @@ def Untouched (m₀ m : Mem w) (a : BitVec w) (i j : Nat) : Prop := ∀ n, i ≤
     `a`, and memory went from `m₀` to `m`. -/
 def ParseOK (src : List Byte) (cap : Nat) (m₀ m : Mem w) (a : BitVec w) (r : BitVec 32) : Prop :=
   -- positive: `src` is a document, `r` is the length of its tape, the tape is
-  -- in memory, and nothing after it was written
+  -- in memory, and what follows it is as it was
   (0 < r.toInt ∧ ∃ t, Document src t ∧ t.length ≤ cap ∧ r = .ofNat 32 t.length ∧ TapeIn m a t ∧
     Untouched m₀ m a (8 * t.length) (8 * cap)) ∨
   -- zero: some beginning of `src` already needs a longer tape
@@ -64,13 +64,26 @@ def StrictOK (src : List Byte) (cap : Nat) (m : Mem w) (a : BitVec w) (r : BitVe
     ∃ t j i e, Document src t ∧ FirstRepeat src t j i ∧ (∀ j' ≤ j, Spare src t cap j') ∧ t[i]? = some e ∧ off = e.start))
 
 /-- `r` is what the string decoder returned for `src`, writing at `a`. It wrote
-    `r` bytes and nothing after them. If `src` is the inside of a valid string,
+    `r` bytes and left the rest as it was. If `src` is the inside of a valid string,
     they are the text it stands for. For any other `src` they are `unesc src`,
     whose exact value is of no interest, except that it depends on nothing but
     `src`. -/
 def UnescapeOK (src : List Byte) (m₀ m : Mem w) (a : BitVec w) (r : BitVec 32) : Prop :=
   ∃ text, r.toNat = text.length ∧ text.length ≤ src.length ∧ m.Holds a text ∧ Untouched m₀ m a text.length src.length ∧
     (∀ d, Chars src d → text = d) ∧ text = unesc src
+
+/-! ## When the input changes during the call
+
+The answers above assume that the input stays the same until the routine
+returns. If it does not, the answer means nothing, but this much still holds. -/
+
+/-- `r` is what either parser returned for `n` bytes that may have changed under it. -/
+def ParseInRange (n cap : Nat) (m : Mem w) (a : BitVec w) (r : BitVec 32) : Prop :=
+  -- a tape that fits, on which every entry is a place in the input, or no tape
+  r.toInt ≤ 0 ∨ ∃ t, t.length ≤ cap ∧ r = .ofNat 32 t.length ∧ TapeIn m a t ∧ ∀ e ∈ t, e.start < n ∧ 1 ≤ e.stop ∧ e.stop ≤ n
+
+/-- The same for the string decoder: no more bytes than the input has, and none written after them. -/
+def UnescapeInRange (n : Nat) (m₀ m : Mem w) (a : BitVec w) (r : BitVec 32) : Prop := r.toNat ≤ n ∧ Untouched m₀ m a r.toNat n
 
 /-- Longest input the routines take. Offsets and results then fit in 31 bits. -/
 def maxInput : Nat := 2 ^ 31 - 2

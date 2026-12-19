@@ -58,6 +58,8 @@ def lower : Lowering Core.isa isa where
     | .stb j off v => [fetch 2 j, .load 7 4 16, .add 7 2, fetch 2 v, .storeb 7 off.val 2]
     | .ldv d i => [.load 2 4 (4 * (11 + i.val)), put d 2]
     | .stv i a => [fetch 2 a, .store 4 (4 * (11 + i.val)) 2]
+    | .plain _ _ => [] -- not used, see `Core.scalar`
+    | .tick => []
   cond
     | .lt a b => ([fetch 2 a, fetch 7 b], .lt 2 7)
     | .lti a imm => ([fetch 2 a], .lti 2 imm)
@@ -79,8 +81,8 @@ def leave : List Instr :=
 
 def routine (capacity : Nat) (p : Core.P) : P := .seq (.block (enter capacity)) (.seq (lower.prog p) (.block leave))
 
-def parse : P := routine 92 Core.parse
-def strict : P := routine 92 Core.parseStrict
+def parse : P := routine 92 (Core.parse false)
+def strict : P := routine 92 (Core.parseStrict false)
 def unescape : P := routine 88 Core.unescape
 
 end VJson.X86_32

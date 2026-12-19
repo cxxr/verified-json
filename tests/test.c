@@ -198,7 +198,8 @@ static void quick(const uint8_t *s, size_t n) {
 static void exhaustive(void) {
   /* every byte at every position of a document that visits most states */
   static const char *templates[] = {
-    "[{\"a\\n\":-1.5e+3,\"b\":[]},true,false,null]", "\"\\uD834\\uDD1E\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80\"", " { } ", "0", "-0.0E-0 "};
+    "[{\"a\\n\":-1.5e+3,\"b\":[]},true,false,null]", "\"\\uD834\\uDD1E\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80\"", " { } ", "0", "-0.0E-0 ",
+    "[\"more than 32 plain characters in a row\",1]"};
   for (size_t t = 0; t < sizeof templates / sizeof *templates; t++) {
     uint8_t buf[64];
     size_t n = strlen(templates[t]);
@@ -422,6 +423,11 @@ static void limits(void) {
   CHECK(vjson_parse((vjson_entry *)bad, SIZE_MAX, bad, SIZE_MAX) == VJSON_TOO_LARGE, "parse SIZE_MAX");
   CHECK(vjson_parse_allow_duplicates((vjson_entry *)bad, SIZE_MAX, bad, VJSON_MAX_INPUT + 1) == VJSON_TOO_LARGE, "allow_duplicates limit");
   CHECK(vjson_unescape(bad, bad, VJSON_MAX_INPUT + 1) == VJSON_TOO_LARGE, "unescape limit");
+  if (sizeof(void *) == 4) { /* a buffer this large cannot exist, so it is really much smaller */
+    size_t n = SIZE_MAX / sizeof(vjson_entry) + 1;
+    CHECK(vjson_parse((vjson_entry *)bad, n, bad, n) == VJSON_TOO_LARGE, "impossible tape");
+    CHECK(vjson_parse_allow_duplicates((vjson_entry *)bad, n, bad, n) == VJSON_TOO_LARGE, "impossible tape");
+  }
   CHECK(vjson_parse(NULL, 0, NULL, 0) == -1 && vjson_parse_allow_duplicates(NULL, 0, NULL, 0) == -1, "empty input");
   CHECK(vjson_unescape(NULL, NULL, 0) == 0, "empty string");
   vjson_entry e;

@@ -25,6 +25,20 @@ if ${CC:-cc} --version 2>/dev/null | grep -qi clang; then
   done
 fi
 
+# The linker makes every stack executable if one object does not say that it does
+# not need that. The Python package links all four files, three of them empty.
+if ${CC:-cc} --version 2>/dev/null | grep -qi clang; then linux='-target x86_64-linux-gnu'
+elif ${CC:-cc} -dumpmachine | grep -q linux; then linux=
+else linux=none; fi
+if [ "$linux" != none ]; then
+  object=$(mktemp "${TMPDIR:-/tmp}/vjson.XXXXXX")
+  trap 'rm -f "$object"' EXIT
+  for file in asm/*.S; do
+    ${CC:-cc} $linux -c "$file" -o "$object"
+    grep -q GNU-stack "$object" || { echo "$file does not say that it needs no executable stack" >&2; exit 1; }
+  done
+fi
+
 # Use the host preprocessor so the negative tests need no cross toolchain.
 endian_error='vjson requires little-endian'
 for endian in __ARMEB__ __AARCH64EB__; do

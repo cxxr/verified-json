@@ -48,6 +48,20 @@ inductive Exec : Prog M.Instr M.Cond → M.State → M.State → Nat → Prop
 def Runs (p : Prog M.Instr M.Cond) (s : M.State) (n : Nat) (Q : M.State → Prop) : Prop :=
   ∃ u c, M.Exec ok p s u c ∧ c ≤ n ∧ Q u
 
+/-- The same machine while something else interferes: `env k` may change the
+    state just before instruction number `k`. A state here is that count and
+    the machine's own state. No branch condition reads memory, so it does not
+    matter that nothing happens between a test and the next instruction. -/
+def disturbed (env : Nat → M.State → M.State) : Isa where
+  State := Nat × M.State
+  Instr := M.Instr
+  Cond := M.Cond
+  step i s := (s.1 + 1, M.step i (env s.1 s.2))
+  test c s := M.test c s.2
+
+/-- The permission is checked after the interference, on what the instruction really sees. -/
+def okDisturbed (env : Nat → M.State → M.State) (i : M.Instr) (s : Nat × M.State) : Prop := ok i (env s.1 s.2)
+
 /-! ## Proof rules (untrusted, proven) -/
 
 variable {M ok}

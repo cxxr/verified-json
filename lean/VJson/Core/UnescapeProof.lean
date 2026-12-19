@@ -78,7 +78,7 @@ theorem byte_ofNat (b : Byte) : b.setWidth 32 = BitVec.ofNat 32 b.toNat := by
   rw [byte_width, toNat_ofNat (by have := b.isLt; omega)]
 
 /-- One hex digit moves into the low four bits of `d`. -/
-theorem block_hexDigit {d : Reg} (hd : d = A ∨ d = B) {v : Nat} (_hv : v < 2 ^ 24) (hn : src.length < 2 ^ 31)
+theorem block_hexDigit {d : Reg} (hd : d = A ∨ d = B) {v : Nat} (hn : src.length < 2 ^ 31)
     (h : At o₀ src i l s) (hi : i < src.length) (hs : s.r d = .ofNat 32 v) :
     Isa.Block (M := isa) ok (hexDigit d) s (fun u => At o₀ src (i + 1) l u ∧
       u.r d = .ofNat 32 (16 * v + hexNat (src.getD i 0)) ∧ ∀ q, q ≠ d → q ≠ I → q ≠ C → u.r q = s.r q) := by
@@ -115,14 +115,14 @@ theorem block_hexQuad {d : Reg} (hd : d = A ∨ d = B) (hn : src.length < 2 ^ 31
     all_goals first | exact h.out | exact h.fresh
   refine ⟨trivial, ?_⟩
   refine Block.append (Block.append (Block.append ?_))
-  refine Block.mono (block_hexDigit hd (v := 0) (by decide) hn start (by omega) (set_same _ _ _)) ?_
+  refine Block.mono (block_hexDigit hd (v := 0) hn start (by omega) (set_same _ _ _)) ?_
   rintro u ⟨u1, u2, u3⟩
-  refine Block.mono (block_hexDigit hd (by omega) hn u1 (by omega) u2) ?_
+  refine Block.mono (block_hexDigit hd hn u1 (by omega) u2) ?_
   rintro v ⟨v1, v2, v3⟩
-  refine Block.mono (block_hexDigit hd (by omega) hn v1 (by omega) v2) ?_
+  refine Block.mono (block_hexDigit hd hn v1 (by omega) v2) ?_
   rintro w ⟨w1, w2, w3⟩
   simp only [Nat.add_assoc, Nat.reduceAdd] at w1 w2
-  refine Block.mono (block_hexDigit hd (by omega) hn w1 (by omega) w2) ?_
+  refine Block.mono (block_hexDigit hd hn w1 (by omega) w2) ?_
   rintro x ⟨x1, x2, x3⟩
   refine ⟨x1, by rw [x2]; congr 1; unfold quad; omega, fun q a b c => ?_⟩
   rw [x3 q a b c, w3 q a b c, v3 q a b c, u3 q a b c]; simp only [step, State.set, a, ite_false]

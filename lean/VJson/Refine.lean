@@ -48,6 +48,15 @@ theorem load_src (h : MemRel L m₀ src tab size out m) {i : Nat} (hi : i < src.
   have := h.src_size
   constructor <;> omega
 
+/-- Sixteen bytes at once, starting anywhere. -/
+theorem load_vector (h : MemRel L m₀ src tab size out m) {i : Nat} (hi : i + 16 ≤ src.length) :
+    (∀ k < 16, m (L.src.base + .ofNat w i + .ofNat w k) = src.getD (i + k) 0) ∧ L.Readable (L.src.base + .ofNat w i).toNat 16 := by
+  refine ⟨fun k hk => ?_, .inl ?_⟩
+  · rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact h.src _ _ (getD_of_lt (by omega))
+  · have := h.src_size
+    rw [addr_toNat h.valid.src_fits (by omega)]
+    constructor <;> omega
+
 theorem load_tab (h : MemRel L m₀ src tab size out m) {i : Nat} (hi : i < tab.length) :
     m (L.tab.base + .ofNat w i) = tab.getD i 0 ∧ L.CanRead (L.tab.base + .ofNat w i).toNat 1 := by
   refine ⟨h.tab i _ (getD_of_lt hi), fun _ => Nat.one_dvd _, .inr (.inr (.inl ?_))⟩
@@ -251,6 +260,17 @@ theorem readable_all {L : Layout w} {p : P} (h : L.readOut = true ∨ p.all noRe
   rcases h with h | h
   · induction p <;> simp_all [Prog.all, readable]
   · induction p <;> simp_all [Prog.all, readable]
+
+theorem all_and {f g : Instr → Bool} {p : P} (h : p.all f (fun _ => true) = true) (h' : p.all g (fun _ => true) = true) : p.all (fun i => f i && g i) (fun _ => true) = true := by
+  induction p <;> simp_all [Prog.all]
+
+/-- The same for a target without vectors. -/
+theorem readable_scalar {L : Layout w} {p : P} (h : L.readOut = true ∨ p.all noReadBack (fun _ => true) = true) (hp : p.all scalar (fun _ => true) = true) :
+    p.all (fun i => readable L i && scalar i) (fun _ => true) = true := all_and (readable_all h) hp
+
+theorem parse_covered (wide : Bool) : (parse wide).covered cost 0 = true := by cases wide <;> decide
+theorem strict_covered (wide : Bool) : (parseStrict wide).covered cost 0 = true := by cases wide <;> decide
+theorem unescape_covered : unescape.covered cost 0 = true := by decide
 
 theorem unescape_noReadBack : unescape.all noReadBack (fun _ => true) = true := by decide
 

@@ -81,23 +81,37 @@ def test : Cond → State → Bool
 
 abbrev isa : Isa := ⟨State, Instr, Cond, step, test⟩
 
-/-- The memory each instruction touches must be allowed. Stack space may only
-    be written at or above the stack pointer, where a signal handler cannot
-    overwrite it. -/
+/-- A signal handler may overwrite whatever is below the stack pointer, so an
+    access to the frame has to be at or above it. -/
+def live (L : Layout 32) (s : State) (a k : Nat) : Prop := L.frame.Has a k → (s.r 4).toNat ≤ a
+
+/-- The stack pointer never leaves the space between the bottom of the frame and the return address. -/
+def inFrame (L : Layout 32) (d : Reg) (v : BitVec 32) : Prop :=
+  d = 4 → L.frame.base.toNat ≤ v.toNat ∧ v.toNat ≤ L.frame.base.toNat + L.frame.size
+
+/-- The memory each instruction touches must be allowed. `call` pushes and
+    `pop` takes back one word below the stack pointer. -/
 def ok (L : Layout 32) : Instr → State → Prop
+  | .addi d imm, s => inFrame L d (s.r d + .ofNat 32 imm)
+  | .subi d imm, s => inFrame L d (s.r d - .ofNat 32 imm)
   | .getTable _, s => L.CanWrite (s.r 4 - .ofNat 32 4).toNat 4
-  | .loadb _ b i, s => L.CanRead (s.r b + s.r i).toNat 1
-  | .load _ b off, s => L.CanRead (s.r b + .ofNat 32 off).toNat 4
-  | .store b off _, s => L.CanWrite (s.r b + .ofNat 32 off).toNat 4 ∧
-      (L.frame.Has (s.r b + .ofNat 32 off).toNat 4 → (s.r 4).toNat ≤ (s.r b + .ofNat 32 off).toNat)
-  | .storeb b off _, s => L.CanWrite (s.r b + .ofNat 32 off).toNat 1 ∧
-      (L.frame.Has (s.r b + .ofNat 32 off).toNat 1 → (s.r 4).toNat ≤ (s.r b + .ofNat 32 off).toNat)
+  | .loadb _ b i, s => L.CanRead (s.r b + s.r i).toNat 1 ∧ live L s (s.r b + s.r i).toNat 1
+  | .load _ b off, s => L.CanRead (s.r b + .ofNat 32 off).toNat 4 ∧ live L s (s.r b + .ofNat 32 off).toNat 4
+  | .store b off _, s => L.CanWrite (s.r b + .ofNat 32 off).toNat 4 ∧ live L s (s.r b + .ofNat 32 off).toNat 4
+  | .storeb b off _, s => L.CanWrite (s.r b + .ofNat 32 off).toNat 1 ∧ live L s (s.r b + .ofNat 32 off).toNat 1
   | _, _ => True
 
-/-- esp may only move by a constant, to open and close the frame. -/
+/-- esp may only move by a constant, for which `ok` says how far, and be the
+    base of an address. It is never copied. -/
 def confined : Instr → Bool
-  | .addi _ _ | .subi _ _ | .store .. | .storeb .. => true
-  | .movi d _ | .mov d _ | .add d _ | .sub d _ | .shl d _ | .shr d _ | .low d _ | .getTable d | .lea d _ | .loadb d _ _ | .load d _ _ => d != 4
+  | .addi _ _ | .subi _ _ => true
+  | .movi d _ | .shl d _ | .shr d _ | .low d _ | .getTable d | .load d _ _ | .store _ _ d | .storeb _ _ d => d != 4
+  | .mov d n | .add d n | .sub d n | .lea d n => d != 4 && n != 4
+  | .loadb d b i => d != 4 && b != 4 && i != 4
+
+def confinedCond : Cond → Bool
+  | .lt a b => a != 4 && b != 4
+  | .lti a _ | .eqi a _ => a != 4
 
 /-- What every single step of a routine has to respect. -/
 def safe (L : Layout 32) (i : Instr) (s : State) : Prop := ok L i s ∧ confined i = true

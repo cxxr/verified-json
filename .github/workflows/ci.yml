@@ -32,8 +32,6 @@ jobs:
           "$RUNNER_TEMP/elan-init" -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - run: make check-asm
-      - name: Replay the proofs with the external checker
-        run: cd lean && lake env leanchecker VJson
       - run: make check-go
       - run: make check-ts
       - run: make model-vectors

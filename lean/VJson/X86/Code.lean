@@ -24,6 +24,16 @@ def loc (r : Core.Reg) : Reg :=
 /-- The extra variables live in xmm3–xmm10. -/
 def vloc (i : Core.Var) : Fin 16 := ⟨3 + i.val, by omega⟩
 
+/-- xmm11 holds 16 bytes of input. Mark the ordinary ones in xmm13. SSE2 has no constants, so they come from `d`. -/
+def marks (d : Reg) : List Instr :=
+  [.movi d 0x1F1F1F1F, .park 12 d, .splat 12 12, .movdqa 13 11, .pcmpgtb 13 12,
+   .movi d 0x22222222, .park 12 d, .splat 12 12, .pcmpeqb 12 11, .pandn 12 13,
+   .movi d 0x5C5C5C5C, .park 13 d, .splat 13 13, .pcmpeqb 13 11, .pandn 13 12]
+
+/-- Find how many there are before one that is not: with one bit for each mark, add one. The carry runs through them and
+    sets the first bit that was clear. -/
+def count (d : Reg) : List Instr := marks d ++ [.pmovmskb d 13, .addi d 1, .bsf d d]
+
 def lower : Lowering Core.isa isa where
   instr
     | .li d imm => [.movi (loc d) imm]
@@ -42,6 +52,8 @@ def lower : Lowering Core.isa isa where
     | .stb j off v => [.storeb 7 (loc j) off.val (loc v)]
     | .ldv d i => [.fetch (loc d) (vloc i)]
     | .stv i a => [.park (vloc i) (loc a)]
+    | .plain d i => .movdqu 11 6 (loc i) :: count (loc d)
+    | .tick => []
   cond
     | .lt a b => ([], .lt (loc a) (loc b))
     | .lti a imm => ([], .lti (loc a) imm)
@@ -58,8 +70,8 @@ def leave : List Instr := [.mov 0 (loc 2), .restore 3 0, .restore 5 1, .restore 
 
 def routine (p : Core.P) : P := .seq (.block enter) (.seq (lower.prog p) (.block leave))
 
-def parse : P := routine Core.parse
-def strict : P := routine Core.parseStrict
+def parse : P := routine (Core.parse true)
+def strict : P := routine (Core.parseStrict true)
 def unescape : P := routine Core.unescape
 
 end VJson.X86

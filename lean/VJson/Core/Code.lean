@@ -7,7 +7,9 @@ import VJson.Unescape
 
   The parser spends one table lookup on the class of the next byte and one on
   what to do about it. A plain step only changes the state. Anything else
-  opens, closes or finishes a tape entry.
+  opens, closes or finishes a tape entry. After an ordinary character inside a
+  string, targets with vectors (`wide`) skip those that follow it, up to 16 at
+  a time.
 -/
 
 namespace VJson
@@ -31,6 +33,9 @@ def Act.enc : Act → Nat
   | .go s => s.enc
   | .push s => 64 + s.enc
   | .stop => 128 | .stopBefore => 129 | .close => 130 | .colon => 131 | .comma => 132
+
+/-- The table's code for an action. An ordinary character inside a string gets its own. No state is 0, so no `push` uses it. -/
+def code (s : St) (a : Act) : Nat := if s = .str ∧ a = .go .str then 64 else a.enc
 
 def allStates : List St :=
   [.value, .arrayStart, .objectStart, .key, .afterKey, .afterTop, .afterElement, .afterMember,
@@ -67,7 +72,7 @@ def endClass : Nat := 63
 
 def transition (s k : Nat) : Nat :=
   let st := allStates.getD (s - 4) .reject
-  if k = endClass then (deltaEnd st).enc else (delta st (reps.getD k 0)).enc
+  if k = endClass then (deltaEnd st).enc else code st (delta st (reps.getD k 0))
 
 /-- Byte classes, then one row of 64 actions per state. -/
 @[irreducible] def parseTable : List Byte := List.ofFn (n := 49 * 64) fun i =>
@@ -130,14 +135,26 @@ def doClose : P :=
         (.block [mov AF CTX, low AF 1, addi AF St.afterElement.enc]))
       (.block [mov ST AF]))
 
+/-- Skip ordinary characters, if 16 bytes are left to look at. The ticks and `plain` count for 19 steps, which is how many
+    instructions the longest translation takes. -/
+def skip : P :=
+  .seq (.block [mov C N, sub C I]) <| .ite (lti C 16) (.block []) <|
+  .seq (.block (List.replicate 18 tick ++ [plain C I])) <|
+  -- predicting that all are ordinary is faster than waiting for the count
+  .ite (eqi C 16) (.block [addi I 16]) (.block [add I C])
+
+def doPlain (wide : Bool) : P := .seq (.block [addi I 1]) (if wide then skip else .block [])
+
 def doColon : P := .block [li ST St.value.enc, li AF St.afterMember.enc, addi I 1]
 def doComma : P := .block [li ST St.key.enc, li AF St.afterKey.enc, addi I 1]
 
-def dispatch : P :=
-  .ite (lti A 64) doGo <| .ite (lti A 128) doPush <| .ite (lti A 130) doStop <|
+def other : P :=
+  .ite (lti A 128) doPush <| .ite (lti A 130) doStop <|
   .ite (eqi A 130) doClose <| .ite (eqi A 131) doColon doComma
 
-def parseLoop : P := .while (lti ST St.accept.enc) (seqs [classify, .block lookup, dispatch])
+def dispatch (wide : Bool) : P := .ite (lti A 64) doGo <| .ite (eqi A 64) (doPlain wide) other
+
+def parseLoop (wide : Bool) : P := .while (lti ST St.accept.enc) (seqs [classify, .block lookup, dispatch wide])
 
 def parseInit : List Instr :=
   [li I 0, li K 0, li ST St.value.enc, li AF St.afterTop.enc, li CTX 0]
@@ -147,7 +164,7 @@ def parseFinish : P :=
   .ite (eqi ST St.accept.enc) (.block []) <|
   .ite (eqi ST St.reject.enc) (.block [li K 0, sub K I]) (.block [li K 0])
 
-def parse : P := seqs [.block parseInit, parseLoop, parseFinish]
+def parse (wide : Bool) : P := seqs [.block parseInit, parseLoop wide, parseFinish]
 
 /-! ## String decoder
 

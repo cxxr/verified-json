@@ -140,4 +140,20 @@ theorem StrictOK.unique (h : StrictOK src cap m a r) (h' : StrictOK src cap m' a
     rw [g3, Option.some.injEq] at g3'; subst g3'
     exact BitVec.eq_of_toInt_eq (by rw [e, e'])
 
+/-- And the same tape: same input and capacity, any two targets, memories and addresses. -/
+theorem StrictOK.same_tape (h : StrictOK src cap m a r) (h' : StrictOK src cap m' a' r') (hr : 0 < r.toInt) : ∀ j < r.toNat,
+    m.load32 (a + .ofNat w (8 * j)) = m'.load32 (a' + .ofNat w' (8 * j)) ∧ m.load32 (a + .ofNat w (8 * j + 4)) = m'.load32 (a' + .ofNat w' (8 * j + 4)) := by
+  intro j hj
+  cases h.unique h'
+  rcases h with ⟨_, t, d, _, l, ti, _⟩ | ⟨z, _⟩ | ⟨off, z, _⟩
+  · rcases h' with ⟨_, t', d', _, _, ti', _⟩ | ⟨z, _⟩ | ⟨off, z, _⟩
+    · cases d.unique d'
+      have hj' : j < t.length := by rw [l, BitVec.toNat_ofNat] at hj; exact Nat.lt_of_lt_of_le hj (Nat.mod_le _ _)
+      have g := List.getElem?_eq_getElem hj'
+      exact ⟨(ti j _ g).1.trans (ti' j _ g).1.symm, (ti j _ g).2.trans (ti' j _ g).2.symm⟩
+    · rw [z] at hr; simp at hr
+    · omega
+  · rw [z] at hr; simp at hr
+  · omega
+
 end VJson
