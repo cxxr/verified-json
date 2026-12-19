@@ -59,16 +59,22 @@ ASM_ABI int32_t UNESCAPE(uint8_t *dst, const uint8_t *src, uint32_t n);
 /* No tape is longer than its input (Document.length_le), and no object needs
    more spare entries than that leaves (Document.spare), so a larger capacity
    changes nothing. */
-static uint32_t useful(size_t capacity, size_t n) { return (uint32_t)(capacity < n ? capacity : n); }
+static size_t useful(size_t capacity, size_t n) { return capacity < n ? capacity : n; }
+
+/* On a 32-bit target no buffer has room for that many entries. A caller who
+   says so has multiplied and wrapped around, and the real buffer is small. */
+static int impossible(size_t entries) { return entries > SIZE_MAX / sizeof(vjson_entry); }
 
 int32_t vjson_parse(vjson_entry *tape, size_t capacity, const uint8_t *src, size_t n) {
-  if (n > VJSON_MAX_INPUT) return VJSON_TOO_LARGE;
-  return PARSE_STRICT(tape, src, (uint32_t)n, useful(capacity, n));
+  size_t entries = useful(capacity, n);
+  if (n > VJSON_MAX_INPUT || impossible(entries)) return VJSON_TOO_LARGE;
+  return PARSE_STRICT(tape, src, (uint32_t)n, (uint32_t)entries);
 }
 
 int32_t vjson_parse_allow_duplicates(vjson_entry *tape, size_t capacity, const uint8_t *src, size_t n) {
-  if (n > VJSON_MAX_INPUT) return VJSON_TOO_LARGE;
-  return PARSE(tape, src, (uint32_t)n, useful(capacity, n));
+  size_t entries = useful(capacity, n);
+  if (n > VJSON_MAX_INPUT || impossible(entries)) return VJSON_TOO_LARGE;
+  return PARSE(tape, src, (uint32_t)n, (uint32_t)entries);
 }
 
 int32_t vjson_unescape(uint8_t *dst, const uint8_t *src, size_t n) {

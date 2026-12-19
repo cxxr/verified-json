@@ -19,6 +19,7 @@
 HIDDEN(vjson_parse_x86_64)
 FUNCTION(vjson_parse_x86_64)
 SYM(vjson_parse_x86_64):
+    endbr64
     movq xmm0, rbx
     movq xmm1, rbp
     movq xmm2, r12
@@ -362,6 +363,7 @@ Ltable_vjson_parse_x86_64:
 HIDDEN(vjson_parse_strict_x86_64)
 FUNCTION(vjson_parse_strict_x86_64)
 SYM(vjson_parse_strict_x86_64):
+    endbr64
     movq xmm0, rbx
     movq xmm1, rbp
     movq xmm2, r12
@@ -1720,6 +1722,7 @@ Ltable_vjson_parse_strict_x86_64:
 HIDDEN(vjson_unescape_x86_64)
 FUNCTION(vjson_unescape_x86_64)
 SYM(vjson_unescape_x86_64):
+    endbr64
     movq xmm0, rbx
     movq xmm1, rbp
     movq xmm2, r12
@@ -2001,7 +2004,18 @@ Ltable_vjson_unescape_x86_64:
 .byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
 .byte 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0
 
+#endif
 #if defined(__linux__) && defined(__ELF__)
 .section .note.GNU-stack,"",%progbits
+#if defined(__x86_64__) || defined(__aarch64__)
+.section .note.gnu.property,"a"
+.p2align 3
+.long 4, 16, 5
+.asciz "GNU"
+#ifdef __x86_64__
+.long 0xc0000002, 4, 3, 0 // indirect branch tracking, shadow stack
+#else
+.long 0xc0000000, 4, 3, 0 // branch target identification, pointer authentication
+#endif
 #endif
 #endif

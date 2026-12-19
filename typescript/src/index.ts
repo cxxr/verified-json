@@ -42,6 +42,11 @@ const HEAP = 8192;
 const PAGE = 65536;
 const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 const MAX_INPUT = 0x7ffffffe;
+/**
+ * V8 makes a slice of this many characters a pointer into the original string.
+ * One short value kept from each request would then keep every request in memory.
+ */
+const SLICE = 13;
 /** WebAssembly memory cannot shrink, so an instance that grew past this is dropped. */
 const KEEP = 1 << 26;
 
@@ -192,8 +197,9 @@ function build(input: string | Uint8Array, bytes: Uint8Array, tape: Uint32Array,
       backslash = bytes.indexOf(0x5c, start);
       if (backslash === -1) backslash = Infinity;
     }
-    if (backslash >= stop) return text(start + 1, stop - 1);
-    return decoder.decode(unescape(bytes.subarray(start + 1, stop - 1)));
+    const inside = bytes.subarray(start + 1, stop - 1);
+    if (backslash < stop) return decoder.decode(unescape(inside));
+    return inside.length < SLICE ? text(start + 1, stop - 1) : decoder.decode(inside);
   };
   const fail = (message: string, start: number): never => {
     throw new VJsonError(message, position(input, bytes, start));
@@ -239,7 +245,7 @@ function build(input: string | Uint8Array, bytes: Uint8Array, tape: Uint32Array,
         value = null;
         break;
       default:
-        value = number(text(start, stop));
+        value = number(number === toDouble || stop - start < SLICE ? text(start, stop) : decoder.decode(bytes.subarray(start, stop)));
         if (number === toDouble && !Number.isFinite(value)) fail("Number is out of range", start);
     }
     if (box === undefined) root = value;

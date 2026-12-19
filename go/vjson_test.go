@@ -123,7 +123,7 @@ func TestMatchesStandardLibrary(t *testing.T) {
 }
 
 func TestNesting(t *testing.T) {
-	const depth = 1_000_000
+	const depth = MaxDepth
 	v, err := ParseString(strings.Repeat("[", depth) + strings.Repeat("]", depth))
 	if err != nil {
 		t.Fatal(err)
@@ -137,6 +137,13 @@ func TestNesting(t *testing.T) {
 	}
 	if _, err := ParseString(strings.Repeat("[", depth) + strings.Repeat("]", depth-1) + "}"); err == nil {
 		t.Fatal("accepted a mismatched bracket")
+	}
+	// Printing a value this deep would overflow the stack, which nothing can catch.
+	for _, open := range []string{"[", `{"a":`} {
+		var e *Error
+		if _, err := ParseString(strings.Repeat(open, 1_000_000) + "0" + strings.Repeat(map[string]string{"[": "]"}[open]+map[string]string{`{"a":`: "}"}[open], 1_000_000)); !errors.As(err, &e) || e.Offset != MaxDepth*len(open) {
+			t.Fatalf("a million levels of %s: %v", open, err)
+		}
 	}
 }
 

@@ -56,12 +56,14 @@ def table (label : String) (l : List Byte) : List String :=
   [".p2align 6", s!"{label}:"] ++ (rows l l.length).map fun r => ".byte " ++ ", ".intercalate (r.map hexByte)
 
 /-- One function followed by its table. Only the C entry points call it, so its
-    symbol stays inside the library. `Ltable_<name>` labels the table. -/
-def function (name : String) (jump ret : String) (body : Prog I C) (tab : List Byte) : String :=
+    symbol stays inside the library. `Ltable_<name>` labels the table. `landing`
+    marks the entry as a valid target of an indirect call. It does nothing
+    else, and is not part of the program that is proven. -/
+def function (name : String) (jump ret : String) (body : Prog I C) (tab : List Byte) (landing : List String := []) : String :=
   let (_, st) := (prog p name body).run {}
   let indent (l : String) := if l.endsWith ":" || l.startsWith "." then l else "    " ++ l
   "\n".intercalate (
-    [".text", ".p2align 4", s!".globl SYM({name})", s!"HIDDEN({name})", s!"FUNCTION({name})", s!"SYM({name}):"] ++
+    [".text", ".p2align 4", s!".globl SYM({name})", s!"HIDDEN({name})", s!"FUNCTION({name})", s!"SYM({name}):"] ++ landing.map indent ++
     st.text.reverse.map (fun l => indent (l.replace "JUMP" jump)) ++ ["    " ++ ret] ++ table s!"Ltable_{name}" tab ++ [""])
 
 end VJson.Print
