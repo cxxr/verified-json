@@ -20,7 +20,7 @@ variable (src tab : List Byte) (ht : tab.length ≤ 4096) (hn : src.length ≤ m
 include ht hn hs m₀
 
 /-- Any other registers `x0`, vectors and memory; the argument registers get their values. -/
-theorem arm (x0 : Arm.Reg → BitVec 64) (v : Fin 32 → BitVec 32) : ∃ L t, Arm.Call L src tab t ∧ t.w 3 = .ofNat 32 cap ∧ L.out.size = size ∧ L.readOut = true ∧ L.aligned = true := by
+theorem arm (x0 : Arm.Reg → BitVec 64) (v : Fin 32 → Vec) : ∃ L t, Arm.Call L src tab t ∧ t.w 3 = .ofNat 32 cap ∧ L.out.size = size ∧ L.readOut = true ∧ L.aligned = true := by
   unfold maxInput at hn
   let x : Arm.Reg → BitVec 64 := fun r => if r = 0 then .ofNat 64 0x100000000000 else if r = 1 then .ofNat 64 0x200000000000 else if r = 2 then (BitVec.ofNat 32 src.length).setWidth 64
     else if r = 3 then (BitVec.ofNat 32 cap).setWidth 64 else x0 r
@@ -31,7 +31,7 @@ theorem arm (x0 : Arm.Reg → BitVec 64) (v : Fin 32 → BitVec 32) : ∃ L t, A
     x v m₀ rfl rfl (e _)
   exact ⟨_, _, c, e _, rfl, rfl, rfl⟩
 
-theorem x86 (x0 : X86.Reg → BitVec 64) (v : Fin 16 → BitVec 64) : ∃ L t, X86.Call L src tab t ∧ t.e 1 = .ofNat 32 cap ∧ L.out.size = size ∧ L.readOut = true ∧ L.aligned = true := by
+theorem x86 (x0 : X86.Reg → BitVec 64) (v : Fin 16 → Vec) : ∃ L t, X86.Call L src tab t ∧ t.e 1 = .ofNat 32 cap ∧ L.out.size = size ∧ L.readOut = true ∧ L.aligned = true := by
   unfold maxInput at hn
   let x : X86.Reg → BitVec 64 := fun r => if r = 7 then .ofNat 64 0x100000000000 else if r = 6 then .ofNat 64 0x200000000000 else if r = 2 then (BitVec.ofNat 32 src.length).setWidth 64
     else if r = 1 then (BitVec.ofNat 32 cap).setWidth 64 else if r = 4 then .ofNat 64 0x7FFF00000000 else x0 r
@@ -65,7 +65,7 @@ theorem arm32 (x0 : Arm32.Reg → BitVec 32) (d : Fin 16 → BitVec 32 × BitVec
     x d m₀ rfl rfl rfl
   exact ⟨_, _, c, rfl, rfl, rfl, rfl⟩
 
-theorem wasm (x0 : Wasm.Local → BitVec 32) : ∃ L t, Wasm.Call L src tab t ∧ t.l 3 = .ofNat 32 cap ∧ L.out.size = size ∧ L.readOut = true ∧ L.aligned = true := by
+theorem wasm (x0 : Wasm.Local → BitVec 32) (q : Wasm.VLocal → Vec) : ∃ L t, Wasm.Call L src tab t ∧ t.l 3 = .ofNat 32 cap ∧ L.out.size = size ∧ L.readOut = true ∧ L.aligned = true := by
   have eo := outAt_nat src size hs
   let x : Wasm.Local → BitVec 32 := fun r => if r = 0 then .ofNat 32 (outAt src.length) else if r = 1 then .ofNat 32 0x10000 else if r = 2 then .ofNat 32 src.length
     else if r = 3 then .ofNat 32 cap else x0 r
@@ -73,7 +73,7 @@ theorem wasm (x0 : Wasm.Local → BitVec 32) : ∃ L t, Wasm.Call L src tab t �
     (by simp only [BitVec.toNat_ofNat]; omega) (by rw [eo]; unfold outAt; omega) (by simp only [BitVec.toNat_ofNat]; omega)
     (dj (by rw [eo]; unfold outAt; simp only [BitVec.toNat_ofNat]; omega)) (dj (by rw [eo]; unfold outAt; simp only [BitVec.toNat_ofNat]; omega))
     (dj (by simp only [BitVec.toNat_ofNat]; omega)) (fun _ => by rw [eo]; unfold outAt; omega)
-    x m₀ rfl rfl rfl
+    x q m₀ rfl rfl rfl
   exact ⟨_, _, c, rfl, rfl, rfl, rfl⟩
 
 theorem i686 (args : Nat) (ha : args = 3 ∨ args = 4) (r0 : X86_32.Reg → BitVec 32) (here : BitVec 32) : ∃ L t, X86_32.Call L args src tab t ∧
@@ -109,38 +109,38 @@ theorem decides {w : Nat} {src : List Byte} {m : Mem w} {a : BitVec w} {r : BitV
   (h.iff (Nat.le_refl _)).trans (strict_iff src)
 
 theorem arm_strict (src : List Byte) (hn : src.length ≤ maxInput) : ∃ L t, L.aligned = true ∧ Arm.Call L src strictTable t ∧
-    Arm.isa.Runs (Arm.safe L) Arm.strict t (2 * strictSteps src.length + 2) (fun u => Decides src (u.w 0) ∧ Arm.Saved t u) := by
-  obtain ⟨L, t, c, h1, h2, h3, h4⟩ := arm src strictTable len_strict hn src.length (8 * src.length) (by unfold maxInput at hn; omega) (fun _ => 0xAB) (fun _ => 7) (fun _ => 9)
+    Arm.isa.Runs (Arm.safe L) Arm.strict t (2 * strictSteps true src.length + 2) (fun u => Decides src (u.w 0) ∧ Arm.Saved t u) := by
+  obtain ⟨L, t, c, h1, h2, h3, h4⟩ := arm src strictTable len_strict hn src.length (8 * src.length) (by unfold maxInput at hn; omega) (fun _ => 0xAB) (fun _ => 7) (fun _ _ => 9)
   exact ⟨L, t, h4, c, (Arm.strict_correct c hn (by unfold maxInput at hn; omega) h1 h2 h3).mono (Nat.le_refl _) fun u h => ⟨decides h.1, h.2.2⟩⟩
 theorem arm_parse (src : List Byte) (hn : src.length ≤ maxInput) (cap : Nat) (hc : cap < 2 ^ 32) : ∃ L t, L.aligned = true ∧
-    Arm.isa.Runs (Arm.safe L) Arm.parse t (92 * src.length + 118) (fun u => ParseOK src cap t.mem u.mem L.out.base (u.w 0)) := by
-  obtain ⟨L, t, c, h1, h2, h3, h4⟩ := arm src parseTable len_parse hn cap (8 * cap) (by omega) (fun _ => 0xAB) (fun _ => 7) (fun _ => 9)
+    Arm.isa.Runs (Arm.safe L) Arm.parse t (2 * parseSteps true src.length + 2) (fun u => ParseOK src cap t.mem u.mem L.out.base (u.w 0)) := by
+  obtain ⟨L, t, c, h1, h2, h3, h4⟩ := arm src parseTable len_parse hn cap (8 * cap) (by omega) (fun _ => 0xAB) (fun _ => 7) (fun _ _ => 9)
   exact ⟨L, t, h4, (Arm.parse_correct c hn hc h1 h2 h3).mono (Nat.le_refl _) fun u h => h.1⟩
 theorem arm_unescape (src : List Byte) (hn : src.length ≤ maxInput) : ∃ L t, L.aligned = true ∧
     Arm.isa.Runs (Arm.safe L) Arm.unescape t (198 * src.length + 8) (fun u => UnescapeOK src t.mem u.mem L.out.base (u.w 0)) := by
-  obtain ⟨L, t, c, h1, h2, h3, h4⟩ := arm src unescapeTable len_unesc hn 0 src.length (by unfold maxInput at hn; omega) (fun _ => 0xAB) (fun _ => 7) (fun _ => 9)
+  obtain ⟨L, t, c, h1, h2, h3, h4⟩ := arm src unescapeTable len_unesc hn 0 src.length (by unfold maxInput at hn; omega) (fun _ => 0xAB) (fun _ => 7) (fun _ _ => 9)
   exact ⟨L, t, h4, (Arm.unescape_correct c hn h2).mono (Nat.le_refl _) fun u h => h.1⟩
 
 theorem x86_strict (src : List Byte) (hn : src.length ≤ maxInput) : ∃ L t, L.aligned = true ∧
-    X86.isa.Runs (X86.safe L) X86.strict t (strictSteps src.length + 17) (fun u => Decides src (u.e 0) ∧ X86.Saved t u) := by
-  obtain ⟨L, t, c, h1, h2, h3, h4⟩ := x86 src strictTable len_strict hn src.length (8 * src.length) (by unfold maxInput at hn; omega) (fun _ => 0xAB) (fun _ => 7) (fun _ => 9)
+    X86.isa.Runs (X86.safe L) X86.strict t (strictSteps true src.length + 17) (fun u => Decides src (u.e 0) ∧ X86.Saved t u) := by
+  obtain ⟨L, t, c, h1, h2, h3, h4⟩ := x86 src strictTable len_strict hn src.length (8 * src.length) (by unfold maxInput at hn; omega) (fun _ => 0xAB) (fun _ => 7) (fun _ _ => 9)
   exact ⟨L, t, h4, (X86.strict_correct c hn (by unfold maxInput at hn; omega) h1 h2 h3).mono (Nat.le_refl _) fun u h => ⟨decides h.1, h.2.2⟩⟩
 theorem x86_parse (src : List Byte) (hn : src.length ≤ maxInput) (cap : Nat) (hc : cap < 2 ^ 32) : ∃ L t, L.aligned = true ∧
-    X86.isa.Runs (X86.safe L) X86.parse t (46 * src.length + 75) (fun u => ParseOK src cap t.mem u.mem L.out.base (u.e 0)) := by
-  obtain ⟨L, t, c, h1, h2, h3, h4⟩ := x86 src parseTable len_parse hn cap (8 * cap) (by omega) (fun _ => 0xAB) (fun _ => 7) (fun _ => 9)
+    X86.isa.Runs (X86.safe L) X86.parse t (parseSteps true src.length + 17) (fun u => ParseOK src cap t.mem u.mem L.out.base (u.e 0)) := by
+  obtain ⟨L, t, c, h1, h2, h3, h4⟩ := x86 src parseTable len_parse hn cap (8 * cap) (by omega) (fun _ => 0xAB) (fun _ => 7) (fun _ _ => 9)
   exact ⟨L, t, h4, (X86.parse_correct c hn hc h1 h2 h3).mono (Nat.le_refl _) fun u h => h.1⟩
 theorem x86_unescape (src : List Byte) (hn : src.length ≤ maxInput) : ∃ L t, L.aligned = true ∧
     X86.isa.Runs (X86.safe L) X86.unescape t (99 * src.length + 20) (fun u => UnescapeOK src t.mem u.mem L.out.base (u.e 0)) := by
-  obtain ⟨L, t, c, h1, h2, h3, h4⟩ := x86 src unescapeTable len_unesc hn 0 src.length (by unfold maxInput at hn; omega) (fun _ => 0xAB) (fun _ => 7) (fun _ => 9)
+  obtain ⟨L, t, c, h1, h2, h3, h4⟩ := x86 src unescapeTable len_unesc hn 0 src.length (by unfold maxInput at hn; omega) (fun _ => 0xAB) (fun _ => 7) (fun _ _ => 9)
   exact ⟨L, t, h4, (X86.unescape_correct c hn h2).mono (Nat.le_refl _) fun u h => h.1⟩
 
 /-- 32-bit targets: the address space has to hold everything. -/
 theorem arm32_strict (src : List Byte) (hn : 9 * src.length + 0x10004 ≤ 2 ^ 32) : ∃ L t, L.aligned = true ∧
-    Arm32.isa.Runs (Arm32.safe L) Arm32.strict t (2 * strictSteps src.length + 10) (fun u => Decides src (u.r 0) ∧ Arm32.Saved t u) := by
+    Arm32.isa.Runs (Arm32.safe L) Arm32.strict t (2 * strictSteps false src.length + 10) (fun u => Decides src (u.r 0) ∧ Arm32.Saved t u) := by
   obtain ⟨L, t, c, h1, h2, h3, h4⟩ := arm32 src strictTable len_strict src.length (8 * src.length) (by omega) (fun _ => 0xAB) (fun _ => 7) (fun _ => (9, 9))
   exact ⟨L, t, h4, (Arm32.strict_correct c (by unfold maxInput; omega) (by omega) h1 h2 h3).mono (Nat.le_refl _) fun u h => ⟨decides h.1, h.2.2⟩⟩
 theorem arm32_parse (src : List Byte) (hn : src.length ≤ maxInput) (cap : Nat) (hc : src.length + 8 * cap + 0x10004 ≤ 2 ^ 32) : ∃ L t, L.aligned = true ∧
-    Arm32.isa.Runs (Arm32.safe L) Arm32.parse t (92 * src.length + 126) (fun u => ParseOK src cap t.mem u.mem L.out.base (u.r 0)) := by
+    Arm32.isa.Runs (Arm32.safe L) Arm32.parse t (2 * parseSteps false src.length + 10) (fun u => ParseOK src cap t.mem u.mem L.out.base (u.r 0)) := by
   obtain ⟨L, t, c, h1, h2, h3, h4⟩ := arm32 src parseTable len_parse cap (8 * cap) hc (fun _ => 0xAB) (fun _ => 7) (fun _ => (9, 9))
   exact ⟨L, t, h4, (Arm32.parse_correct c hn (by omega) h1 h2 h3).mono (Nat.le_refl _) fun u h => h.1⟩
 theorem arm32_unescape (src : List Byte) (hn : 2 * src.length + 0x10004 ≤ 2 ^ 32) : ∃ L t, L.aligned = true ∧
@@ -149,24 +149,24 @@ theorem arm32_unescape (src : List Byte) (hn : 2 * src.length + 0x10004 ≤ 2 ^ 
   exact ⟨L, t, h4, (Arm32.unescape_correct c (by unfold maxInput; omega) h2).mono (Nat.le_refl _) fun u h => h.1⟩
 
 theorem wasm_strict (src : List Byte) (hn : 9 * src.length + 0x10004 ≤ 2 ^ 32) : ∃ L t, L.aligned = true ∧
-    Wasm.isa.Runs (Wasm.ok L) Wasm.strict t (strictSteps src.length + 2) (fun u => Decides src (u.l 0)) := by
-  obtain ⟨L, t, c, h1, h2, h3, h4⟩ := wasm src strictTable len_strict src.length (8 * src.length) (by omega) (fun _ => 0xAB) (fun _ => 7)
+    Wasm.isa.Runs (Wasm.ok L) Wasm.strict t (strictSteps true src.length + 2) (fun u => Decides src (u.l 0)) := by
+  obtain ⟨L, t, c, h1, h2, h3, h4⟩ := wasm src strictTable len_strict src.length (8 * src.length) (by omega) (fun _ => 0xAB) (fun _ => 7) (fun _ _ => 9)
   exact ⟨L, t, h4, (Wasm.strict_correct c (by unfold maxInput; omega) (by omega) h1 h2 h3).mono (Nat.le_refl _) fun u h => decides h.1⟩
 theorem wasm_parse (src : List Byte) (hn : src.length ≤ maxInput) (cap : Nat) (hc : src.length + 8 * cap + 0x10004 ≤ 2 ^ 32) : ∃ L t, L.aligned = true ∧
-    Wasm.isa.Runs (Wasm.ok L) Wasm.parse t (46 * src.length + 60) (fun u => ParseOK src cap t.mem u.mem L.out.base (u.l 0)) := by
-  obtain ⟨L, t, c, h1, h2, h3, h4⟩ := wasm src parseTable len_parse cap (8 * cap) hc (fun _ => 0xAB) (fun _ => 7)
+    Wasm.isa.Runs (Wasm.ok L) Wasm.parse t (parseSteps true src.length + 2) (fun u => ParseOK src cap t.mem u.mem L.out.base (u.l 0)) := by
+  obtain ⟨L, t, c, h1, h2, h3, h4⟩ := wasm src parseTable len_parse cap (8 * cap) hc (fun _ => 0xAB) (fun _ => 7) (fun _ _ => 9)
   exact ⟨L, t, h4, (Wasm.parse_correct c hn (by omega) h1 h2 h3).mono (Nat.le_refl _) fun u h => h.1⟩
 theorem wasm_unescape (src : List Byte) (hn : 2 * src.length + 0x10004 ≤ 2 ^ 32) : ∃ L t, L.aligned = true ∧
     Wasm.isa.Runs (Wasm.ok L) Wasm.unescape t (99 * src.length + 5) (fun u => UnescapeOK src t.mem u.mem L.out.base (u.l 0)) := by
-  obtain ⟨L, t, c, h1, h2, h3, h4⟩ := wasm src unescapeTable len_unesc 0 src.length (by omega) (fun _ => 0xAB) (fun _ => 7)
+  obtain ⟨L, t, c, h1, h2, h3, h4⟩ := wasm src unescapeTable len_unesc 0 src.length (by omega) (fun _ => 0xAB) (fun _ => 7) (fun _ _ => 9)
   exact ⟨L, t, h4, (Wasm.unescape_correct c (by unfold maxInput; omega) h2).mono (Nat.le_refl _) fun u h => h.1⟩
 
 theorem i686_strict (src : List Byte) (hn : 9 * src.length + 0x10004 ≤ 2 ^ 32) : ∃ L t, L.aligned = true ∧
-    X86_32.isa.Runs (X86_32.safe L) X86_32.strict t (5 * strictSteps src.length + 19) (fun u => Decides src (u.r 0) ∧ X86_32.Saved 4 t u) := by
+    X86_32.isa.Runs (X86_32.safe L) X86_32.strict t (5 * strictSteps false src.length + 19) (fun u => Decides src (u.r 0) ∧ X86_32.Saved 4 t u) := by
   obtain ⟨L, t, c, h1, h2, h3, h4⟩ := i686 src strictTable len_strict src.length (8 * src.length) (by omega) (fun _ => 0xAB) 4 (.inr rfl) (fun _ => 7) 9
   exact ⟨L, t, h4, (X86_32.strict_correct c (by unfold maxInput; omega) (by omega) h1 h2 h3).mono (Nat.le_refl _) fun u h => ⟨decides h.1, h.2.2⟩⟩
 theorem i686_parse (src : List Byte) (hn : src.length ≤ maxInput) (cap : Nat) (hc : src.length + 8 * cap + 0x10004 ≤ 2 ^ 32) : ∃ L t, L.aligned = true ∧
-    X86_32.isa.Runs (X86_32.safe L) X86_32.parse t (230 * src.length + 309) (fun u => ParseOK src cap t.mem u.mem L.out.base (u.r 0)) := by
+    X86_32.isa.Runs (X86_32.safe L) X86_32.parse t (5 * parseSteps false src.length + 19) (fun u => ParseOK src cap t.mem u.mem L.out.base (u.r 0)) := by
   obtain ⟨L, t, c, h1, h2, h3, h4⟩ := i686 src parseTable len_parse cap (8 * cap) hc (fun _ => 0xAB) 4 (.inr rfl) (fun _ => 7) 9
   exact ⟨L, t, h4, (X86_32.parse_correct c hn (by omega) h1 h2 h3).mono (Nat.le_refl _) fun u h => h.1⟩
 theorem i686_unescape (src : List Byte) (hn : 2 * src.length + 0x10004 ≤ 2 ^ 32) : ∃ L t, L.aligned = true ∧

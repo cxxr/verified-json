@@ -733,13 +733,13 @@ namespace VJson.Core
 open Strict
 
 /-- Steps that are always enough for the strict parser while the input changes. -/
-def _root_.VJson.changingSteps (n cap : Nat) : Nat := (objectSteps n cap (Nat.log2 cap + 1) + 50) * n + 60
+def _root_.VJson.changingSteps (wide : Bool) (n cap : Nat) : Nat := (objectSteps n cap (Nat.log2 cap + 1) + 4) * n + loopSteps wide n + 13
 
 /-- **The strict parser, whatever happens to the input.** -/
-theorem parseStrict_always {o₀ : Nat → Byte} {n cap : Nat} {s : State} (hn : n < 2 ^ 31 - 1) (hcap : cap < 2 ^ 31) (hs : s.src.length = n) (h : ParsePre o₀ s.src cap s)
-    (htab : s.tab = strictTable) : Always parseStrict s (changingSteps n cap) (fun u => InRange n cap u.out (u.r K)) := by
+theorem parseStrict_always {wide : Bool} {o₀ : Nat → Byte} {n cap : Nat} {s : State} (hn : n < 2 ^ 31 - 1) (hcap : cap < 2 ^ 31) (hs : s.src.length = n) (h : ParsePre o₀ s.src cap s)
+    (htab : s.tab = strictTable) : Always (parseStrict wide) s (changingSteps wide n cap) (fun u => InRange n cap u.out (u.r K)) := by
   refine (parse_then_always hn (by omega) hs h (q := check) (m := (objectSteps n cap (Nat.log2 cap + 1) + 4) * n + 4) ?_ (fun u h => .inl h)).mono
-    (by unfold changingSteps; rw [Nat.add_mul, Nat.add_mul]; omega) fun _ h => h
+    (by unfold changingSteps; omega) fun _ h => h
   intro t u h1 h2 h3 h4 h5 h6 h7 h8 h9
   exact check_always (by omega) hcap h1 h2 h3 Nat.lt_log2_self h4 (h5.trans htab) h6 h7 h8 (tapeAt_iff.mp h9)
 

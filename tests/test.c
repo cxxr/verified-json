@@ -177,7 +177,8 @@ static void quick(const uint8_t *s, size_t n) {
 static void exhaustive(void) {
   /* every byte at every position of a document that visits most states */
   static const char *templates[] = {
-    "[{\"a\\n\":-1.5e+3,\"b\":[]},true,false,null]", "\"\\uD834\\uDD1E\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80\"", " { } ", "0", "-0.0E-0 "};
+    "[{\"a\\n\":-1.5e+3,\"b\":[]},true,false,null]", "\"\\uD834\\uDD1E\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80\"", " { } ", "0", "-0.0E-0 ",
+    "[\"more than 32 plain characters in a row\",1]"};
   for (size_t t = 0; t < sizeof templates / sizeof *templates; t++) {
     uint8_t buf[64];
     size_t n = strlen(templates[t]);

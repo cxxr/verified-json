@@ -62,6 +62,30 @@ theorem over_load8 (v : L.Valid) {c m : Mem w} {a : BitVec w} (h : L.blind.CanRe
   obtain ⟨_, r, h, hr⟩ := blind_read (by decide) h
   exact over_not (not_shared v hr h)
 
+theorem over_loads (v : L.Valid) {c m : Mem w} {a : BitVec w} {k : Nat} (hk : 0 < k) (h : L.blind.Readable a.toNat k) : ∀ i < k, over L c m (a + .ofNat w i) = m (a + .ofNat w i) := by
+  intro i hi
+  have : L.blind.src.Has a.toNat k → False := fun h => by have := h.1; have := h.2; simp only [Layout.blind] at *; omega
+  obtain ⟨r, hr, h⟩ : ∃ r : Region w, (r = L.out ∨ r = L.tab ∨ r = L.args ∨ r = L.frame) ∧ r.Has a.toNat k := by
+    rcases h with h | ⟨_, h⟩ | h | h | h
+    · exact (this h).elim
+    · exact ⟨_, .inl rfl, h⟩
+    · exact ⟨_, .inr (.inl rfl), h⟩
+    · exact ⟨_, .inr (.inr (.inl rfl)), h⟩
+    · exact ⟨_, .inr (.inr (.inr rfl)), h⟩
+  have hf := fits v hr
+  have hb := h.1; have hs := h.2
+  have e : (a + BitVec.ofNat w i).toNat = a.toNat + i := by
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show i < 2 ^ w by omega), Nat.mod_eq_of_lt (by omega)]
+  exact over_not (not_shared v hr (by rw [e]; constructor <;> omega))
+
+theorem blind_readable {a k : Nat} (hk : 0 < k) (h : L.blind.Readable a k) : L.Readable a k := by
+  rcases h with h | h | h | h | h
+  · have := h.1; have := h.2; simp only [Layout.blind] at *; omega
+  · exact .inr (.inl h)
+  · exact .inr (.inr (.inl h))
+  · exact .inr (.inr (.inr (.inl h)))
+  · exact .inr (.inr (.inr (.inr h)))
+
 theorem over_load32 (v : L.Valid) {c m : Mem w} {a : BitVec w} (h : L.blind.CanRead a.toNat 4) : (over L c m).load32 a = m.load32 a := by
   obtain ⟨_, r, h, hr⟩ := blind_read (by decide) h
   have hf := fits v hr
@@ -175,12 +199,12 @@ def Linked (R : C → Core.State → N.State → Prop) (n : Nat) (s : Core.State
 
 /-- A target needs no new proof about instructions that leave the input alone:
     `hsound` is its old one, for a layout without the input. -/
-theorem soundD (n : Nat) (hsound : ∀ c, T.Sound Core.ok okB (R c) f (fun _ => true) κ)
+theorem soundD (n : Nat) (hsound : ∀ c, T.Sound Core.ok okB (R c) f (fun _ => true) κ Core.cost)
     (hquiet : ∀ i t, okB i t → ∀ a, okN i (W.sw a t) ∧ ∃ b, N.step i (W.sw a t) = W.sw b (N.step i t))
     (hsw : ∀ {c s t}, R c s t → ∀ a, ∃ c', R c' s (W.sw a t))
-    (hread : ∀ d q s t, f (.ldsrc d q) = true → (∀ s', Core.input.any s s' → Core.ok (.ldsrc d q) s') → Linked R n s t → ∀ {Q K m},
-      (∀ s' t', Core.input.any s s' → Linked R n (Core.step (.ldsrc d q) s') t' → Safe N okN W.any Q m K t') → Safe N okN W.any Q (κ + m) (.block (T.instr (.ldsrc d q)) :: K) t) :
-    T.SoundD Core.ok okN Core.input.any W.any (Linked R n) f κ := by
+    (hread : ∀ i s t, Core.noInput i = false → f i = true → (∀ s', Core.input.any s s' → Core.ok i s') → Linked R n s t → ∀ {Q K m},
+      (∀ s' t', Core.input.any s s' → Linked R n (Core.step i s') t' → Safe N okN W.any Q m K t') → Safe N okN W.any Q (κ * Core.cost i + m) (.block (T.instr i) :: K) t) :
+    T.SoundD Core.ok okN Core.input.any W.any (Linked R n) f κ Core.cost := by
   refine ⟨fun i s t hf hi h Q K m hk => ?_, fun c s t h Q K m hk => ?_⟩
   · by_cases hn : Core.noInput i = true
     · obtain ⟨hl, c, hr⟩ := h
@@ -191,9 +215,7 @@ theorem soundD (n : Nat) (hsound : ∀ c, T.Sound Core.ok okB (R c) f (fun _ => 
         exact this.mono (Nat.add_le_add_right ((hsound c).size i) m) fun _ h => h
       · obtain ⟨c', h'⟩ := hsw hu a
         exact ⟨(Core.step_length i s).trans hl, c', by rw [← Core.step_blind hn]; exact h'⟩
-    · cases i with
-      | ldsrc d q => exact hread d q s t hf hi h hk
-      | _ => exact absurd rfl hn
+    · exact hread i s t (by simpa using hn) hf hi h hk
   · obtain ⟨hl, c', hr⟩ := h
     obtain ⟨a, ha⟩ := W.own t
     have b := (hsound c').cond c s.blind t rfl hr

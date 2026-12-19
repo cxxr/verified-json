@@ -1,5 +1,5 @@
 import VJson.Machine
-import VJson.Spec
+import VJson.Lanes
 
 /-!
   A small portable instruction set (untrusted: each target's translation of it
@@ -59,6 +59,11 @@ inductive Instr where
   | stb (j : Reg) (off : Fin 4) (v : Reg)
   | ldv (d : Reg) (i : Var)
   | stv (i : Var) (a : Reg)
+  /-- `d := ` how many of the 16 bytes from `src[i]` are ordinary before one that is not. Only for targets with vectors. -/
+  | plain (d i : Reg)
+  /-- Nothing, and nothing in the translation either. It only counts as a step, so that a program can say how long
+      `plain` takes. -/
+  | tick
 
 inductive Cond where
   | lt (a b : Reg)
@@ -88,6 +93,8 @@ def step : Instr → State → State
   | .stb j off v, s => { s with out := wr8 s.out ((s.r j).toNat + off.val) (s.r v) }
   | .ldv d i, s => s.set d (s.v i)
   | .stv i a, s => s.setV i (s.r a)
+  | .plain d i, s => s.set d (.ofNat 32 (run (fun k => plainByte (s.src.getD ((s.r i).toNat + k) 0)) 16))
+  | .tick, s => s
 
 def test : Cond → State → Bool
   | .lt a b, s => decide (s.r a < s.r b)
@@ -102,7 +109,19 @@ def ok : Instr → State → Prop
   | .ldtab _ i, s => (s.r i).toNat < s.tab.length
   | .ldw _ k _, s | .stw k _ _, s => 8 * (s.r k).toNat + 8 ≤ s.size
   | .stb j off _, s => (s.r j).toNat + off.val < s.size
+  | .plain _ i, s => (s.r i).toNat + 16 ≤ s.src.length
   | _, _ => True
+
+/-- How many instructions this may become, in units of what the other instructions may. -/
+def cost : Instr → Nat
+  | .plain .. => 19
+  | .tick => 0
+  | _ => 1
+
+/-- Whether an instruction exists on targets without vectors. -/
+def scalar : Instr → Bool
+  | .plain .. => false
+  | _ => true
 
 abbrev P := Prog Instr Cond
 

@@ -41,7 +41,7 @@ theorem table_row {s : St} (hs : s.live = true) {k : Nat} (hk : k < 64) :
     show (64 * s.enc + k) % 64 = k by omega]
 
 theorem table_delta {s : St} (hs : s.live = true) (b : Byte) :
-    parseTable.getD (64 * s.enc + cls b) 0 = .ofNat 8 (delta s b).enc := by
+    parseTable.getD (64 * s.enc + cls b) 0 = .ofNat 8 (code s (delta s b)) := by
   have h := cls_lt b
   rw [table_row hs (by omega)]
   unfold transition

@@ -407,7 +407,7 @@ TypeScript package on Linux and Windows.
 
 - [The C suite](tests/test.c) compares with [a separate recursive-descent
   parser](tests/ref.h) on result, error offset and tape. It covers every byte
-  value at every position of five documents, every two-byte UTF-8 prefix,
+  value at every position of six documents, every two-byte UTF-8 prefix,
   every `\u` escape, 100,000 random and damaged documents, and nesting a
   million levels deep, both intact and broken. For repeated keys it covers every
   Unicode character against its escaped form, every triple of 29 awkward keys,

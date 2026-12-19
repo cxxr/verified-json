@@ -44,7 +44,7 @@ BEGIN {
 /^(SYM\(.*\)|L[a-z0-9_]*):$/ { fresh = 1; last = ""; print; next }
 /^[A-Z]+\(.*\)$/ { print; next }
 !/^    / { fail("cannot read this line") }
-/[xw]1[4-9]|xmm1[1-5]|r1[345]/ { fail("uses a register that should be free") }
+/[xw]1[4-9]|xmm1[45]|r1[345]/ { fail("uses a register that should be free") }
 {
   conditional = arm ? $1 ~ /^(b\.|cbn?z|tbn?z)/ : $1 ~ /^j/ && $1 != "jmp"
   if (conditional && last != "cmp") fail("branches without a comparison right before")

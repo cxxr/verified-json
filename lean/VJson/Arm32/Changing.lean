@@ -49,13 +49,17 @@ theorem read (v : L.Valid) (d q : Core.Reg) (s : Core.State) (t : State) (hi : �
     obtain ⟨l, h1, h2⟩ := MemRel.unblind v h'.mem
     have hs := Core.any_withSrc s (h1.trans hl.symm)
     have full : Rel L ((input L).sw c' t₀) (s.withSrc l) ((input L).sw a t) := ⟨h'.reg, h'.out, h'.src, h'.tab, h2, h'.vars, h'.keep, h'.saved⟩
-    refine ⟨_, hs, Isa.Block.mono ((sound L _).instr (.ldsrc d q) _ _ (by simp [Core.readable, Core.noReadBack]) (hi _ hs) full) fun u hu => ⟨h1, c', rfl, hu.reg, hu.out, hu.src, hu.tab, hu.mem.blind, hu.vars, hu.keep, hu.saved⟩⟩
+    refine ⟨_, hs, Isa.Block.mono ((sound L _).instr (.ldsrc d q) _ _ (by simp [Core.readable, Core.noReadBack, Core.scalar]) (hi _ hs) full) fun u hu => ⟨h1, c', rfl, hu.reg, hu.out, hu.src, hu.tab, hu.mem.blind, hu.vars, hu.keep, hu.saved⟩⟩
   refine Isa.Safe.mono (n := m + 1) (.instr ?_ ?_) (by omega) fun _ h => h
   · rintro t' ⟨a, rfl⟩; obtain ⟨_, _, b⟩ := now a; exact b.1
   · rintro t' ⟨a, rfl⟩; obtain ⟨s', hs, b⟩ := now a; exact .nil (hk s' _ hs b.2)
 
-theorem soundD (v : L.Valid) (t₀ : State) : lower.SoundD Core.ok (ok L) Core.input.any (input L).any (Link L t₀) (Core.readable L) 2 := by
-  refine VJson.soundD (okB := ok L.blind) L.src.size (fun c => ?_) (quiet v) (relD_sw v) fun d q s t _ hi h => read v d q s t hi h
+theorem soundD (v : L.Valid) (t₀ : State) : lower.SoundD Core.ok (ok L) Core.input.any (input L).any (Link L t₀) (fun i => Core.readable L i && Core.scalar i) 2 Core.cost := by
+  refine VJson.soundD (okB := ok L.blind) L.src.size (fun c => ?_) (quiet v) (relD_sw v) fun i s t hn hf hi h => by
+    cases i with
+    | ldsrc d q => exact read v d q s t hi h
+    | plain d q => simp [Core.scalar] at hf
+    | _ => cases hn
   have S := sound L.blind ((input L).sw c t₀)
   refine ⟨fun i s t hf hi h => ?_, fun i s t hg h => ?_, S.size, S.size_cond⟩
   · refine Isa.Block.mono (S.instr i s t hf hi h.2) fun u hu => ⟨?_, hu⟩
@@ -63,7 +67,7 @@ theorem soundD (v : L.Valid) (t₀ : State) : lower.SoundD Core.ok (ok L) Core.i
     exact this.trans h.1
   · exact Isa.Block.mono (S.cond i s t hg h.2) fun u hu => ⟨⟨h.1, hu.1⟩, hu.2⟩
 
-theorem routine_changing {src tab : List Byte} (h : Call L src tab t) {p : Core.P} {n : Nat} {Q : (Nat → Byte) → BitVec 32 → Prop}
+theorem routine_changing {src tab : List Byte} (h : Call L src tab t) {p : Core.P} (cov : p.covered Core.cost 0 = true) (hs : p.all Core.scalar (fun _ => true) = true) {n : Nat} {Q : (Nat → Byte) → BitVec 32 → Prop}
     (hread : L.readOut = true ∨ p.all Core.noReadBack (fun _ => true) = true)
     (hp : ∀ s, Core.Entry (L.before t.mem) src tab L.out.size s → s.r 3 = t.r 3 → Core.Always p s n (fun u => Q u.out (u.r 2))) :
     isa.Always (ok L) (input L).any (routine p) t (2 * n + 10) (fun u =>
@@ -84,7 +88,7 @@ theorem routine_changing {src tab : List Byte} (h : Call L src tab t) {p : Core.
     have : (input L).sw t.mem t = t := by simp only [input, over_self]
     rw [this]; exact hu
   refine Isa.Safe.append (k := [lower.prog p]) ((soundD v t).safe (Q' := fun u => ∃ s, (Q s.out (s.r 2) ∧ s.tab = tab ∧ s.size = L.out.size) ∧ Link L t s u)
-    (fun s u h1 h2 => ⟨s, h1, h2⟩) run (by simpa using Core.readable_all hread) link) ?_
+    (fun s u h1 h2 => ⟨s, h1, h2⟩) run (by simpa using Core.readable_scalar hread hs) (c := 0) (by simpa [Lowering.coveredFrom] using cov) link) ?_
   rintro w ⟨s, ⟨hq, h1, h2⟩, _, c, _, hw⟩
   obtain ⟨d, hd⟩ := (input L).own w
   rw [hd]
@@ -99,14 +103,14 @@ theorem routine_changing {src tab : List Byte} (h : Call L src tab t) {p : Core.
 def onMem (env : Nat → Mem 32 → Mem 32) (k : Nat) (t : State) : State := { t with mem := env k t.mem }
 
 /-- What holds of memory and registers when a routine returns, whatever happened to the input. -/
-theorem finish {src tab : List Byte} (h : Call L src tab t) {p : Core.P} {n : Nat} {Q : (Nat → Byte) → BitVec 32 → Prop} {Q' : Mem 32 → BitVec 32 → Prop}
+theorem finish {src tab : List Byte} (h : Call L src tab t) {p : Core.P} (cov : p.covered Core.cost 0 = true) (hs : p.all Core.scalar (fun _ => true) = true) {n : Nat} {Q : (Nat → Byte) → BitVec 32 → Prop} {Q' : Mem 32 → BitVec 32 → Prop}
     (hread : L.readOut = true ∨ p.all Core.noReadBack (fun _ => true) = true) (hconf : (routine p).all confined (fun _ => true) = true)
     (hp : ∀ s, Core.Entry (L.before t.mem) src tab L.out.size s → s.r 3 = t.r 3 → Core.Always p s n (fun u => Q u.out (u.r 2)))
     (hq : ∀ {c out m r}, MemRel L.blind (over L c t.mem) [] tab L.out.size out m → Q out r → Q' m r)
     {env : Nat → Mem 32 → Mem 32} (he : ∀ k m, L.InputChanged m (env k m)) :
     (isa.disturbed (onMem env)).Runs (Isa.okDisturbed isa (safe L) (onMem env)) (routine p) (0, t) (2 * n + 10) (fun u =>
       Q' u.2.mem (u.2.r 0) ∧ (∀ a, ¬ L.CanWrite a.toNat 1 → ¬ L.Shared a → u.2.mem a = t.mem a) ∧ Saved t u.2) := by
-  have A := (routine_changing h hread hp)
+  have A := (routine_changing h cov hs hread hp)
   have B : isa.Always (safe L) (input L).any (routine p) t (2 * n + 10) _ := Isa.Safe.checked vfp (fun s s' ⟨a, e⟩ => by rw [e]; rfl) vfp_kept A (by simpa using hconf)
   refine (Isa.Always.disturbed B (env := onMem env) (fun k s => ⟨env k s.mem, congrArg (fun m => { s with mem := m }) (changed_over (he k s.mem))⟩) 0).mono (Nat.le_refl _) ?_
   rintro u ⟨⟨⟨c, out, h1, h2⟩, h3⟩, h4⟩
@@ -117,19 +121,19 @@ theorem finish {src tab : List Byte} (h : Call L src tab t) {p : Core.P} {n : Na
     leaves everything else as it was. -/
 theorem parse_changing {src : List Byte} {cap : Nat} (h : Call L src parseTable t) (hn : src.length ≤ maxInput) (hcap : cap < 2 ^ 32)
     (arg_cap : t.r 3 = .ofNat 32 cap) (out_size : L.out.size = 8 * cap) (read_back : L.readOut = true) {env : Nat → Mem 32 → Mem 32} (he : ∀ k m, L.InputChanged m (env k m)) :
-    (isa.disturbed (onMem env)).Runs (Isa.okDisturbed isa (safe L) (onMem env)) parse (0, t) (92 * src.length + 126) (fun u =>
+    (isa.disturbed (onMem env)).Runs (Isa.okDisturbed isa (safe L) (onMem env)) parse (0, t) (2 * parseSteps false src.length + 10) (fun u =>
       ParseInRange src.length cap u.2.mem L.out.base (u.2.r 0) ∧ (∀ a, ¬ L.CanWrite a.toNat 1 → ¬ L.Shared a → u.2.mem a = t.mem a) ∧ Saved t u.2) := by
   unfold maxInput at hn
-  exact (finish h (p := Core.parse) (.inl read_back) (by decide) (fun s e e3 => Core.parse_always (n := src.length) (by omega) hcap (by rw [e.input]) ⟨rfl, e.tab ▸ covers_self, e.size.trans out_size, by rw [e.input]; exact e.n, e3.trans arg_cap, e.out⟩)
+  exact (finish h (p := Core.parse false) (Core.parse_covered false) (by decide) (.inl read_back) (by decide) (fun s e e3 => Core.parse_always (n := src.length) (by omega) hcap (by rw [e.input]) ⟨rfl, e.tab ▸ covers_self, e.size.trans out_size, by rw [e.input]; exact e.n, e3.trans arg_cap, e.out⟩)
     (fun hm hq => hm.parseInRange out_size hq) he).mono (by omega) fun _ h => h
 
 /-- **The strict parser on input that changes while it runs.** -/
 theorem strict_changing {src : List Byte} {cap : Nat} (h : Call L src strictTable t) (hn : src.length ≤ maxInput) (hcap : cap < 2 ^ 31)
     (arg_cap : t.r 3 = .ofNat 32 cap) (out_size : L.out.size = 8 * cap) (read_back : L.readOut = true) {env : Nat → Mem 32 → Mem 32} (he : ∀ k m, L.InputChanged m (env k m)) :
-    (isa.disturbed (onMem env)).Runs (Isa.okDisturbed isa (safe L) (onMem env)) strict (0, t) (2 * changingSteps src.length cap + 10) (fun u =>
+    (isa.disturbed (onMem env)).Runs (Isa.okDisturbed isa (safe L) (onMem env)) strict (0, t) (2 * changingSteps false src.length cap + 10) (fun u =>
       ParseInRange src.length cap u.2.mem L.out.base (u.2.r 0) ∧ (∀ a, ¬ L.CanWrite a.toNat 1 → ¬ L.Shared a → u.2.mem a = t.mem a) ∧ Saved t u.2) := by
   unfold maxInput at hn
-  exact finish h (p := Core.parseStrict) (.inl read_back) (by decide) (fun s e e3 => Core.parseStrict_always (n := src.length) (by omega) hcap (by rw [e.input]) ⟨rfl, e.tab ▸ covers_strict, e.size.trans out_size, by rw [e.input]; exact e.n, e3.trans arg_cap, e.out⟩ e.tab)
+  exact finish h (p := Core.parseStrict false) (Core.strict_covered false) (by decide) (.inl read_back) (by decide) (fun s e e3 => Core.parseStrict_always (n := src.length) (by omega) hcap (by rw [e.input]) ⟨rfl, e.tab ▸ covers_strict, e.size.trans out_size, by rw [e.input]; exact e.n, e3.trans arg_cap, e.out⟩ e.tab)
     (fun hm hq => hm.parseInRange out_size hq) he
 
 /-- **The string decoder on input that changes while it runs.** -/
@@ -138,7 +142,7 @@ theorem unescape_changing {src : List Byte} (h : Call L src unescapeTable t) (hn
     (isa.disturbed (onMem env)).Runs (Isa.okDisturbed isa (safe L) (onMem env)) unescape (0, t) (208 * src.length + 16) (fun u =>
       UnescapeInRange src.length t.mem u.2.mem L.out.base (u.2.r 0) ∧ (∀ a, ¬ L.CanWrite a.toNat 1 → ¬ L.Shared a → u.2.mem a = t.mem a) ∧ Saved t u.2) := by
   unfold maxInput at hn
-  refine (finish h (p := Core.unescape) (.inr Core.unescape_noReadBack) (by decide) (fun s e _ => Core.unescape_always (n := src.length) (by omega) (by rw [e.input]) ⟨rfl, e.tab, by rw [e.input]; exact e.size.trans out_size, by rw [e.input]; exact e.n, e.out⟩)
+  refine (finish h (p := Core.unescape) Core.unescape_covered (by decide) (.inr Core.unescape_noReadBack) (by decide) (fun s e _ => Core.unescape_always (n := src.length) (by omega) (by rw [e.input]) ⟨rfl, e.tab, by rw [e.input]; exact e.size.trans out_size, by rw [e.input]; exact e.n, e.out⟩)
     (Q' := fun m r => UnescapeInRange src.length t.mem m L.out.base r) (fun hm hq => ⟨hq.1, fun i h1 h2 => (hm.out i (by omega)).trans (hq.2 i h1)⟩) he).mono (by omega) fun _ h => h
 
 end VJson.Arm32

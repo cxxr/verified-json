@@ -68,10 +68,10 @@ static void cover(size_t capacity, size_t n) {
   uint64_t before = cover_steps, log = 0;
   while (n >> (log + 1)) log++;
   check(&permissive, cover_parse_allow_duplicates, capacity, n);
-  CHECK(cover_steps - before <= 46 * n + 75, "too many steps for %zu bytes", n);
+  CHECK(cover_steps - before <= 70 * n + 99, "too many steps for %zu bytes", n);
   before = cover_steps;
   check(&strict, cover_parse, capacity, n);
-  CHECK(cover_steps - before <= (62 * (log + 2) + 65) * n + 77, "too many steps for %zu bytes and %zu entries", n, capacity);
+  CHECK(cover_steps - before <= (62 * (log + 2) + 89) * n + 101, "too many steps for %zu bytes and %zu entries", n, capacity);
 }
 #endif
 

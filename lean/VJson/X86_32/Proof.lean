@@ -259,8 +259,8 @@ theorem Rel.base (h : Rel L t₀ s t) : ok L (.load 7 4 16) t ∧ step (.load 7 
   exact ⟨⟨⟨(h.slot (i := 4) (by omega)).2.2.1, .inr (.inr (.inr (.inr (h.slot (i := 4) (by omega)).2.1)))⟩, fun _ => (h.slot (i := 4) (by omega)).2.2.2⟩, by simp only [step]; rw [this]⟩
 
 theorem sound (L : Layout 32) (t₀ : State) :
-    lower.Sound Core.ok (ok L) (Rel L t₀) (Core.readable L) (fun _ => true) 5 := by
-  refine ⟨fun i s t hread hi h => ?_, fun c s t _ h => ?_, fun i => by cases i <;> simp [lower], fun c => by cases c <;> simp [lower]⟩
+    lower.Sound Core.ok (ok L) (Rel L t₀) (fun i => Core.readable L i && Core.scalar i) (fun _ => true) 5 Core.cost := by
+  refine ⟨fun i s t hread hi h => ?_, fun c s t _ h => ?_, fun i => by cases i <;> simp [lower, Core.cost], fun c => by cases c <;> simp [lower]⟩
   · cases i with
     | li d imm =>
       exact ⟨trivial, (h.scratch (x := 2) (.inl rfl) _).put (by simp only [set_get, ite_true])⟩
@@ -302,7 +302,7 @@ theorem sound (L : Layout 32) (t₀ : State) :
       exact (h1.scratch (.inl rfl) _).put (by simp only [set_get, ite_true])
     | ldw d k f =>
       have hf := f.isLt
-      obtain ⟨e, hr⟩ := h.mem.load_out (by simpa [Core.readable, Core.noReadBack] using hread) (i := 8 * (s.r k).toNat + 4 * f.val) (by simp only [Core.ok] at hi; omega) (by omega)
+      obtain ⟨e, hr⟩ := h.mem.load_out (by simpa [Core.readable, Core.noReadBack, Core.scalar] using hread) (i := 8 * (s.r k).toNat + 4 * f.val) (by simp only [Core.ok] at hi; omega) (by omega)
       obtain ⟨o1, e1⟩ := h.fetch 2 k
       have h1 := h.scratch (x := 2) (.inl rfl) (s.r k)
       obtain ⟨o2, e2⟩ := h1.base
@@ -386,6 +386,8 @@ theorem sound (L : Layout 32) (t₀ : State) :
       refine ⟨⟨⟨(h.slot hi).2.2.1, .inr (.inr (.inr (.inr (h.slot hi).2.1)))⟩, fun _ => (h.slot hi).2.2.2⟩, ?_⟩
       simp only [step, hv]
       exact (h.scratch (.inl rfl) _).put (by simp only [set_get, ite_true])
+    | plain d i => simp [Core.scalar] at hread
+    | tick => exact h
     | stv i a =>
       obtain ⟨o1, e1⟩ := h.fetch 2 a
       have hi : 11 + i.val ≤ 18 := by omega
@@ -665,7 +667,7 @@ theorem leave_block {v : State} (h : Rel L t₀ s v) (hsp : t₀.r 4 - BitVec.of
   · rcases high_regs x hx with rfl | rfl | rfl | rfl | rfl <;> simp +decide only [step, set_get, ite_true, ite_false]
     exact hsp'
 
-theorem routine_runs (h : Call L args src tab t) (hargs : 3 ≤ args) {last : Nat} (hlast : last < args) {p : Core.P} {n : Nat}
+theorem routine_runs (h : Call L args src tab t) (hargs : 3 ≤ args) {last : Nat} (hlast : last < args) {p : Core.P} (cov : p.covered Core.cost 0 = true) (hs : p.all Core.scalar (fun _ => true) = true) {n : Nat}
     {Q : (Nat → Byte) → BitVec 32 → Prop}
     (hread : L.readOut = true ∨ p.all Core.noReadBack (fun _ => true) = true)
     (hp : ∀ s, Core.Entry (L.before t.mem) src tab L.out.size s → s.r 3 = t.mem.load32 (t.r 4 + .ofNat 32 (4 * last + 4)) →
@@ -678,7 +680,7 @@ theorem routine_runs (h : Call L args src tab t) (hargs : 3 ≤ args) {last : Na
   refine Isa.Runs.mono (n := 13 + (5 * n + 6)) ?_ (by omega) (fun _ h => h)
   refine .seq (.block (Isa.Block.mono (enter_block h.enters hargs hlast) ?_))
   rintro e ⟨s, rel, a1, a2, a3, a4, a5, a6⟩
-  have run := (sound L t).runs (Core.runs_const (hp s ⟨a1, a2, a3, a5, a4⟩ a6)) (Core.readable_all hread) rel
+  have run := (sound L t).runs (Core.runs_const (hp s ⟨a1, a2, a3, a5, a4⟩ a6)) (Core.readable_scalar hread hs) cov rel
   refine .seq (run.mono (Nat.le_refl _) ?_)
   -- the result moves to eax, and the caller's registers come back
   rintro v ⟨u, ⟨hq, h1, h2, h3⟩, hv⟩
@@ -709,10 +711,10 @@ theorem routine_runs (h : Call L args src tab t) (hargs : 3 ≤ args) {last : Na
 theorem parse_correct {cap : Nat} (h : Call L 4 src parseTable t) (hn : src.length ≤ maxInput)
     (hcap : cap < 2 ^ 32) (arg_cap : t.mem.load32 (t.r 4 + .ofNat 32 16) = .ofNat 32 cap) (out_size : L.out.size = 8 * cap)
     (read_back : L.readOut = true) :
-    isa.Runs (safe L) parse t (230 * src.length + 309) (fun u =>
+    isa.Runs (safe L) parse t (5 * parseSteps false src.length + 19) (fun u =>
       ParseOK src cap t.mem u.mem L.out.base (u.r 0) ∧ L.Unchanged t.mem u.mem ∧ Saved 4 t u) := by
   unfold maxInput at hn
-  refine ((routine_runs h (by omega) (last := 3) (by omega) (p := Core.parse) (Q := ParseResult src cap (L.before t.mem)) (.inl read_back) fun s e e3 =>
+  refine ((routine_runs h (by omega) (last := 3) (by omega) (p := Core.parse false) (Core.parse_covered false) (by decide) (Q := ParseResult src cap (L.before t.mem)) (.inl read_back) fun s e e3 =>
     Core.parse_runs (by omega) hcap ⟨e.input, e.tab ▸ covers_self, e.size.trans out_size, e.n, e3.trans arg_cap, e.out⟩).checked (fun _ => ()) (fun _ _ _ => rfl) (by decide)).mono (by omega) ?_
   rintro u ⟨⟨⟨out, hm, hq⟩, hs⟩, _⟩
   exact ⟨hm.parseOK out_size hq, hm.same, hs⟩
@@ -721,10 +723,10 @@ theorem parse_correct {cap : Nat} (h : Call L 4 src parseTable t) (hn : src.leng
 theorem strict_correct {cap : Nat} (h : Call L 4 src strictTable t) (hn : src.length ≤ maxInput)
     (hcap : cap < 2 ^ 31) (arg_cap : t.mem.load32 (t.r 4 + .ofNat 32 16) = .ofNat 32 cap) (out_size : L.out.size = 8 * cap)
     (read_back : L.readOut = true) :
-    isa.Runs (safe L) strict t (5 * strictSteps src.length + 19) (fun u =>
+    isa.Runs (safe L) strict t (5 * strictSteps false src.length + 19) (fun u =>
       StrictOK src cap u.mem L.out.base (u.r 0) ∧ L.Unchanged t.mem u.mem ∧ Saved 4 t u) := by
   unfold maxInput at hn
-  refine ((routine_runs h (by omega) (last := 3) (by omega) (p := Core.parseStrict) (Q := StrictResult src cap) (.inl read_back) fun s e e3 =>
+  refine ((routine_runs h (by omega) (last := 3) (by omega) (p := Core.parseStrict false) (Core.strict_covered false) (by decide) (Q := StrictResult src cap) (.inl read_back) fun s e e3 =>
     Core.parseStrict_runs (by omega) hcap ⟨e.input, e.tab ▸ covers_strict, e.size.trans out_size, e.n, e3.trans arg_cap, e.out⟩ e.tab).checked (fun _ => ()) (fun _ _ _ => rfl) (by decide)).mono (by omega) ?_
   rintro u ⟨⟨⟨out, hm, hq⟩, hs⟩, _⟩
   exact ⟨hm.strictOK out_size hq, hm.same, hs⟩
@@ -734,7 +736,7 @@ theorem unescape_correct (h : Call L 3 src unescapeTable t) (hn : src.length ≤
     isa.Runs (safe L) unescape t (495 * src.length + 34) (fun u =>
       UnescapeOK src t.mem u.mem L.out.base (u.r 0) ∧ L.Unchanged t.mem u.mem ∧ Saved 3 t u) := by
   unfold maxInput at hn
-  refine ((routine_runs h (by omega) (last := 2) (by omega) (p := Core.unescape) (Q := fun out r => r = .ofNat 32 (unesc src).length ∧
+  refine ((routine_runs h (by omega) (last := 2) (by omega) (p := Core.unescape) Core.unescape_covered (by decide) (Q := fun out r => r = .ofNat 32 (unesc src).length ∧
       (unesc src).length ≤ src.length ∧ BytesAt out (unesc src) ∧ ∀ i, (unesc src).length ≤ i → out i = L.before t.mem i)
       (.inr Core.unescape_noReadBack) fun s e _ =>
     Core.unescape_runs (by omega) ⟨e.input, e.tab, e.size.trans out_size, e.n, e.out⟩).checked (fun _ => ()) (fun _ _ _ => rfl) (by decide)).mono (by omega) ?_

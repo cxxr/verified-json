@@ -49,8 +49,9 @@ namespace Core
 /-- The instruction writes no register but those in `R`, no variable but those in `V`, and no memory unless `o`. -/
 def only (R : List Reg) (V : List Var) (o : Bool) : Instr → Bool
   | .li d _ | .mov d _ | .addi d _ | .subi d _ | .add d _ | .sub d _ | .shl d _ | .shr d _ | .low d _
-  | .ldsrc d _ | .ldtab d _ | .ldw d _ _ | .ldv d _ => R.contains d
+  | .ldsrc d _ | .ldtab d _ | .ldw d _ _ | .ldv d _ | .plain d _ => R.contains d
   | .stv i _ => V.contains i
+  | .tick => true
   | .stw .. | .stb .. => o
 
 structure Same (R : List Reg) (V : List Var) (o : Bool) (s u : State) : Prop where
@@ -67,6 +68,7 @@ theorem same_step {R V o} (i : Instr) (s : State) (h : only R V o i = true) : Sa
       have : q ≠ d := by rintro rfl; rw [h] at hq; cases hq
       simp only [State.set, this, ite_false], fun _ _ => rfl, fun _ => rfl, rfl, rfl, rfl⟩
   cases i with
+  | tick => exact ⟨fun _ _ => rfl, fun _ _ => rfl, fun _ => rfl, rfl, rfl, rfl⟩
   | stw k f v => exact ⟨fun _ _ => rfl, fun _ _ => rfl, fun h' => (by simp only [only] at h; rw [h] at h'; cases h'), rfl, rfl, rfl⟩
   | stb j off v => exact ⟨fun _ _ => rfl, fun _ _ => rfl, fun h' => (by simp only [only] at h; rw [h] at h'; cases h'), rfl, rfl, rfl⟩
   | stv i a =>

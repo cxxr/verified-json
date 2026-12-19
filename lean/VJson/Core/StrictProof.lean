@@ -548,12 +548,12 @@ namespace Core
 open Strict
 
 /-- Steps that are always enough, for an input of `n` bytes. -/
-def _root_.VJson.strictSteps (n : Nat) : Nat := (62 * (Nat.log2 n + 2) + 65) * n + 60
+def _root_.VJson.strictSteps (wide : Bool) (n : Nat) : Nat := (62 * (Nat.log2 n + 2) + 19) * n + loopSteps wide n + 13
 
 /-- **The strict parser** answers as `StrictResult` says, in `n log n` steps for every input. -/
-theorem parseStrict_runs {o₀ : Nat → Byte} {src : List Byte} {cap : Nat} {s : State} (hn : src.length < 2 ^ 31 - 1) (hcap : cap < 2 ^ 31)
+theorem parseStrict_runs {wide : Bool} {o₀ : Nat → Byte} {src : List Byte} {cap : Nat} {s : State} (hn : src.length < 2 ^ 31 - 1) (hcap : cap < 2 ^ 31)
     (h : ParsePre o₀ src cap s) (htab : s.tab = strictTable) :
-    isa.Runs ok parseStrict s (strictSteps src.length) (fun u => StrictResult src cap u.out (u.r K)) := by
+    isa.Runs ok (parseStrict wide) s (strictSteps wide src.length) (fun u => StrictResult src cap u.out (u.r K)) := by
   refine (parse_then hn (by omega) h (q := check) (m := 62 * (Nat.log2 src.length + 2) * src.length + 19 * src.length + 4) ?_
     (fun u i h h' => .inr (.inl ⟨h, .inl ⟨i, h'⟩⟩)) (fun u off h1 h2 h3 => .inr (.inr ⟨off, h1, .inl ⟨h2, h3⟩⟩))).mono (by unfold strictSteps; rw [Nat.add_mul]; omega) fun _ h => h
   intro x u doc hne hfit hlen hrel same

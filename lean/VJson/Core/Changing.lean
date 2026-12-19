@@ -228,7 +228,7 @@ def input : Isa.Swaps isa (Nat → Byte) where
 
 /-- Whether an instruction leaves the input alone. -/
 def noInput : Instr → Bool
-  | .ldsrc .. => false
+  | .ldsrc .. | .plain .. => false
   | _ => true
 
 theorem noInput_quiet (i : Instr) (h : noInput i = true) : input.Quiet ok i := by
@@ -266,6 +266,16 @@ theorem Always.quiet {p : P} {s : State} {n : Nat} {Q : State → Prop} (h : isa
   obtain ⟨l, hl, e⟩ := sw_eq b u
   rw [e]; exact hq u l hl h
 
+/-- The same when the bytes have already changed. -/
+theorem Always.quietFrom {p : P} {s : State} {l : List Byte} {n : Nat} {Q : State → Prop} (h : isa.Runs ok p s n Q) (hp : p.all noInput (fun _ => true) = true) (hq : Blind Q)
+    (hl : l.length = s.src.length) : Always p (s.withSrc l) n Q := by
+  obtain ⟨a, ha⟩ := eq_sw s hl
+  rw [ha]
+  refine (Isa.Always.quiet noInput_quiet hp (runs_input h) a).mono (Nat.le_refl _) ?_
+  rintro v ⟨u, b, ⟨h, _⟩, rfl⟩
+  obtain ⟨l, hl, e⟩ := sw_eq b u
+  rw [e]; exact hq u l hl h
+
 /-- One that looks once does what it would have done had the input always been what it saw. -/
 theorem Always.once {p : P} {s : State} {n : Nat} {Q : State → Prop} (h : ∀ l, l.length = s.src.length → isa.Runs ok p (s.withSrc l) n Q)
     (hp : p.once noInput = true) (hq : Blind Q) : Always p s n Q := by
@@ -276,6 +286,28 @@ theorem Always.once {p : P} {s : State} {n : Nat} {Q : State → Prop} (h : ∀ 
   rintro v ⟨_, u, b, h, rfl⟩
   obtain ⟨l, hl, e⟩ := sw_eq b u
   rw [e]; exact hq u l hl h
+
+/-! ### What a program leaves alone -/
+
+/-- `Same`, except that the bytes of the input may have changed. -/
+structure SameC (R : List Reg) (V : List Var) (o : Bool) (s u : State) : Prop where
+  r : ∀ q, R.contains q = false → u.r q = s.r q
+  v : ∀ i, V.contains i = false → u.v i = s.v i
+  out : o = false → u.out = s.out
+  len : u.src.length = s.src.length
+  tab : u.tab = s.tab
+  size : u.size = s.size
+
+theorem Always.same (R : List Reg) (V : List Var) (o : Bool) {p : P} {s : State} {n : Nat} {Q : State → Prop} (h : Always p s n Q)
+    (hp : p.all (only R V o) (fun _ => true) = true) : Always p s n (fun u => Q u ∧ SameC R V o s u) := by
+  refine Isa.Safe.relates (f := only R V o) (SameC R V o) (fun s => ⟨fun _ _ => rfl, fun _ _ => rfl, fun _ => rfl, rfl, rfl, rfl⟩)
+    (fun h h' => ⟨fun q hq => (h'.r q hq).trans (h.r q hq), fun i hi => (h'.v i hi).trans (h.v i hi), fun e => (h'.out e).trans (h.out e), h'.len.trans h.len,
+      h'.tab.trans h.tab, h'.size.trans h.size⟩) ?_ (fun i s hi => ?_) h (by simpa using hp)
+  · rintro s s' ⟨a, rfl⟩
+    obtain ⟨l, hl, e⟩ := sw_eq a s
+    rw [e]; exact ⟨fun _ _ => rfl, fun _ _ => rfl, fun _ => rfl, hl, rfl, rfl⟩
+  · have := same_step i s hi
+    exact ⟨this.r, this.v, this.out, congrArg _ this.src, this.tab, this.size⟩
 
 /-! ### The parser -/
 
@@ -293,35 +325,92 @@ theorem InvC.blind (k : Nat) : Blind (InvC o₀ n cap tb k) := by
   have : (l.drop x.pos).length = x.rest.length := by rw [g.rest, List.length_drop, List.length_drop, hs]
   simpa only [Cfg.fuel, this] using hk
 
+/-- After the lookups. What `A` holds was right for the input at that moment. -/
+def LookedC (o₀ : Nat → Byte) (n cap : Nat) (tb : List Byte) (k : Nat) (v : State) : Prop :=
+  ∃ src x u l, src.length = n ∧ Good src cap x ∧ x.st.live = true ∧ Tidy n x ∧ Looked o₀ src cap x u ∧ u.tab = tb ∧ x.fuel ≤ k ∧ l.length = n ∧ v = u.withSrc l
+
+theorem LookedC.blind (k : Nat) : Blind (LookedC o₀ n cap tb k) := by
+  rintro s l hl ⟨src, x, u, l', h1, h2, h3, h4, h5, h6, h7, h8, rfl⟩
+  exact ⟨src, x, u, l, h1, h2, h3, h4, h5, h6, h7, hl.trans h8, rfl⟩
+
+theorem tidy_reach {src : List Byte} {cap : Nat} {x y : Cfg} (g : Good src cap x) (d : Tidy src.length x) (h : Reach cap x y) : Tidy src.length y := by
+  induction h with
+  | refl => exact d
+  | step l _ ih => exact ih (good_adv g l) (tidy_adv g l d)
+
+theorem lookup_always (hn : n < 2 ^ 31) {k : Nat} (h : InvC o₀ n cap tb k s) (ht : isa.test (.lti ST St.accept.enc) s = true) :
+    Always (.seq classify (.block lookup)) s 7 (LookedC o₀ n cap tb k) := by
+  refine Always.once (fun l hl => ?_) (by decide) (LookedC.blind k)
+  obtain ⟨src, x, rfl, g, d, hrel, htab, hk⟩ := InvC.blind k s l hl h
+  have ht : x.st.live = true := by rw [← live_test hrel]; exact ht
+  refine (runs_same [0, 1, 2, 3, 4, 5, 6, 7, 8] [] true (run_lookup hn g hrel ht) (by decide)).mono (Nat.le_refl _) fun v ⟨hv, k1⟩ => ?_
+  exact ⟨src, x, v, v.src, rfl, g, ht, d, hv, k1.tab.trans htab, hk, by rw [hv.1.input], rfl⟩
+
+theorem skip_always (hn : n < 2 ^ 31) {k : Nat} (h : InvC o₀ n cap tb k s) (hs : s.r ST = .ofNat 32 St.str.enc) : Always skip s 24 (InvC o₀ n cap tb k) := by
+  refine Always.once (fun l hl => ?_) (by decide) (InvC.blind k)
+  obtain ⟨src, x, rfl, g, d, hrel, htab, hk⟩ := InvC.blind k s l hl h
+  have hx : x.st = .str := by
+    have e : BitVec.ofNat 32 x.st.enc = .ofNat 32 St.str.enc := hrel.st.symm.trans hs
+    have := x.st.enc_le
+    have e := congrArg BitVec.toNat e
+    rw [toNat_ofNat (by omega), toNat_ofNat (by decide)] at e
+    exact St.enc_inj e
+  refine (runs_same [0, 1, 2, 3, 4, 5, 6, 7, 8] [] true (run_skip hn g hx hrel) (by decide)).mono (Nat.le_refl _) fun v ⟨⟨j, hr, hv⟩, k1⟩ => ?_
+  exact ⟨src, x.skip j, rfl, good_reach g hr, tidy_reach g d hr, hv, k1.tab.trans htab, Nat.le_trans (fuel_skip j) hk⟩
+
+theorem dispatch_always {wide : Bool} (hn : n < 2 ^ 31) (hcap : cap < 2 ^ 32) {k : Nat} (h : LookedC o₀ n cap tb k s) :
+    Always (dispatch wide) s (turnSteps wide - 8) (fun u => ∃ k' < k, InvC o₀ n cap tb k' u) := by
+  obtain ⟨src, x, u, l, rfl, g, hl, d, ⟨h, ha⟩, htab, hk, hlen, rfl⟩ := h
+  have hlen : l.length = u.src.length := by rw [hlen, h.input]
+  obtain ⟨t1, t2⟩ := code_test ha
+  have hf := fuel_adv g hl
+  have next : ∀ {p : P} {m : Nat}, isa.Runs ok p u m (Rel o₀ src cap (x.adv cap)) → p.all noInput (fun _ => true) = true → p.all (only [0, 1, 2, 3, 4, 5, 6, 7, 8] [] true) (fun _ => true) = true →
+      Always p (u.withSrc l) m (InvC o₀ src.length cap tb (k - 1)) := fun hr h1 h2 =>
+    Always.quietFrom ((runs_same [0, 1, 2, 3, 4, 5, 6, 7, 8] [] true hr h2).mono (Nat.le_refl _) fun w ⟨hw, k2⟩ =>
+      ⟨src, x.adv cap, rfl, good_adv g hl, tidy_adv g hl d, hw, k2.tab.trans htab, by omega⟩) h1 (InvC.blind _) hlen
+  have less : ∀ w, InvC o₀ src.length cap tb (k - 1) w → ∃ k' < k, InvC o₀ src.length cap tb k' w := fun w h => ⟨k - 1, by omega, h⟩
+  rcases code_cases x.st x.next with ⟨e, h1, t, hx⟩ | ⟨e, hs, hx⟩ | ⟨e, h1⟩
+  · refine (Isa.Always.ite (n := 2) (fun _ => (next (run_go hx u ⟨h, e ▸ ha⟩) (by decide) (by decide)).mono (Nat.le_refl _) less) (fun hc => ?_)).mono (by unfold turnSteps; split <;> decide) fun _ h => h
+    have hc : isa.test (.lti A 64) u = false := hc
+    rw [t1, e, decide_eq_false_iff_not] at hc; exact absurd h1 hc
+  · have c1 : ¬ isa.test (.lti A 64) (u.withSrc l) = true := by show ¬ isa.test (.lti A 64) u = true; rw [t1, e]; decide
+    have c2 : ¬ isa.test (.eqi A 64) (u.withSrc l) = false := by show ¬ isa.test (.eqi A 64) u = false; rw [t2, e]; decide
+    have one := next (run_first h hs hx) (by decide) (by decide)
+    refine (Isa.Always.ite (fun hc => absurd hc c1) (fun _ => .ite (fun _ => .seq (n := 1) (m := turnSteps wide - 11) ?_) (fun hc => absurd hc c2))).mono (by unfold turnSteps; split <;> decide) fun _ h => h
+    cases wide
+    · exact one.mono (Nat.le_refl _) fun w hw => .nil (less w hw)
+    · refine (one.same [0] [] false (by decide)).mono (Nat.le_refl _) fun w ⟨hw, k3⟩ => ?_
+      refine (skip_always hn hw ?_).mono (by decide) less
+      rw [k3.r ST (by decide)]; exact h.st.trans (by rw [hs])
+  · refine (Isa.Always.ite (n := 15) (fun hc => ?_) (fun _ => .ite (n := 14) (fun hc => ?_) (fun _ => (next (run_other hn hcap g hl h1 u ⟨h, e ▸ ha⟩) (by decide) (by decide)).mono (Nat.le_refl _) less))).mono
+      (by unfold turnSteps; split <;> decide) fun _ h => h
+    · have hc : isa.test (.lti A 64) u = true := hc
+      rw [t1, e, decide_eq_true_eq] at hc; omega
+    · have hc : isa.test (.eqi A 64) u = true := hc
+      rw [t2, e, decide_eq_true_eq] at hc; omega
+
 /-- What is known when the loop ends. -/
-theorem parseLoop_always (hn : n < 2 ^ 31 - 1) (hcap : cap < 2 ^ 32) {k : Nat} (h : InvC o₀ n cap tb k s) :
-    Always parseLoop s ((22 + 1) * k + 1) (fun u => ∃ k', InvC o₀ n cap tb k' u ∧ isa.test (.lti ST St.accept.enc) u = false) := by
+theorem parseLoop_always {wide : Bool} (hn : n < 2 ^ 31 - 1) (hcap : cap < 2 ^ 32) {k : Nat} (h : InvC o₀ n cap tb k s) :
+    Always (parseLoop wide) s ((turnSteps wide - 1 + 1) * k + 1) (fun u => ∃ k', InvC o₀ n cap tb k' u ∧ isa.test (.lti ST St.accept.enc) u = false) := by
   refine Isa.Always.loop (M := isa) (InvC o₀ n cap tb) ?_ ?_ h
   · rintro k u ⟨src, x, rfl, g, _, hrel, _, hk⟩ ht
     rw [live_test hrel] at ht
     have : 0 < x.fuel := by simp only [Cfg.fuel, ht, ite_true]; split <;> omega
     omega
   · intro k u hinv ht
-    refine Always.once (fun l hl => ?_) (by decide) (fun s l hl ⟨k', hk, h⟩ => ⟨k', hk, h.blind _ s l hl⟩)
-    obtain ⟨src, x, rfl, g, d, hrel, htab, hk⟩ := InvC.blind k u l hl hinv
-    have ht : x.st.live = true := by rw [← live_test hrel]; exact ht
-    refine Isa.Runs.mono (Q := _) (n := 3 + (4 + 15)) ?_ (by decide) (fun _ h => h)
-    refine Isa.Runs.assoc (n := 7) (m := 15) ?_
-    refine .seq ((runs_same [0, 1, 2, 3, 4, 5, 6, 7, 8] [] true (run_lookup (by omega) g hrel ht) (by decide)).mono (Nat.le_refl _) fun v ⟨hv, k1⟩ => ?_)
-    refine (runs_same [0, 1, 2, 3, 4, 5, 6, 7, 8] [] true (run_dispatch (by omega) hcap g ht v hv) (by decide)).mono (Nat.le_refl _) fun w ⟨hw, k2⟩ => ?_
-    have := fuel_adv g ht
-    exact ⟨(x.adv cap).fuel, by omega, src, x.adv cap, rfl, good_adv g ht, tidy_adv g ht d, hw, k2.tab.trans (k1.tab.trans htab), Nat.le_refl _⟩
+    refine Isa.Always.mono (n := 7 + (turnSteps wide - 8)) (.assoc (.seq ((lookup_always (by omega) hinv ht).mono (Nat.le_refl _) fun v hv => ?_))) (by unfold turnSteps; split <;> decide) fun _ h => h
+    exact dispatch_always (by omega) hcap hv
 
 theorem inRange_blind : Blind (fun u => InRange n cap u.out (u.r K)) := fun _ _ _ h => h
 
 /-- The parser with any program `q` to run once the input is accepted. -/
-theorem parse_then_always (hn : n < 2 ^ 31 - 1) (hcap : cap < 2 ^ 32) (hs : s.src.length = n) (h : ParsePre o₀ s.src cap s) {q : P} {m : Nat} {Q : State → Prop}
+theorem parse_then_always {wide : Bool} (hn : n < 2 ^ 31 - 1) (hcap : cap < 2 ^ 32) (hs : s.src.length = n) (h : ParsePre o₀ s.src cap s) {q : P} {m : Nat} {Q : State → Prop}
     (accepted : ∀ (t : List Entry) (u : State), t.length ≤ cap → t.length ≤ n → (∀ e ∈ t, EntryIn n e) → u.src.length = n → u.tab = s.tab → u.size = 8 * cap →
       u.r K = .ofNat 32 t.length → u.r CAP = .ofNat 32 cap → TapeAt u.out t → Always q u m Q)
     (stopped : ∀ u : State, (u.r K).toInt ≤ 0 → Q u) :
-    Always (seqs [.block parseInit, parseLoop, .ite (.eqi ST St.accept.enc) q <| .ite (.eqi ST St.reject.enc) (.block [.li K 0, .sub K I]) (.block [.li K 0])]) s
-      (46 * n + 56 + m) Q := by
-  refine Isa.Always.mono (n := 5 + ((22 + 1) * (2 * n + 2) + 1 + (m + 4))) ?_ (by omega) (fun _ h => h)
+    Always (seqs [.block parseInit, parseLoop wide, .ite (.eqi ST St.accept.enc) q <| .ite (.eqi ST St.reject.enc) (.block [.li K 0, .sub K I]) (.block [.li K 0])]) s
+      (loopSteps wide n + 9 + m) Q := by
+  refine Isa.Always.mono (n := 5 + ((turnSteps wide - 1 + 1) * (2 * n + 2) + 1 + (m + 4))) ?_ (by unfold loopSteps turnSteps; split <;> omega) (fun _ h => h)
   refine .seq ((Always.quiet (Q := InvC o₀ n cap s.tab (2 * n + 2)) (.block ?_) (by decide) (InvC.blind _)).mono (Nat.le_refl _) ?_)
   · refine Isa.block_of_run (by simp [parseInit, Isa.okBlock, ok]) ?_
     refine ⟨s.src, .init s.src, hs, good_init _ cap, hs ▸ tidy_init s.src, ?_, rfl, by simp [Cfg.fuel, Cfg.init, St.live, St.isAfter, hs]⟩
@@ -348,33 +437,11 @@ theorem parse_then_always (hn : n < 2 ^ 31 - 1) (hcap : cap < 2 ^ 32) (hs : s.sr
     · exact (Always.quiet (p := .block [.li K 0]) (Q := fun u => (u.r K).toInt ≤ 0) (.block ⟨trivial, by show (BitVec.ofNat 32 0).toInt ≤ 0; decide⟩) (by decide) (fun _ _ _ h => h)).mono (Nat.le_refl _) stopped
 
 /-- **The permissive parser, whatever happens to the input.** -/
-theorem parse_always (hn : n < 2 ^ 31 - 1) (hcap : cap < 2 ^ 32) (hs : s.src.length = n) (h : ParsePre o₀ s.src cap s) :
-    Always parse s (46 * n + 58) (fun u => InRange n cap u.out (u.r K)) := by
-  refine (parse_then_always hn hcap hs h (q := .block []) (m := 0) ?_ (fun u h => .inl h)).mono (by omega) fun _ h => h
+theorem parse_always {wide : Bool} (hn : n < 2 ^ 31 - 1) (hcap : cap < 2 ^ 32) (hs : s.src.length = n) (h : ParsePre o₀ s.src cap s) :
+    Always (parse wide) s (parseSteps wide n) (fun u => InRange n cap u.out (u.r K)) := by
+  refine (parse_then_always hn hcap hs h (q := .block []) (m := 0) ?_ (fun u h => .inl h)).mono (by unfold parseSteps; omega) fun _ h => h
   intro t u h1 h2 h3 _ _ _ hk _ ho
   exact .nil (.inr ⟨t, h1, hk, ho, h3⟩)
-
-/-! ### What a program leaves alone -/
-
-/-- `Same`, except that the bytes of the input may have changed. -/
-structure SameC (R : List Reg) (V : List Var) (o : Bool) (s u : State) : Prop where
-  r : ∀ q, R.contains q = false → u.r q = s.r q
-  v : ∀ i, V.contains i = false → u.v i = s.v i
-  out : o = false → u.out = s.out
-  len : u.src.length = s.src.length
-  tab : u.tab = s.tab
-  size : u.size = s.size
-
-theorem Always.same (R : List Reg) (V : List Var) (o : Bool) {p : P} {s : State} {n : Nat} {Q : State → Prop} (h : Always p s n Q)
-    (hp : p.all (only R V o) (fun _ => true) = true) : Always p s n (fun u => Q u ∧ SameC R V o s u) := by
-  refine Isa.Safe.relates (f := only R V o) (SameC R V o) (fun s => ⟨fun _ _ => rfl, fun _ _ => rfl, fun _ => rfl, rfl, rfl, rfl⟩)
-    (fun h h' => ⟨fun q hq => (h'.r q hq).trans (h.r q hq), fun i hi => (h'.v i hi).trans (h.v i hi), fun e => (h'.out e).trans (h.out e), h'.len.trans h.len,
-      h'.tab.trans h.tab, h'.size.trans h.size⟩) ?_ (fun i s hi => ?_) h (by simpa using hp)
-  · rintro s s' ⟨a, rfl⟩
-    obtain ⟨l, hl, e⟩ := sw_eq a s
-    rw [e]; exact ⟨fun _ _ => rfl, fun _ _ => rfl, fun _ => rfl, hl, rfl, rfl⟩
-  · have := same_step i s hi
-    exact ⟨this.r, this.v, this.out, congrArg _ this.src, this.tab, this.size⟩
 
 namespace Strict
 

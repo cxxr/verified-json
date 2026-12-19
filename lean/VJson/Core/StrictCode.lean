@@ -189,7 +189,7 @@ def finish : P :=
 end Strict
 
 /-- The parser, except that an object may not repeat a key. -/
-def parseStrict : P := seqs [.block parseInit, parseLoop, Strict.finish]
+def parseStrict (wide : Bool) : P := seqs [.block parseInit, parseLoop wide, Strict.finish]
 
 end Core
 end VJson

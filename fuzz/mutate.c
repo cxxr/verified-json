@@ -36,7 +36,9 @@ static uint32_t character(void) {
 }
 static void string(void) {
   say("\"");
-  for (uint64_t n = rnd() % 6; n; n--) spell(character());
+  /* some long enough to be skipped 16 bytes at a time, with a surprise in between */
+  if (rnd() % 4) for (uint64_t n = rnd() % 6; n; n--) spell(character());
+  else for (uint64_t n = rnd() % 60; n; n--) if (rnd() % 24) put("plain text" + rnd() % 10, 1); else spell(character());
   say("\"");
 }
 /* Two surrogates, which only make a character if they are a high and a low one. */

@@ -7,7 +7,7 @@
 #include <string.h>
 #include <sys/mman.h>
 
-enum { SLOTS = 32, WINDOW = 256, OFFSET = 1024, MAP = 1 << 16 };
+enum { SLOTS = 64, WINDOW = 256, OFFSET = 1024, MAP = 1 << 16 };
 #if UINTPTR_MAX > UINT32_MAX
 #define MAP_BASE 0x800000000ull
 #else
@@ -40,7 +40,7 @@ int main(int argc, char **argv) {
   FILE *f = fopen(argv[1], "rb"), *names = fopen(argv[2], "r");
   uint32_t head[2];
   if (!f || !names || fread(head, sizeof head, 1, f) != 1) { perror(argv[1]); return 2; }
-  char (*label)[200] = calloc(head[0], sizeof *label);
+  char (*label)[400] = calloc(head[0], sizeof *label);
   for (uint32_t i = 0; label && i < head[0]; i++)
     if (fgets(label[i], sizeof *label, names)) label[i][strcspn(label[i], "\n")] = 0;
   uint8_t *map = mmap((void *)MAP_BASE, MAP, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_FIXED, -1, 0);

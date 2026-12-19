@@ -155,14 +155,15 @@ def start (s : String) (cap : Nat) : State :=
   { r := fun q => if q = N then .ofNat 32 (bytes s).length else if q = CAP then .ofNat 32 cap else 7, v := fun _ => 7,
     src := bytes s, tab := strictTable, out := fun _ => 0xAB, size := 8 * cap }
 
-def strictAnswer (s : String) (cap : Nat) : Option Int :=
-  (Isa.eval isa (fun i s => decide (ok i s)) (4 * s.length + 40) parseStrict (start s cap)).map fun (u, _) => (u.r K).toInt
+/-- With vectors, unless `wide` says otherwise. -/
+def strictAnswer (s : String) (cap : Nat) (wide : Bool := true) : Option Int :=
+  (Isa.eval isa (fun i s => decide (ok i s)) (4 * s.length + 40) (parseStrict wide) (start s cap)).map fun (u, _) => (u.r K).toInt
 
-theorem result_of_answer {s : String} {cap : Nat} {r : Int} (h : strictAnswer s cap = some r) (hn : (bytes s).length < 2 ^ 31 - 1) (hcap : cap < 2 ^ 31) :
+theorem result_of_answer {s : String} {cap : Nat} {r : Int} {wide : Bool} (h : strictAnswer s cap wide = some r) (hn : (bytes s).length < 2 ^ 31 - 1) (hcap : cap < 2 ^ 31) :
     ∃ m v, v.toInt = r ∧ StrictResult (bytes s) cap m v := by
   simp only [strictAnswer, Option.map_eq_some_iff] at h
   obtain ⟨⟨u, c⟩, e, hr⟩ := h
-  have run := parseStrict_runs (o₀ := fun _ => 0xAB) (s := start s cap) hn hcap ⟨rfl, covers_strict, rfl, rfl, rfl, rfl⟩ rfl
+  have run := parseStrict_runs (wide := wide) (o₀ := fun _ => 0xAB) (s := start s cap) hn hcap ⟨rfl, covers_strict, rfl, rfl, rfl, rfl⟩ rfl
   have e := Isa.eval_sound e
   simp only [decide_eq_true_eq] at e
   exact ⟨u.out, u.r K, hr, (run.every e).2⟩
@@ -178,6 +179,15 @@ theorem result_of_answer {s : String} {cap : Nat} {r : Int} (h : strictAnswer s 
 -- what is not JSON at all is reported before any repeat
 #guard strictAnswer "{\"a\":1,\"a\":}" 12 == some (-12)
 
+/-- A string of 40 characters, one of them unusual, in the middle of other text. -/
+def odd (at_ : Nat) (c : String) : String := "[\"" ++ "".pushn 'x' at_ ++ c ++ "".pushn 'y' (39 - at_) ++ "\",1]"
+
+-- wherever it is, looking at 16 bytes at a time finds what looking at each byte does
+#guard ["\\n", "é", "😀", "\x7f", "\x1f", "\"", "\\"].all fun c => (List.range 40).all fun i =>
+  let s := odd i c
+  (strictAnswer s 60).isSome && strictAnswer s 60 == strictAnswer s 60 false
+#guard strictAnswer (odd 33 "\\n") 60 == some 3 && strictAnswer (odd 33 "\x1f") 60 == some (-36)
+
 end Strict
 
 /-! ## Input that changes during the call -/
@@ -192,7 +202,7 @@ def allowed (i : Instr) (s : State) : Bool := decide (ok i s)
 
 /-- What the strict parser answers then, or nothing if it left the input or the tape. -/
 def pokedAnswer (s : String) (k i : Nat) (b : Byte) : Option Int :=
-  (Isa.eval (isa.disturbed (poke k i b)) (fun x u => allowed x (poke k i b u.1 u.2)) (4 * s.length + 40) parseStrict (0, start s (bytes s).length)).map fun (u, _) => (u.2.r K).toInt
+  (Isa.eval (isa.disturbed (poke k i b)) (fun x u => allowed x (poke k i b u.1 u.2)) (4 * s.length + 40) (parseStrict true) (0, start s (bytes s).length)).map fun (u, _) => (u.2.r K).toInt
 
 /-- `poke` is something the theorems allow. -/
 theorem poke_any (k i : Nat) (b : Byte) (n : Nat) (s : State) : input.any s (poke k i b n s) := by
@@ -204,6 +214,9 @@ theorem poke_any (k i : Nat) (b : Byte) (n : Nat) (s : State) : input.any s (pok
 #guard (List.range 60).all fun k => (pokedAnswer "{\"b\":0,\"aud8\":0}" (12 * k) 8 (ch '\\')).isSome
 -- a number becomes an object after it was accepted as a number
 #guard (List.range 60).all fun k => (pokedAnswer "{\"b\":0,\"a\":0}" (12 * k) 5 (ch '{')).isSome
+
+-- a string that is being skipped 16 bytes at a time ends early
+#guard (List.range 40).all fun k => (pokedAnswer "[\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"]" (8 * k) 30 (ch '"')).isSome
 
 end Changing
 
@@ -285,13 +298,13 @@ variable (O S T : BitVec 64) (src tab : List Byte) (size : Nat) (readOut aligned
   (dTS : Region.Disjoint ⟨T, tab.length⟩ ⟨S, src.length⟩) (hal : aligned = true → 4 ∣ O.toNat)
 include fS fO fT dOS dOT dTS hal
 
-theorem call_aarch64 (x : Arm.Reg → BitVec 64) (v : Fin 32 → BitVec 32) (m₀ : Mem 64) (h0 : x 0 = O) (h1 : x 1 = S) (h2 : (x 2).setWidth 32 = .ofNat 32 src.length) :
+theorem call_aarch64 (x : Arm.Reg → BitVec 64) (v : Fin 32 → Vec) (m₀ : Mem 64) (h0 : x 0 = O) (h1 : x 1 = S) (h2 : (x 2).setWidth 32 = .ofNat 32 src.length) :
     Arm.Call { src := ⟨S, src.length⟩, out := ⟨O, size⟩, tab := ⟨T, tab.length⟩, ret := ⟨0, 0⟩, readOut := readOut, aligned := aligned }
       src tab ⟨x, v, place S T src tab m₀, T⟩ :=
   ⟨valid fS fO fT (by simp) dOS dOT (empty_dis _ _) hal, ⟨rfl, rfl⟩, h0, h1, h2, rfl, rfl, rfl, place_src fS, place_tab fT dTS⟩
 
 /-- The return address is on the stack, so the output has to avoid it. -/
-theorem call_x86_64 (x : X86.Reg → BitVec 64) (v : Fin 16 → BitVec 64) (m₀ : Mem 64) (h0 : x 7 = O) (h1 : x 6 = S)
+theorem call_x86_64 (x : X86.Reg → BitVec 64) (v : Fin 16 → Vec) (m₀ : Mem 64) (h0 : x 7 = O) (h1 : x 6 = S)
     (h2 : (x 2).setWidth 32 = .ofNat 32 src.length) (fsp : (x 4).toNat + 8 ≤ 2 ^ 64) (dsp : Region.Disjoint ⟨O, size⟩ ⟨x 4, 8⟩) :
     X86.Call { src := ⟨S, src.length⟩, out := ⟨O, size⟩, tab := ⟨T, tab.length⟩, ret := ⟨x 4, 8⟩, readOut := readOut, aligned := aligned }
       src tab ⟨x, v, place S T src tab m₀, T⟩ :=
@@ -311,9 +324,9 @@ theorem call_armv7 (x : Arm32.Reg → BitVec 32) (d : Fin 16 → BitVec 32 × Bi
       src tab ⟨x, d, place S T src tab m₀, T⟩ :=
   ⟨valid fS fO fT (by simp) dOS dOT (empty_dis _ _) hal, ⟨rfl, rfl⟩, h0, h1, h2, rfl, rfl, rfl, place_src fS, place_tab fT dTS⟩
 
-theorem call_wasm (l : Wasm.Local → BitVec 32) (m₀ : Mem 32) (h0 : l 0 = O) (h1 : l 1 = S) (h2 : l 2 = .ofNat 32 src.length) :
+theorem call_wasm (l : Wasm.Local → BitVec 32) (q : Wasm.VLocal → Vec) (m₀ : Mem 32) (h0 : l 0 = O) (h1 : l 1 = S) (h2 : l 2 = .ofNat 32 src.length) :
     Wasm.Call { src := ⟨S, src.length⟩, out := ⟨O, size⟩, tab := ⟨T, tab.length⟩, ret := ⟨0, 0⟩, readOut := readOut, aligned := aligned }
-      src tab ⟨l, place S T src tab m₀, T⟩ :=
+      src tab ⟨l, q, place S T src tab m₀, T⟩ :=
   ⟨valid fS fO fT (by simp) dOS dOT (empty_dis _ _) hal, ⟨rfl, rfl⟩, h0, h1, h2, rfl, rfl, rfl, place_src fS, place_tab fT dTS⟩
 
 /-- Any stack pointer with 80 bytes below it, and buffers outside the frame, the return address and the arguments. -/
@@ -389,6 +402,15 @@ theorem no_run {M : Isa} {ok : M.Instr → M.State → Prop} {i : M.Instr} {is :
 theorem probe_rejected {L : Layout 64} {src tab : List Byte} {t : Arm.State} (h : Arm.Call L src tab t)
     (outside : ¬ L.CanRead (L.src.base + .ofNat 64 src.length).toNat 1) (hn : src.length < 2 ^ 32) (n : Nat) (Q : Arm.State → Prop) :
     ¬ Arm.isa.Runs (Arm.safe L) (.seq (.block [.ldrb 9 1 2]) Arm.parse) t n Q := by
+  refine no_run (M := Arm.isa) (fun ⟨hok, _⟩ => outside ?_) n Q
+  have : t.index 2 0 = .ofNat 64 src.length := by
+    simp only [Arm.State.index, h.arg_len, index_eq, Nat.pow_zero, Nat.one_mul, Core.toNat_ofNat hn]
+  simpa only [Arm.ok, h.arg_src, this] using hok
+
+/-- Loading 16 bytes where fewer are left, even if only those are used. -/
+theorem vector_past_end_rejected {L : Layout 64} {src tab : List Byte} {t : Arm.State} (h : Arm.Call L src tab t)
+    (outside : ¬ L.Readable (L.src.base + .ofNat 64 src.length).toNat 16) (hn : src.length < 2 ^ 32) (n : Nat) (Q : Arm.State → Prop) :
+    ¬ Arm.isa.Runs (Arm.safe L) (.seq (.block [.ldrq 24 1 2]) Arm.strict) t n Q := by
   refine no_run (M := Arm.isa) (fun ⟨hok, _⟩ => outside ?_) n Q
   have : t.index 2 0 = .ofNat 64 src.length := by
     simp only [Arm.State.index, h.arg_len, index_eq, Nat.pow_zero, Nat.one_mul, Core.toNat_ofNat hn]

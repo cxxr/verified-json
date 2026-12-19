@@ -20,6 +20,12 @@ def loc (r : Core.Reg) : Local :=
 /-- The extra variables live in locals 12–19. -/
 def vloc (i : Core.Var) : Local := ⟨12 + i.val, by omega⟩
 
+/-- The first `v128` local holds 16 bytes of input. Mark the ordinary ones in the second and find how many there are
+    before one that is not: with one bit for each mark, add one. The carry runs through them and sets the first bit
+    that was clear. -/
+def count (d : Local) : List Instr :=
+  [.vgt 1 0 0x1F, .vdrop 1 0 0x22, .vdrop 1 0 0x5C, .bitmask d 1, .opi .add d d 1, .ctz d d]
+
 def lower : Lowering Core.isa isa where
   instr
     | .li d imm => [.const (loc d) imm]
@@ -38,6 +44,8 @@ def lower : Lowering Core.isa isa where
     | .stb j off v => [.storeb 0 (loc j) off.val (loc v)]
     | .ldv d i => [.copy (loc d) (vloc i)]
     | .stv i a => [.copy (vloc i) (loc a)]
+    | .plain d i => .vload 0 1 (loc i) :: count (loc d)
+    | .tick => []
   cond
     | .lt a b => ([], .lt (loc a) (loc b))
     | .lti a imm => ([], .lti (loc a) imm)
@@ -51,8 +59,8 @@ def shiftsFit : Core.Instr → Bool
 /-- The caller's fourth argument is only read by the parser. -/
 def routine (p : Core.P) : P := .seq (.block [.tableAt 11]) (.seq (lower.prog p) (.block [.copy 0 (loc 2)]))
 
-def parse : P := routine Core.parse
-def strict : P := routine Core.parseStrict
+def parse : P := routine (Core.parse true)
+def strict : P := routine (Core.parseStrict true)
 def unescape : P := routine Core.unescape
 
 def funcs : List Func :=

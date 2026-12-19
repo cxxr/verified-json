@@ -49,13 +49,15 @@ structure Layout (w : Nat) where
   frame : Region w := ⟨0, 0⟩
   /-- whether the output may also be read back -/
   readOut : Bool := true
-  /-- whether every access must be at a multiple of its own size -/
+  /-- whether every access to a word must be at a multiple of 4 -/
   aligned : Bool := false
 
+/-- The `k` bytes at address `a` may be loaded together by an instruction that does not care where they start. -/
+def Layout.Readable (L : Layout w) (a k : Nat) : Prop :=
+  L.src.Has a k ∨ (L.readOut = true ∧ L.out.Has a k) ∨ L.tab.Has a k ∨ L.args.Has a k ∨ L.frame.Has a k
+
 /-- The `k` bytes at address `a` may be loaded together. -/
-def Layout.CanRead (L : Layout w) (a k : Nat) : Prop :=
-  (L.aligned = true → k ∣ a) ∧
-  (L.src.Has a k ∨ (L.readOut = true ∧ L.out.Has a k) ∨ L.tab.Has a k ∨ L.args.Has a k ∨ L.frame.Has a k)
+def Layout.CanRead (L : Layout w) (a k : Nat) : Prop := (L.aligned = true → k ∣ a) ∧ L.Readable a k
 
 /-- The `k` bytes at address `a` may be stored together. -/
 def Layout.CanWrite (L : Layout w) (a k : Nat) : Prop :=

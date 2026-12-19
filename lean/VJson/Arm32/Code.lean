@@ -42,6 +42,8 @@ def lower : Lowering Core.isa isa where
     | .stb j off v => [.lea 11 0 (loc j) 0, .strb (loc v) 11 off.val]
     | .ldv d i => [.fetch (loc d) (vloc i).1 (vloc i).2]
     | .stv i a => [.park (vloc i).1 (vloc i).2 (loc a)]
+    | .plain _ _ => [] -- not used, see `Core.scalar`
+    | .tick => []
   cond
     | .lt a b => ([], .lt (loc a) (loc b))
     | .lti a imm => ([], .lti (loc a) imm)
@@ -54,8 +56,8 @@ def leave : List Instr := [.mov 0 (loc 2), .restore 4 5 0, .restore 6 7 1, .rest
 
 def routine (p : Core.P) : P := .seq (.block enter) (.seq (lower.prog p) (.block leave))
 
-def parse : P := routine Core.parse
-def strict : P := routine Core.parseStrict
+def parse : P := routine (Core.parse false)
+def strict : P := routine (Core.parseStrict false)
 def unescape : P := routine Core.unescape
 
 end VJson.Arm32
