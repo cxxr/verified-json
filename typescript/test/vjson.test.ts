@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { parse, VJsonError } from "../src/index.ts";
+import { run } from "./fuzz.ts";
 
 const utf8 = (text: string) => new TextEncoder().encode(text);
 
@@ -168,6 +169,11 @@ test("matches JSON.parse on random documents and damaged ones", () => {
     }
   }
   assert.ok(accepted > 1000);
+});
+
+// The same documents every time. make fuzz-ts goes on from other seeds.
+test("fuzzer finds nothing in its first documents", async () => {
+  assert.equal(await run(1, 3000), undefined);
 });
 
 test("deep nesting", () => {

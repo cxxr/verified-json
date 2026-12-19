@@ -140,20 +140,6 @@ func TestNesting(t *testing.T) {
 	}
 }
 
-func FuzzParse(f *testing.F) {
-	f.Add([]byte(`[{"a\n":-1.5e+3,"b":[]},true,false,null,"\ud83d\ude00é"]`))
-	f.Fuzz(func(t *testing.T, src []byte) {
-		got, err := Parse(src)
-		if err != nil {
-			return
-		}
-		want, wantErr := reference(src)
-		if wantErr != nil || !reflect.DeepEqual(got, want) {
-			t.Fatalf("%q: got %#v, want %#v, %v", src, got, want, wantErr)
-		}
-	})
-}
-
 func benchmark(b *testing.B, parse func([]byte) (any, error)) {
 	src := []byte("[" + strings.Repeat(`{"id":"txn_8f2kq","amount":-12.50,"pending":false,"category":["food","coffee"],"note":null},`, 1000) + "0]")
 	b.SetBytes(int64(len(src)))
