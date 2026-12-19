@@ -95,9 +95,17 @@ as long as the input always has room. `Document.spare` proves it.
 The [C API](include/vjson.h) takes lengths in bytes and tape capacity in
 entries. The source must be readable and the destination writable for its full
 size. The ranges must be disjoint and must not wrap past the end of the address
-space. Until the call returns, the source must not change and no other thread
-may write to the destination. A tape is the more dangerous of the two: its open
-entries hold links that the parser follows without checking them again.
+space. Until the call returns, no other thread may write to the destination. The
+open entries of a tape hold links that the parser follows without checking them
+again.
+
+The source should not change either. If it does, the result means nothing, but
+the call still finishes and stays in bounds, and `ParseInRange` and
+`UnescapeInRange` in [Contract.lean](lean/VJson/Contract.lean) hold: no more
+entries than there is room for, each with `start < n` and `0 < stop ≤ n`. That is
+enough to keep a parser of shared memory from corrupting its own. It is not
+enough to trust what it says, or what the source says afterwards. Copy the input
+first if anyone you don't trust can write to it.
 
 | Operation on `n` input bytes | Space to reserve | Return value |
 | --- | --- | --- |
@@ -193,6 +201,15 @@ Read them from the outside in.
 5. **The targets.** [Lower.lean](lean/VJson/Lower.lean) proves once that
    translating every instruction correctly translates every program correctly.
    Each target's `sound` supplies that for its instructions.
+6. **Changing input.** `strict_changing`, `parse_changing` and
+   `unescape_changing` in each target's `Changing.lean` take any function `env`
+   that rewrites the input before every single instruction. `Isa.disturbed` in
+   [Machine.lean](lean/VJson/Machine.lean) says what running in such a world
+   means, and `Layout.InputChanged` what may change. The proofs rest on two
+   ideas. The parser reads a byte at most once per step, so it cannot tell that
+   the input changes ([Disturb.lean](lean/VJson/Disturb.lean)). The check for
+   repeated keys reads keys again, so it bounds every read by the end of the
+   key ([ChangingStrict.lean](lean/VJson/Core/ChangingStrict.lean)).
 
 `M.Exec ok p s u c` in [Machine.lean](lean/VJson/Machine.lean) says that program
 `p` goes from state `s` to `u` in `c` steps, with permission `ok` checked
@@ -224,10 +241,12 @@ A step is one modeled instruction or branch.
 | ARMv7 | 2 S(n) + 10 | 92n + 126 | 198n + 16 |
 | i686 | 5 S(n) + 19 | 230n + 309 | 495n + 34 |
 
-S(n) is `strictSteps` in Lean: `(56 (log₂ n + 2) + 63) n + 60`, with the
+S(n) is `strictSteps` in Lean: `(62 (log₂ n + 2) + 65) n + 60`, with the
 logarithm rounded down. These are proof bounds, not measurements. They show that
-no input takes longer than that, not how long a typical one takes. On random
-objects the largest share of S(n) used was about a quarter.
+no input takes longer than that, not how long a typical one takes. If the input
+changes during the call, the bound for `vjson_parse` is `changingSteps`, which
+grows a little faster than n³, because an object can then seem to have the keys
+of others. On random objects the largest share of S(n) used was about a quarter.
 
 ## Target guide
 
@@ -346,6 +365,8 @@ TypeScript package on Linux and Windows.
   Unicode character against its escaped form, every triple of 29 awkward keys,
   20,000 objects of up to 140 keys, and objects of 100,000 keys. Each runs with
   several tape sizes, including the smallest that is enough. Buffers sit against inaccessible pages, and the source is read-only.
+- [The changing-input test](tests/changing.c) rewrites the input from other
+  threads during two million calls, next to an inaccessible page.
 - [Go tests](go/vjson_test.go) compare with `encoding/json`, and include a fuzz
   target. [Python tests](python/tests/test_vjson.py) compare with `json`, and
   cover leaks and callbacks that change the input.

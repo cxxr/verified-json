@@ -147,6 +147,18 @@ theorem lowVectors_same {t u : State} (h : lowVectors u = lowVectors t) (v : Fin
   have := congrFun h v
   simpa only [lowVectors, hv, ite_true] using this
 
+/-- The portable state that the caller's registers amount to. -/
+def start (L : Layout 64) (t : State) (src tab : List Byte) : Core.State :=
+  { r := fun q => t.w (loc q), v := fun i => t.s (vloc i), src := src, tab := tab, size := L.out.size, out := fun i => t.mem (L.out.base + .ofNat 64 i) }
+
+theorem enter_rel {src tab : List Byte} (v : L.Valid) (h0 : t.x 0 = L.out.base) (h1 : t.x 1 = L.src.base) (h2 : t.table = L.tab.base) (h3 : L.src.size = src.length)
+    (h4 : L.tab.size = tab.length) (h5 : t.mem.Holds L.src.base src) (h6 : t.mem.Holds L.tab.base tab) : Rel L t (start L t src tab) (step (.adr 12) t) := by
+  refine ⟨fun q => ?_, h0, h1, h2, ⟨v, h3, h4, rfl, h5, h6, fun _ _ => rfl, fun _ _ => rfl⟩, fun _ => rfl, fun r hr => ?_⟩
+  · have := (loc_ne q).2.2.1
+    simp only [step, State.w, State.setX, this, ite_false, start]
+  · have : r ≠ 12 := by rintro rfl; exact absurd hr (by decide)
+    simp only [step, State.setX, this, ite_false]
+
 theorem routine_runs {src tab : List Byte} (h : Call L src tab t) {p : Core.P} {n : Nat}
     {Q : (Nat → Byte) → BitVec 32 → Prop}
     (hread : L.readOut = true ∨ p.all Core.noReadBack (fun _ => true) = true)
@@ -154,17 +166,8 @@ theorem routine_runs {src tab : List Byte} (h : Call L src tab t) {p : Core.P} {
       Core.isa.Runs Core.ok p s n (fun u => Q u.out (u.r 2))) :
     isa.Runs (ok L) (routine p) t (2 * n + 2) (fun u =>
       (∃ out, MemRel L t.mem src tab L.out.size out u.mem ∧ Q out (u.w 0)) ∧ ∀ r : Reg, 14 ≤ r.val → u.x r = t.x r) := by
-  let s : Core.State := { r := fun q => t.w (loc q), v := fun i => t.s (vloc i), src := src, tab := tab, size := L.out.size
-                          out := fun i => t.mem (L.out.base + .ofNat 64 i) }
-  have hr : Rel L t s (step (.adr 12) t) := by
-    refine ⟨fun q => ?_, h.arg_out, h.arg_src, h.table, ?_, ?_, fun r hr => ?_⟩
-    · have := (loc_ne q).2.2.1
-      simp only [step, State.w, State.setX, this, ite_false, s]
-    · exact ⟨h.layout, h.src_size, h.tab_size, rfl, h.src_mem, h.tab_mem, fun _ _ => rfl, fun _ _ => rfl⟩
-    · exact fun _ => rfl
-    · have : r ≠ 12 := by rintro rfl; exact absurd hr (by decide)
-      simp only [step, State.setX, this, ite_false]
-  have run := (sound L t).runs (Core.runs_const (hp s ⟨rfl, rfl, rfl, h.arg_len, rfl⟩ rfl)) (Core.readable_all hread) hr
+  have hr := enter_rel h.layout h.arg_out h.arg_src h.table h.src_size h.tab_size h.src_mem h.tab_mem
+  have run := (sound L t).runs (Core.runs_const (hp (start L t src tab) ⟨rfl, rfl, rfl, h.arg_len, rfl⟩ rfl)) (Core.readable_all hread) hr
   refine Isa.Runs.mono (n := 1 + (2 * n + 1)) ?_ (by omega) (fun _ h => h)
   refine .seq (.block ⟨trivial, ?_⟩)
   refine .seq (run.mono (Nat.le_refl _) ?_)

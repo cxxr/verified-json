@@ -31,22 +31,27 @@ namespace Core.Strict
 open Instr Cond
 
 /-- The registers of a reader are not the scratch registers. -/
-structure Apart (p v : Reg) : Prop where
+structure Apart (p v e : Reg) : Prop where
   pv : p ≠ v
   pC : p ≠ C
   pT : p ≠ T
   vC : v ≠ C
   vT : v ≠ T
+  ep : e ≠ p
+  ev : e ≠ v
+  eC : e ≠ C
+  eT : e ≠ T
 
-theorem apartA : Apart PA VA := by constructor <;> decide
-theorem apartB : Apart PB VB := by constructor <;> decide
+theorem apartA : Apart PA VA EA := by constructor <;> decide
+theorem apartB : Apart PB VB EB := by constructor <;> decide
 
-structure Rd (src : List Byte) (p : Reg) (i : Nat) (s : State) : Prop where
+structure Rd (src : List Byte) (p e : Reg) (lim i : Nat) (s : State) : Prop where
   pos : s.r p = .ofNat 32 i
+  lim : s.r e = .ofNat 32 lim
   input : s.src = src
   tab : s.tab = strictTable
 
-variable {src : List Byte} {p v : Reg} {i x : Nat} {s : State}
+variable {src : List Byte} {p v e : Reg} {lim i x : Nat} {s : State}
 
 theorem low_mod (x k : Nat) (hk : k < 32) : BitVec.ofNat 32 x &&& BitVec.ofNat 32 (2 ^ k - 1) = .ofNat 32 (x % 2 ^ k) := by
   have h2 : 2 ^ k < 2 ^ 32 := Nat.pow_lt_pow_right (by decide) hk
@@ -62,9 +67,9 @@ theorem shl_add {x y k : Nat} : BitVec.ofNat 32 x <<< k + BitVec.ofNat 32 y = .o
     Nat.mul_comm (2 ^ k) x]
   rw [Nat.mod_mul_mod, ← Nat.add_mod]
 
-theorem block_digit (a : Apart p v) (_hx : x < 2 ^ 24) (hn : src.length < 2 ^ 31) (h : Rd src p i s) (hi : i < src.length)
+theorem block_digit (a : Apart p v e) (hn : src.length < 2 ^ 31) (h : Rd src p e lim i s) (hi : i < src.length)
     (hv : s.r v = .ofNat 32 x) :
-    Isa.Block (M := isa) ok (digit p v) s (fun u => Rd src p (i + 1) u ∧ u.r v = .ofNat 32 (16 * x + hexNat (src.getD i 0)) ∧ u.r T = s.r T) := by
+    Isa.Block (M := isa) ok (digit p v) s (fun u => Rd src p e lim (i + 1) u ∧ u.r v = .ofNat 32 (16 * x + hexNat (src.getD i 0)) ∧ u.r T = s.r T) := by
   have hl := strictTable_length
   have hb := (src.getD i 0).isLt
   have hh := hexVal_lt (src.getD i 0)
@@ -75,36 +80,36 @@ theorem block_digit (a : Apart p v) (_hx : x < 2 ^ 24) (hn : src.length < 2 ^ 31
   simp only [digit, Isa.Block, step, State.set, ok, h.pos, h.input, h.tab, a1, byte_ofNat (src.getD i 0), a.pC, a.pv, a.vC, Ne.symm a.pv,
     Ne.symm a.vC, Ne.symm a.pC, Ne.symm a.pT, Ne.symm a.vT, tc, true_and, ite_true, ite_false, ← BitVec.ofNat_add, digits, a2, strict_hex, hl, hv,
     widen (show hexNat (src.getD i 0) < 256 by omega), e2]
-  exact ⟨hi, by omega, ⟨by simp only [ite_true], rfl, rfl⟩, trivial⟩
+  exact ⟨hi, by omega, ⟨by simp only [ite_true], by simp only [a.ep, a.ev, a.eC, ite_false, h.lim], rfl, rfl⟩, trivial⟩
 
-theorem block_quad (a : Apart p v) (hn : src.length < 2 ^ 31) (h : Rd src p i s) (hi : i + 4 ≤ src.length) :
-    Isa.Block (M := isa) ok (quad p v) s (fun u => Rd src p (i + 4) u ∧
+theorem block_quad (a : Apart p v e) (hn : src.length < 2 ^ 31) (h : Rd src p e lim i s) (hi : i + 4 ≤ src.length) :
+    Isa.Block (M := isa) ok (quad p v) s (fun u => Rd src p e lim (i + 4) u ∧
       u.r v = .ofNat 32 (VJson.quad (src.getD i 0) (src.getD (i + 1) 0) (src.getD (i + 2) 0) (src.getD (i + 3) 0)) ∧ u.r T = s.r T) := by
   have h0 := hexVal_lt (src.getD i 0)
   have h1 := hexVal_lt (src.getD (i + 1) 0)
   have h2 := hexVal_lt (src.getD (i + 2) 0)
   refine ⟨trivial, Isa.Block.append (Isa.Block.append (Isa.Block.append ?_))⟩
-  have start : Rd src p i (step (.li v 0) s) := ⟨by simp only [step, State.set, a.pv, ite_false, h.pos], h.input, h.tab⟩
-  refine (block_digit a (x := 0) (by decide) hn start (by omega) (set_same _ _ _)).mono ?_
+  have start : Rd src p e lim i (step (.li v 0) s) := ⟨by simp only [step, State.set, a.pv, ite_false, h.pos], by simp only [step, State.set, a.ev, ite_false, h.lim], h.input, h.tab⟩
+  refine (block_digit a (x := 0) hn start (by omega) (set_same _ _ _)).mono ?_
   rintro u ⟨u1, u2, u3⟩
-  refine (block_digit a (by omega) hn u1 (by omega) u2).mono ?_
+  refine (block_digit a hn u1 (by omega) u2).mono ?_
   rintro v ⟨v1, v2, v3⟩
-  refine (block_digit a (by omega) hn v1 (by omega) v2).mono ?_
+  refine (block_digit a hn v1 (by omega) v2).mono ?_
   rintro w ⟨w1, w2, w3⟩
   simp only [Nat.add_assoc, Nat.reduceAdd] at w1 w2
-  refine (block_digit a (by omega) hn w1 (by omega) w2).mono ?_
+  refine (block_digit a hn w1 (by omega) w2).mono ?_
   rintro x ⟨x1, x2, x3⟩
   refine ⟨x1, by rw [x2]; congr 1; unfold VJson.quad; omega, ?_⟩
   rw [x3, w3, v3, u3]; simp only [step, State.set, Ne.symm a.vT, ite_false]
 
-theorem block_tail (a : Apart p v) (_hx : x < 2 ^ 20) (hn : src.length < 2 ^ 31) (h : Rd src p i s) (hi : i < src.length)
+theorem block_tail (a : Apart p v e) (hn : src.length < 2 ^ 31) (h : Rd src p e lim i s) (hi : i < src.length)
     (hv : s.r v = .ofNat 32 x) :
-    Isa.Block (M := isa) ok (tail p v) s (fun u => Rd src p (i + 1) u ∧ u.r v = .ofNat 32 (64 * x + (src.getD i 0).toNat % 64)) := by
+    Isa.Block (M := isa) ok (tail p v) s (fun u => Rd src p e lim (i + 1) u ∧ u.r v = .ofNat 32 (64 * x + (src.getD i 0).toNat % 64)) := by
   have a1 := toNat_ofNat (show i < 2 ^ 32 by omega)
   have e2 := shl_add (x := x) (y := (src.getD i 0).toNat % 2 ^ 6) (k := 6)
   simp only [tail, Isa.Block, step, State.set, ok, h.pos, h.input, h.tab, a1, byte_ofNat (src.getD i 0), a.pC, a.pv, a.vC, Ne.symm a.pv,
     Ne.symm a.vC, Ne.symm a.pC, true_and, ite_true, ite_false, ← BitVec.ofNat_add, hv, low_mod _ 6 (by decide), e2]
-  exact ⟨hi, ⟨by simp only [ite_true], rfl, rfl⟩, trivial⟩
+  exact ⟨hi, ⟨by simp only [ite_true], by simp only [a.ep, a.ev, a.eC, ite_false, h.lim], rfl, rfl⟩, trivial⟩
 
 /-- The bytes of a list that was found in `src`. -/
 theorem read {w rest : List Byte} (h : src.drop i = w ++ rest) (k : Nat) (hk : k < w.length) :
@@ -119,12 +124,12 @@ theorem read {w rest : List Byte} (h : src.drop i = w ++ rest) (k : Nat) (hk : k
 theorem byte_nat {n : Nat} (h : n < 256) : (BitVec.ofNat 8 n).toNat = n := by rw [BitVec.toNat_ofNat]; omega
 
 /-- Read one byte into `v`. -/
-theorem block_byte (a : Apart p v) (hn : src.length < 2 ^ 31) (h : Rd src p i s) (hi : i < src.length) :
-    Isa.Block (M := isa) ok [ldsrc v p, addi p 1] s (fun u => Rd src p (i + 1) u ∧ u.r v = .ofNat 32 (src.getD i 0).toNat) := by
+theorem block_byte (a : Apart p v e) (hn : src.length < 2 ^ 31) (h : Rd src p e lim i s) (hi : i < src.length) :
+    Isa.Block (M := isa) ok [ldsrc v p, addi p 1] s (fun u => Rd src p e lim (i + 1) u ∧ u.r v = .ofNat 32 (src.getD i 0).toNat) := by
   have a1 := toNat_ofNat (show i < 2 ^ 32 by omega)
   simp only [Isa.Block, step, State.set, ok, h.pos, h.input, h.tab, a1, byte_ofNat (src.getD i 0), a.pv, Ne.symm a.pv,
     true_and, ite_true, ite_false, ← BitVec.ofNat_add]
-  exact ⟨hi, ⟨by simp only [ite_true], rfl, rfl⟩, trivial⟩
+  exact ⟨hi, ⟨by simp only [ite_true], by simp only [a.ep, a.ev, ite_false, h.lim], rfl, rfl⟩, trivial⟩
 
 theorem test_lti {q : Reg} {x m : Nat} (h : s.r q = .ofNat 32 x) (hx : x < 2 ^ 32) (hm : m < 2 ^ 32) : isa.test (.lti q m) s = decide (x < m) := by
   simp only [test, h]; exact ofNat_lt hx hm
@@ -134,17 +139,39 @@ theorem test_lt {q q' : Reg} {x y : Nat} (h : s.r q = .ofNat 32 x) (h' : s.r q' 
     isa.test (.lt q q') s = decide (x < y) := by
   simp only [test, h, h']; exact ofNat_lt hx hy
 
+/-- With enough bytes left, `need` runs what it guards. -/
+theorem need_runs {t : Reg} {k n : Nat} {q : P} {Q : State → Prop} (tp : t ≠ p) (h : Rd src p e lim i s) (hk : i + k ≤ lim) (hl : lim < 2 ^ 31)
+    (hq : isa.Runs ok q (s.set t (.ofNat 32 (lim - i))) n Q) : isa.Runs ok (need p e t k q) s (n + 3) Q := by
+  refine Isa.Runs.mono (n := 2 + (n + 1)) (.seq (.block ⟨trivial, trivial, ?_⟩)) (by omega) fun _ h => h
+  have e1 : step (.sub t p) (step (.mov t e) s) = s.set t (.ofNat 32 (lim - i)) := by
+    simp only [step, h.lim, State.set, Ne.symm tp, ite_false, ite_true, h.pos]
+    rw [ofNat_sub (by omega)]
+    congr 1; funext x; split <;> rfl
+  show isa.Runs ok _ (step (.sub t p) (step (.mov t e) s)) _ _
+  rw [e1]
+  refine .iteF ?_ hq
+  rw [test_lti (x := lim - i) (set_same _ _ _) (by omega) (by omega), decide_eq_false_iff_not]; omega
+
+theorem Rd.scratch (a : Apart p v e) (h : Rd src p e lim i s) {t : Reg} (ht : t = C ∨ t = T) (x : BitVec 32) : Rd src p e lim i (s.set t x) := by
+  rcases ht with rfl | rfl
+  · exact ⟨by simp only [State.set, a.pC, ite_false, h.pos], by simp only [State.set, a.eC, ite_false, h.lim], h.input, h.tab⟩
+  · exact ⟨by simp only [State.set, a.pT, ite_false, h.pos], by simp only [State.set, a.eT, ite_false, h.lim], h.input, h.tab⟩
+
 set_option maxRecDepth 20000 in
-theorem run_unicode (a : Apart p v) (hn : src.length < 2 ^ 31) (h : Rd src p i s) {w rest : List Byte} {c : Nat}
-    (hs : src.drop i = w ++ rest)
+theorem run_unicode (a : Apart p v e) (hn : src.length < 2 ^ 31) (h : Rd src p e lim i s) {w rest : List Byte} {c : Nat}
+    (hs : src.drop i = w ++ rest) (hw : i + w.length ≤ lim) (hl : lim < 2 ^ 31)
     (hc : (∃ x y z t, w = [x, y, z, t] ∧ hex4 x y z t = some c ∧ IsScalar c) ∨
       ∃ x y z t x' y' z' t' hi lo, w = [x, y, z, t, ch '\\', ch 'u', x', y', z', t'] ∧ hex4 x y z t = some hi ∧ 0xD800 ≤ hi ∧ hi < 0xDC00 ∧
         hex4 x' y' z' t' = some lo ∧ 0xDC00 ≤ lo ∧ lo < 0xE000 ∧ c = 0x10000 + (hi - 0xD800) * 0x400 + (lo - 0xDC00)) :
-    isa.Runs ok (unicode p v) s (5 * w.length + 9) (fun u => Rd src p (i + w.length) u ∧ u.r v = .ofNat 32 c) := by
+    isa.Runs ok (unicode p v e) s (6 * w.length + 8) (fun u => Rd src p e lim (i + w.length) u ∧ u.r v = .ofNat 32 c) := by
   have tc : T ≠ C := by decide
   -- the first four digits, and how far they are past the first high surrogate
+  have h4 : 4 ≤ w.length := by rcases hc with ⟨_, _, _, _, rfl, _⟩ | ⟨_, _, _, _, _, _, _, _, _, _, rfl, _⟩ <;> simp
+  refine Isa.Runs.mono (n := (6 * w.length + 5) + 3) (need_runs (Ne.symm a.pT) h (by omega) hl ?_) (by omega) fun _ h => h
+  have h := h.scratch a (.inr rfl) (.ofNat 32 (lim - i))
+  generalize s.set T (.ofNat 32 (lim - i)) = s at h ⊢
   have first : ∀ x y z t r q, w = x :: y :: z :: t :: r → hex4 x y z t = some q →
-      isa.Runs ok (.block (quad p v ++ [li C 0xD800, mov T v, sub T C])) s 28 (fun u => Rd src p (i + 4) u ∧ u.r v = .ofNat 32 q ∧
+      isa.Runs ok (.block (quad p v ++ [li C 0xD800, mov T v, sub T C])) s 28 (fun u => Rd src p e lim (i + 4) u ∧ u.r v = .ofNat 32 q ∧
         u.r T = .ofNat 32 q - .ofNat 32 0xD800) := by
     intro x y z t r q e hq
     subst e
@@ -154,7 +181,7 @@ theorem run_unicode (a : Apart p v) (hn : src.length < 2 ^ 31) (h : Rd src p i s
     rintro u ⟨u1, u2, -⟩
     rw [r0.1, r1.1, r2.1, r3.1, hex4_quad hq] at u2
     simp only [Isa.Block, step, State.set, ok, true_and, tc, Ne.symm tc, ite_true, ite_false, a.vC, u2, a.vT]
-    exact ⟨⟨by simp only [a.pC, a.pT, ite_false, u1.pos], u1.input, u1.tab⟩, trivial⟩
+    exact ⟨⟨by simp only [a.pC, a.pT, ite_false, u1.pos], by simp only [a.eC, a.eT, ite_false, u1.lim], u1.input, u1.tab⟩, trivial⟩
   rcases hc with ⟨x, y, z, t, e, hq, hsc⟩ | ⟨x, y, z, t, x', y', z', t', hi, lo, e, hq, h1, h2, hq', h3, h4, hce⟩
   · have hlt : c < 65536 := by have := hex4_quad hq; have := quad_lt x y z t; omega
     refine .mono (.seq ((first _ _ _ _ _ _ e hq).mono (Nat.le_refl _) ?_) (m := 1)) (by subst e; simp) (fun _ h => h)
@@ -162,16 +189,21 @@ theorem run_unicode (a : Apart p v) (hn : src.length < 2 ^ 31) (h : Rd src p i s
     refine .iteF ?_ (nop (n := 0) ⟨by subst e; exact u1, u2⟩)
     simp only [test, u3, high_test hlt, decide_eq_false_iff_not]
     unfold IsScalar at hsc; omega
-  · refine .mono (.seq ((first _ _ _ _ _ _ e hq).mono (Nat.le_refl _) ?_) (m := 31)) (by subst e; simp) (fun _ h => h)
+  · refine .mono (.seq ((first _ _ _ _ _ _ e hq).mono (Nat.le_refl _) ?_) (m := 34)) (by subst e; simp) (fun _ h => h)
     rintro u ⟨u1, u2, u3⟩
-    refine .iteT ?_ (n := 30) ?_
+    refine .iteT ?_ (n := 33) ?_
     · simp only [test, u3, high_test (show hi < 65536 by omega), decide_eq_true_eq]; omega
     subst e
+    simp only [List.length_cons, List.length_nil, Nat.zero_add, Nat.reduceAdd] at hw
+    refine need_runs (n := 30) (Ne.symm a.pC) u1 (by omega) hl ?_
+    replace u3 : (u.set C (.ofNat 32 (lim - (i + 4)))).r T = .ofNat 32 hi - .ofNat 32 0xD800 := by simp only [State.set, tc, ite_false, u3]
+    replace u1 := u1.scratch a (.inl rfl) (.ofNat 32 (lim - (i + 4)))
+    generalize u.set C (.ofNat 32 (lim - (i + 4))) = u at u1 u3 ⊢
     have r0 := read hs 6 (by simp); have r1 := read hs 7 (by simp); have r2 := read hs 8 (by simp); have r3 := read hs 9 (by simp)
     simp only [List.getD_cons_zero, List.getD_cons_succ] at r0 r1 r2 r3
     refine .block ⟨trivial, Isa.Block.append ?_⟩
-    have skip : Rd src p (i + 6) (step (.addi p 2) u) :=
-      ⟨by simp only [step, State.set, ite_true, u1.pos, ← BitVec.ofNat_add], u1.input, u1.tab⟩
+    have skip : Rd src p e lim (i + 6) (step (.addi p 2) u) :=
+      ⟨by simp only [step, State.set, ite_true, u1.pos, ← BitVec.ofNat_add], by simp only [step, State.set, a.ep, ite_false, u1.lim], u1.input, u1.tab⟩
     refine (block_quad a hn skip (by omega)).mono ?_
     rintro w ⟨w1, w2, w3⟩
     simp only [Nat.add_assoc, Nat.reduceAdd] at w2 w1
@@ -182,95 +214,107 @@ theorem run_unicode (a : Apart p v) (hn : src.length < 2 ^ 31) (h : Rd src p i s
     simp only [BitVec.ofNat_eq_ofNat, BitVec.add_zero, Nat.add_zero] at e1
     simp only [Isa.Block, step, State.set, ok, true_and, tc, Ne.symm tc, ite_true, ite_false, a.vC, a.vT, Ne.symm a.vC, Ne.symm a.vT, w2, w3', e1,
       ← BitVec.ofNat_add]
-    refine ⟨⟨by simp only [a.pv, a.pC, a.pT, ite_false, w1.pos, List.length_cons, List.length_nil, Nat.zero_add, Nat.reduceAdd], w1.input, w1.tab⟩, ?_⟩
+    refine ⟨⟨by simp only [a.pv, a.pC, a.pT, ite_false, w1.pos, List.length_cons, List.length_nil, Nat.zero_add, Nat.reduceAdd], by simp only [a.ev, a.eC, a.eT, ite_false, w1.lim], w1.input, w1.tab⟩, ?_⟩
     congr 1; omega
 
 /-- **Reading one character** gives its code point and moves past it. -/
-theorem next_runs (a : Apart p v) (hn : src.length < 2 ^ 31) (h : Rd src p i s) {w rest : List Byte} {c : Nat}
-    (hs : src.drop i = w ++ rest) (hc : Chunk w c) :
-    isa.Runs ok (next p v) s (6 * w.length) (fun u => Rd src p (i + w.length) u ∧ u.r v = .ofNat 32 c) := by
+theorem next_runs (a : Apart p v e) (hn : src.length < 2 ^ 31) (h : Rd src p e lim i s) {w rest : List Byte} {c : Nat}
+    (hs : src.drop i = w ++ rest) (hw : i + w.length ≤ lim) (hl : lim < 2 ^ 31) (hc : Chunk w c) :
+    isa.Runs ok (next p v e) s (7 * w.length) (fun u => Rd src p e lim (i + w.length) u ∧ u.r v = .ofNat 32 c) := by
   -- the first byte
-  obtain ⟨b, r, e⟩ : ∃ b r, w = b :: r := by
+  obtain ⟨b, r, hwb⟩ : ∃ b r, w = b :: r := by
     cases w with
     | nil => exact absurd hc.pos (by simp)
     | cons b r => exact ⟨b, r, rfl⟩
   have hb := b.isLt
-  have first : isa.Runs ok (.block [ldsrc v p, addi p 1]) s 2 (fun u => Rd src p (i + 1) u ∧ u.r v = .ofNat 32 b.toNat) := by
-    have r0 := read hs 0 (by rw [e]; simp)
-    simp only [e, Nat.add_zero, List.getD_cons_zero] at r0
+  have first : isa.Runs ok (.block [ldsrc v p, addi p 1]) s 2 (fun u => Rd src p e lim (i + 1) u ∧ u.r v = .ofNat 32 b.toNat) := by
+    have r0 := read hs 0 (by rw [hwb]; simp)
+    simp only [hwb, Nat.add_zero, List.getD_cons_zero] at r0
     rw [← r0.1]; exact .block (block_byte a hn h r0.2)
   cases hc with
   | plain hsc h1 h2 h3 =>
     unfold IsScalar at hsc
-    unfold utf8 at e hs ⊢
+    unfold utf8 at hwb hs hw ⊢
     by_cases c1 : c < 0x80
-    · simp only [c1, ite_true, List.cons.injEq] at e hs ⊢
-      obtain ⟨rfl, -⟩ := e
+    · simp only [c1, ite_true, List.cons.injEq] at hwb hs hw ⊢
+      obtain ⟨rfl, -⟩ := hwb
       rw [byte_nat (by omega)] at first
       refine .mono (.seq (first.mono (Nat.le_refl _) ?_) (m := 2)) (by simp) (fun _ h => h)
       rintro u ⟨u1, u2⟩
       refine .iteT (by rw [test_lti u2 (by omega) (by decide)]; simpa using c1) (n := 1) ?_
       refine .iteF (by rw [test_eqi u2 (by omega) (by decide)]; simpa using h3) (n := 0) (nop ⟨u1, u2⟩)
-    simp only [c1, ite_false] at e hs ⊢
+    simp only [c1, ite_false] at hwb hs hw ⊢
     by_cases c2 : c < 0x800
-    · simp only [c2, ite_true, List.cons.injEq] at e hs ⊢
-      obtain ⟨rfl, -⟩ := e
+    · simp only [c2, ite_true, List.cons.injEq] at hwb hs hw ⊢
+      obtain ⟨rfl, -⟩ := hwb
       have r1 := read hs 1 (by simp)
       simp only [List.getD_cons_zero, List.getD_cons_succ] at r1
       rw [byte_nat (by omega)] at first
-      refine .mono (.seq (first.mono (Nat.le_refl _) ?_) (m := 8)) (by simp) (fun _ h => h)
+      simp only [List.length_cons, List.length_nil, Nat.zero_add, Nat.reduceAdd] at hw
+      refine .mono (.seq (first.mono (Nat.le_refl _) ?_) (m := 9)) (by simp) (fun _ h => h)
       rintro u ⟨u1, u2⟩
-      refine .iteF (by rw [test_lti u2 (by omega) (by decide), decide_eq_false_iff_not]; omega) (n := 7) ?_
-      refine .iteT (by rw [test_lti u2 (by omega) (by decide), decide_eq_true_eq]; omega) (n := 6) (.block ⟨trivial, ?_⟩)
-      have k1 : Rd src p (i + 1) (step (.low v 5) u) := ⟨by simp only [step, State.set, a.pv, ite_false, u1.pos], u1.input, u1.tab⟩
-      refine (block_tail a (x := (0xC0 + c / 64) % 2 ^ 5) (by omega) hn k1 r1.2 (by simp only [step, State.set, ite_true, u2, low_mod _ 5 (by decide)])).mono ?_
+      refine .iteF (by rw [test_lti u2 (by omega) (by decide), decide_eq_false_iff_not]; omega) (n := 8) ?_
+      refine .iteT (by rw [test_lti u2 (by omega) (by decide), decide_eq_true_eq]; omega) (n := 7) ?_
+      refine .iteT (by rw [test_lt u1.pos u1.lim (by omega) (by omega), decide_eq_true_eq]; omega) (n := 6) (.block ⟨trivial, ?_⟩)
+      have k1 : Rd src p e lim (i + 1) (step (.low v 5) u) := ⟨by simp only [step, State.set, a.pv, ite_false, u1.pos], by simp only [step, State.set, a.ev, ite_false, u1.lim], u1.input, u1.tab⟩
+      refine (block_tail a (x := (0xC0 + c / 64) % 2 ^ 5) hn k1 r1.2 (by simp only [step, State.set, ite_true, u2, low_mod _ 5 (by decide)])).mono ?_
       rintro w ⟨w1, w2⟩
       refine ⟨w1, ?_⟩
       rw [w2, r1.1, byte_nat (by omega)]; congr 1; omega
-    simp only [c2, ite_false] at e hs ⊢
+    simp only [c2, ite_false] at hwb hs hw ⊢
     by_cases c3 : c < 0x10000
-    · simp only [c3, ite_true, List.cons.injEq] at e hs ⊢
-      obtain ⟨rfl, -⟩ := e
+    · simp only [c3, ite_true, List.cons.injEq] at hwb hs hw ⊢
+      obtain ⟨rfl, -⟩ := hwb
       have r1 := read hs 1 (by simp); have r2 := read hs 2 (by simp)
       simp only [List.getD_cons_zero, List.getD_cons_succ] at r1 r2
       rw [byte_nat (by omega)] at first
-      refine .mono (.seq (first.mono (Nat.le_refl _) ?_) (m := 14)) (by simp) (fun _ h => h)
+      simp only [List.length_cons, List.length_nil, Nat.zero_add, Nat.reduceAdd] at hw
+      refine .mono (.seq (first.mono (Nat.le_refl _) ?_) (m := 17)) (by simp) (fun _ h => h)
       rintro u ⟨u1, u2⟩
-      refine .iteF (by rw [test_lti u2 (by omega) (by decide), decide_eq_false_iff_not]; omega) (n := 13) ?_
-      refine .iteF (by rw [test_lti u2 (by omega) (by decide), decide_eq_false_iff_not]; omega) (n := 12) ?_
-      refine .iteT (by rw [test_lti u2 (by omega) (by decide), decide_eq_true_eq]; omega) (n := 11) (.block ⟨trivial, ?_⟩)
-      have k1 : Rd src p (i + 1) (step (.low v 4) u) := ⟨by simp only [step, State.set, a.pv, ite_false, u1.pos], u1.input, u1.tab⟩
-      refine Isa.Block.append ((block_tail a (x := (0xE0 + c / 4096) % 2 ^ 4) (by omega) hn k1 r1.2 (by simp only [step, State.set, ite_true, u2, low_mod _ 4 (by decide)])).mono ?_)
+      refine .iteF (by rw [test_lti u2 (by omega) (by decide), decide_eq_false_iff_not]; omega) (n := 16) ?_
+      refine .iteF (by rw [test_lti u2 (by omega) (by decide), decide_eq_false_iff_not]; omega) (n := 15) ?_
+      refine .iteT (by rw [test_lti u2 (by omega) (by decide), decide_eq_true_eq]; omega) (n := 14) ?_
+      refine need_runs (n := 11) (Ne.symm a.pT) u1 (by omega) hl (.block ⟨trivial, ?_⟩)
+      replace u2 := (show (u.set T (.ofNat 32 (lim - (i + 1)))).r v = u.r v by simp only [State.set, a.vT, ite_false]).trans u2
+      replace u1 := u1.scratch a (.inr rfl) (.ofNat 32 (lim - (i + 1)))
+      generalize u.set T (.ofNat 32 (lim - (i + 1))) = u at u1 u2 ⊢
+      have k1 : Rd src p e lim (i + 1) (step (.low v 4) u) := ⟨by simp only [step, State.set, a.pv, ite_false, u1.pos], by simp only [step, State.set, a.ev, ite_false, u1.lim], u1.input, u1.tab⟩
+      refine Isa.Block.append ((block_tail a (x := (0xE0 + c / 4096) % 2 ^ 4) hn k1 r1.2 (by simp only [step, State.set, ite_true, u2, low_mod _ 4 (by decide)])).mono ?_)
       rintro w ⟨w1, w2⟩
       rw [r1.1, byte_nat (by omega)] at w2
-      refine (block_tail a (by omega) hn w1 r2.2 w2).mono ?_
+      refine (block_tail a hn w1 r2.2 w2).mono ?_
       rintro x ⟨x1, x2⟩
       refine ⟨x1, ?_⟩
       rw [x2, r2.1, byte_nat (by omega)]; congr 1; omega
-    · simp only [c3, ite_false, List.cons.injEq] at e hs ⊢
-      obtain ⟨rfl, -⟩ := e
+    · simp only [c3, ite_false, List.cons.injEq] at hwb hs hw ⊢
+      obtain ⟨rfl, -⟩ := hwb
       have r1 := read hs 1 (by simp); have r2 := read hs 2 (by simp); have r3 := read hs 3 (by simp)
       simp only [List.getD_cons_zero, List.getD_cons_succ] at r1 r2 r3
       rw [byte_nat (by omega)] at first
-      refine .mono (.seq (first.mono (Nat.le_refl _) ?_) (m := 19)) (by simp) (fun _ h => h)
+      simp only [List.length_cons, List.length_nil, Nat.zero_add, Nat.reduceAdd] at hw
+      refine .mono (.seq (first.mono (Nat.le_refl _) ?_) (m := 22)) (by simp) (fun _ h => h)
       rintro u ⟨u1, u2⟩
-      refine .iteF (by rw [test_lti u2 (by omega) (by decide), decide_eq_false_iff_not]; omega) (n := 18) ?_
-      refine .iteF (by rw [test_lti u2 (by omega) (by decide), decide_eq_false_iff_not]; omega) (n := 17) ?_
-      refine .iteF (by rw [test_lti u2 (by omega) (by decide), decide_eq_false_iff_not]; omega) (n := 16) (.block ⟨trivial, ?_⟩)
-      have k1 : Rd src p (i + 1) (step (.low v 3) u) := ⟨by simp only [step, State.set, a.pv, ite_false, u1.pos], u1.input, u1.tab⟩
-      refine Isa.Block.append (Isa.Block.append ((block_tail a (x := (0xF0 + c / 262144) % 2 ^ 3) (by omega) hn k1 r1.2 (by simp only [step, State.set, ite_true, u2, low_mod _ 3 (by decide)])).mono ?_))
+      refine .iteF (by rw [test_lti u2 (by omega) (by decide), decide_eq_false_iff_not]; omega) (n := 21) ?_
+      refine .iteF (by rw [test_lti u2 (by omega) (by decide), decide_eq_false_iff_not]; omega) (n := 20) ?_
+      refine .iteF (by rw [test_lti u2 (by omega) (by decide), decide_eq_false_iff_not]; omega) (n := 19) ?_
+      refine need_runs (n := 16) (Ne.symm a.pT) u1 (by omega) hl (.block ⟨trivial, ?_⟩)
+      replace u2 := (show (u.set T (.ofNat 32 (lim - (i + 1)))).r v = u.r v by simp only [State.set, a.vT, ite_false]).trans u2
+      replace u1 := u1.scratch a (.inr rfl) (.ofNat 32 (lim - (i + 1)))
+      generalize u.set T (.ofNat 32 (lim - (i + 1))) = u at u1 u2 ⊢
+      have k1 : Rd src p e lim (i + 1) (step (.low v 3) u) := ⟨by simp only [step, State.set, a.pv, ite_false, u1.pos], by simp only [step, State.set, a.ev, ite_false, u1.lim], u1.input, u1.tab⟩
+      refine Isa.Block.append (Isa.Block.append ((block_tail a (x := (0xF0 + c / 262144) % 2 ^ 3) hn k1 r1.2 (by simp only [step, State.set, ite_true, u2, low_mod _ 3 (by decide)])).mono ?_))
       rintro w ⟨w1, w2⟩
       rw [r1.1, byte_nat (by omega)] at w2
-      refine (block_tail a (by omega) hn w1 r2.2 w2).mono ?_
+      refine (block_tail a hn w1 r2.2 w2).mono ?_
       rintro x ⟨x1, x2⟩
       rw [r2.1, byte_nat (by omega)] at x2
-      refine (block_tail a (by omega) hn x1 r3.2 x2).mono ?_
+      refine (block_tail a hn x1 r3.2 x2).mono ?_
       rintro y ⟨y1, y2⟩
       refine ⟨y1, ?_⟩
       rw [y2, r3.1, byte_nat (by omega)]; congr 1; omega
   | @escape e' v' he =>
-    simp only [List.cons.injEq] at e
-    obtain ⟨rfl, -⟩ := e
+    simp only [List.cons.injEq] at hwb
+    obtain ⟨rfl, -⟩ := hwb
     have r1 := read hs 1 (by simp)
     simp only [List.getD_cons_zero, List.getD_cons_succ] at r1
     have hb' := e'.isLt
@@ -279,49 +323,55 @@ theorem next_runs (a : Apart p v) (hn : src.length < 2 ^ 31) (h : Rd src p i s) 
       have : e' = 0x75 := BitVec.eq_of_toNat_eq h
       subst this; cases he
     have hv : escapeByte e' = v' := by simp [escapeByte, he]
-    refine .mono (.seq (first.mono (Nat.le_refl _) ?_) (m := 7)) (by simp) (fun _ h => h)
+    simp only [List.length_cons, List.length_nil, Nat.zero_add, Nat.reduceAdd] at hw
+    refine .mono (.seq (first.mono (Nat.le_refl _) ?_) (m := 8)) (by simp) (fun _ h => h)
     rintro u ⟨u1, u2⟩
-    refine .iteT (by rw [test_lti u2 (by decide) (by decide)]; decide) (n := 6) ?_
-    refine .iteT (by rw [test_eqi u2 (by decide) (by decide)]; decide) (n := 5) ?_
+    refine .iteT (by rw [test_lti u2 (by decide) (by decide)]; decide) (n := 7) ?_
+    refine .iteT (by rw [test_eqi u2 (by decide) (by decide)]; decide) (n := 6) ?_
+    refine .iteT (by rw [test_lt u1.pos u1.lim (by omega) (by omega), decide_eq_true_eq]; omega) (n := 5) ?_
     refine .seq ((Isa.Runs.block (block_byte a hn u1 r1.2)).mono (Nat.le_refl _) ?_) (m := 3)
     rintro w ⟨w1, w2⟩
     rw [r1.1] at w2
     refine .iteF (by rw [test_eqi w2 (by omega) (by decide)]; simpa using hu) (n := 2) (.block ?_)
     have a2 := toNat_ofNat (show e'.toNat + 3136 < 2 ^ 32 by omega)
     simp only [Isa.Block, step, State.set, ok, true_and, ite_true, w2, escapes, ← BitVec.ofNat_add, a2, w1.tab, strictTable_length, strict_escape, hv]
-    exact ⟨by omega, ⟨by simp only [a.pv, ite_false, w1.pos]; rfl, w1.input, rfl⟩, byte_ofNat v'⟩
+    exact ⟨by omega, ⟨by simp only [a.pv, ite_false, w1.pos]; rfl, by simp only [a.ev, ite_false, w1.lim], w1.input, rfl⟩, byte_ofNat v'⟩
   | @unicode x y z t _ hq hsc =>
-    simp only [List.cons.injEq] at e
-    obtain ⟨rfl, -⟩ := e
+    simp only [List.cons.injEq] at hwb
+    obtain ⟨rfl, -⟩ := hwb
     have r1 := read hs 1 (by simp)
     simp only [List.getD_cons_zero, List.getD_cons_succ] at r1
-    refine .mono (.seq (first.mono (Nat.le_refl _) ?_) (m := 34)) (by simp) (fun _ h => h)
+    simp only [List.length_cons, List.length_nil, Nat.zero_add, Nat.reduceAdd] at hw
+    refine .mono (.seq (first.mono (Nat.le_refl _) ?_) (m := 38)) (by simp) (fun _ h => h)
     rintro u ⟨u1, u2⟩
-    refine .iteT (by rw [test_lti u2 (by decide) (by decide)]; decide) (n := 33) ?_
-    refine .iteT (by rw [test_eqi u2 (by decide) (by decide)]; decide) (n := 32) ?_
-    refine .seq ((Isa.Runs.block (block_byte a hn u1 r1.2)).mono (Nat.le_refl _) ?_) (m := 30)
+    refine .iteT (by rw [test_lti u2 (by decide) (by decide)]; decide) (n := 37) ?_
+    refine .iteT (by rw [test_eqi u2 (by decide) (by decide)]; decide) (n := 36) ?_
+    refine .iteT (by rw [test_lt u1.pos u1.lim (by omega) (by omega), decide_eq_true_eq]; omega) (n := 35) ?_
+    refine .seq ((Isa.Runs.block (block_byte a hn u1 r1.2)).mono (Nat.le_refl _) ?_) (m := 33)
     rintro w ⟨w1, w2⟩
     rw [r1.1] at w2
-    refine .iteT (by rw [test_eqi w2 (by decide) (by decide)]; decide) (n := 29) ?_
+    refine .iteT (by rw [test_eqi w2 (by decide) (by decide)]; decide) (n := 32) ?_
     have hs' : src.drop (i + 1 + 1) = [x, y, z, t] ++ rest := by
       rw [Nat.add_assoc, ← List.drop_drop, hs]; rfl
-    exact run_unicode a hn w1 hs' (.inl ⟨x, y, z, t, rfl, hq, hsc⟩)
+    exact run_unicode a hn w1 hs' (by simp; omega) hl (.inl ⟨x, y, z, t, rfl, hq, hsc⟩)
   | @pair x y z t x' y' z' t' hi lo hq h1 h2 hq' h3 h4 =>
-    simp only [List.cons.injEq] at e
-    obtain ⟨rfl, -⟩ := e
+    simp only [List.cons.injEq] at hwb
+    obtain ⟨rfl, -⟩ := hwb
     have r1 := read hs 1 (by simp)
     simp only [List.getD_cons_zero, List.getD_cons_succ] at r1
-    refine .mono (.seq (first.mono (Nat.le_refl _) ?_) (m := 64)) (by simp) (fun _ h => h)
+    simp only [List.length_cons, List.length_nil, Nat.zero_add, Nat.reduceAdd] at hw
+    refine .mono (.seq (first.mono (Nat.le_refl _) ?_) (m := 74)) (by simp) (fun _ h => h)
     rintro u ⟨u1, u2⟩
-    refine .iteT (by rw [test_lti u2 (by decide) (by decide)]; decide) (n := 63) ?_
-    refine .iteT (by rw [test_eqi u2 (by decide) (by decide)]; decide) (n := 62) ?_
-    refine .seq ((Isa.Runs.block (block_byte a hn u1 r1.2)).mono (Nat.le_refl _) ?_) (m := 60)
+    refine .iteT (by rw [test_lti u2 (by decide) (by decide)]; decide) (n := 73) ?_
+    refine .iteT (by rw [test_eqi u2 (by decide) (by decide)]; decide) (n := 72) ?_
+    refine .iteT (by rw [test_lt u1.pos u1.lim (by omega) (by omega), decide_eq_true_eq]; omega) (n := 71) ?_
+    refine .seq ((Isa.Runs.block (block_byte a hn u1 r1.2)).mono (Nat.le_refl _) ?_) (m := 69)
     rintro w ⟨w1, w2⟩
     rw [r1.1] at w2
-    refine .iteT (by rw [test_eqi w2 (by decide) (by decide)]; decide) (n := 59) ?_
+    refine .iteT (by rw [test_eqi w2 (by decide) (by decide)]; decide) (n := 68) ?_
     have hs' : src.drop (i + 1 + 1) = [x, y, z, t, ch '\\', ch 'u', x', y', z', t'] ++ rest := by
       rw [Nat.add_assoc, ← List.drop_drop, hs]; rfl
-    exact run_unicode a hn w1 hs' (.inr ⟨x, y, z, t, x', y', z', t', hi, lo, rfl, hq, h1, h2, hq', h3, h4, rfl⟩)
+    exact run_unicode a hn w1 hs' (by simp; omega) hl (.inr ⟨x, y, z, t, x', y', z', t', hi, lo, rfl, hq, h1, h2, hq', h3, h4, rfl⟩)
 
 /-! ### Comparing -/
 
@@ -395,7 +445,7 @@ structure Reading (src : List Byte) (i j ei ej : Nat) (s : State) : Prop where
 theorem compare_loop (hn : src.length < 2 ^ 31) {sa : List Byte} {as : List Nat} (ha : Pts sa as) :
     ∀ {sb : List Byte} {bs : List Nat} {ra rb : List Byte} {i j : Nat} {s : State}, Pts sb bs → src.drop i = sa ++ ra → src.drop j = sb ++ rb →
       i + sa.length < 2 ^ 31 → j + sb.length < 2 ^ 31 → Reading src i j (i + sa.length) (j + sb.length) s → s.r VA = s.r VB →
-      isa.Runs ok (.while (.lt PA EA) compareStep) s (48 * min sa.length sb.length + 151) (Compared as bs) := by
+      isa.Runs ok (.while (.lt PA EA) compareStep) s (54 * min sa.length sb.length + 175) (Compared as bs) := by
   induction ha with
   | nil =>
     intro sb bs ra rb i j s hb _ _ hi hj r hv
@@ -433,12 +483,12 @@ theorem compare_loop (hn : src.length < 2 ^ 31) {sa : List Byte} {as : List Nat}
       have hi1 : src.drop i = wa ++ (sa ++ ra) := by rw [hi, List.append_assoc]
       have hj1 : src.drop j = wb ++ (sb ++ rb) := by rw [hj, List.append_assoc]
       -- both characters are read, then compared
-      have readA := runs_same [PA, VA, C, T] [] false (next_runs apartA hn ⟨r.a, r.input, r.tab⟩ hi1 hca) (by decide)
-      have both : isa.Runs ok (.seq (next PA VA) (next PB VB)) s (6 * wa.length + 6 * wb.length) (fun u =>
+      have readA := runs_same [PA, VA, C, T] [] false (next_runs apartA hn ⟨r.a, r.ea, r.input, r.tab⟩ hi1 (by rw [List.length_append]; omega) (by rw [List.length_append]; omega) hca) (by decide)
+      have both : isa.Runs ok (.seq (next PA VA EA) (next PB VB EB)) s (7 * wa.length + 7 * wb.length) (fun u =>
           Reading src (i + wa.length) (j + wb.length) (i + (wa ++ sa).length) (j + (wb ++ sb).length) u ∧ u.r VA = .ofNat 32 a ∧ u.r VB = .ofNat 32 b) := by
         refine .seq (readA.mono (Nat.le_refl _) ?_)
         rintro u ⟨⟨u1, u2⟩, k⟩
-        refine (runs_same [PB, VB, C, T] [] false (next_runs apartB hn ⟨(k.r PB (by decide)).trans r.b, u1.input, u1.tab⟩ hj1 hcb) (by decide)).mono (Nat.le_refl _) ?_
+        refine (runs_same [PB, VB, C, T] [] false (next_runs apartB hn ⟨(k.r PB (by decide)).trans r.b, (k.r EB (by decide)).trans r.eb, u1.input, u1.tab⟩ hj1 (by rw [List.length_append]; omega) (by rw [List.length_append]; omega) hcb) (by decide)).mono (Nat.le_refl _) ?_
         rintro w ⟨⟨w1, w2⟩, k'⟩
         exact ⟨⟨(k'.r PA (by decide)).trans u1.pos, ((k'.r EA (by decide)).trans (k.r EA (by decide))).trans r.ea, w1.pos,
           ((k'.r EB (by decide)).trans (k.r EB (by decide))).trans r.eb, w1.input, w1.tab⟩, (k'.r VA (by decide)).trans u2, w2⟩
@@ -447,7 +497,7 @@ theorem compare_loop (hn : src.length < 2 ^ 31) {sa : List Byte} {as : List Nat}
       by_cases hab : a = b
       · subst hab
         have lab := chunk_length hca hcb; have lba := chunk_length hcb hca
-        refine Isa.Runs.mono (n := (6 * wa.length + 6 * wb.length + (2 + 1) + 1) + (48 * min sa.length sb.length + 151) + 1) ?_ ?_ fun _ h => h
+        refine Isa.Runs.mono (n := (7 * wa.length + 7 * wb.length + (2 + 1) + 1) + (54 * min sa.length sb.length + 175) + 1) ?_ ?_ fun _ h => h
         · refine .whileT ta (.iteT tb (Isa.Runs.assoc (.seq (both.mono (Nat.le_refl _) ?_))))
           rintro u ⟨u1, u2, u3⟩
           refine .seq (m := 1) ((differ_runs u).mono (Nat.le_refl _) ?_)
@@ -463,8 +513,8 @@ theorem compare_loop (hn : src.length < 2 ^ 31) {sa : List Byte} {as : List Nat}
             (Nat.le_refl _) fun _ h => h.cons a
           simp +decide only [State.set, Fin.isValue, Fin.reduceEq, reduceIte, u2, u3]
         · simp only [List.length_append]; omega
-      · refine Isa.Runs.mono (n := (6 * wa.length + 6 * wb.length + (2 + 2) + 1) + 1 + 1) ?_ ?_ fun _ h => h
-        · refine .whileT (n := 6 * wa.length + 6 * wb.length + (2 + 2) + 1) (m := 1) ta (.iteT tb (Isa.Runs.assoc (.seq (both.mono (Nat.le_refl _) ?_))))
+      · refine Isa.Runs.mono (n := (7 * wa.length + 7 * wb.length + (2 + 2) + 1) + 1 + 1) ?_ ?_ fun _ h => h
+        · refine .whileT (n := 7 * wa.length + 7 * wb.length + (2 + 2) + 1) (m := 1) ta (.iteT tb (Isa.Runs.assoc (.seq (both.mono (Nat.le_refl _) ?_))))
           rintro u ⟨u1, u2, u3⟩
           have hne := ne_ofNat sa' sb' hab
           refine .seq (m := 2) ((differ_runs u).mono (Nat.le_refl _) ?_)
@@ -483,8 +533,8 @@ theorem compare_loop (hn : src.length < 2 ^ 31) {sa : List Byte} {as : List Nat}
 theorem compare_runs (hn : src.length < 2 ^ 31) {sa sb ra rb : List Byte} {as bs : List Nat} {i j : Nat} (ha : Pts sa as) (hb : Pts sb bs)
     (hi : src.drop i = sa ++ ra) (hj : src.drop j = sb ++ rb) (hi' : i + sa.length < 2 ^ 31) (hj' : j + sb.length < 2 ^ 31)
     (r : Reading src i j (i + sa.length) (j + sb.length) s) :
-    isa.Runs ok compare s (48 * min sa.length sb.length + 159) (Verdict as bs) := by
-  refine Isa.Runs.mono (n := 2 + ((48 * min sa.length sb.length + 151) + (2 + 4))) ?_ (by omega) fun _ h => h
+    isa.Runs ok compare s (54 * min sa.length sb.length + 183) (Verdict as bs) := by
+  refine Isa.Runs.mono (n := 2 + ((54 * min sa.length sb.length + 175) + (2 + 4))) ?_ (by omega) fun _ h => h
   refine .seq (.block ⟨trivial, trivial, ?_⟩)
   have r' : Reading src i j (i + sa.length) (j + sb.length) (step (.li VB 0) (step (.li VA 0) s)) := by
     refine ⟨?_, ?_, ?_, ?_, r.input, r.tab⟩ <;> simp +decide only [step, State.set, Fin.isValue, Fin.reduceEq, reduceIte]

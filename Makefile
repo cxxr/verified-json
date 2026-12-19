@@ -49,13 +49,16 @@ $(SHARED): $(LIB_OBJS)
 	$(CC) $(TARGET) $(SHARED_FLAGS) -o $@ $^
 $(BUILD)/test: tests/test.c tests/ref.h $(BUILD)/libvjson.a
 	$(CC) $(TARGET) $(CFLAGS) -Iinclude -o $@ tests/test.c $(BUILD)/libvjson.a
+$(BUILD)/changing: tests/changing.c $(BUILD)/libvjson.a
+	$(CC) $(TARGET) $(CFLAGS) -pthread -Iinclude -o $@ $^
 $(BUILD)/bench: bench/bench.c tests/ref.h $(BUILD)/libvjson.a
 	$(CC) $(TARGET) $(CFLAGS) -Iinclude -Itests -o $@ bench/bench.c $(BUILD)/libvjson.a
 $(BUILD):
 	mkdir -p $@
 
-test: $(BUILD)/test test-assembly
+test: $(BUILD)/test $(BUILD)/changing test-assembly
 	$(RUN) $(BUILD)/test
+	$(RUN) $(BUILD)/changing
 test-assembly:
 	CC="$(CC)" sh tests/assembly.sh
 # Instrument the C code. The assembly is checked by guard pages either way.

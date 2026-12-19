@@ -88,6 +88,13 @@ def Mem.Holds (m : Mem w) (a : BitVec w) (l : List Byte) : Prop := ∀ i b, l[i]
 /-- Memory outside the writable regions is untouched. -/
 def Layout.Unchanged (L : Layout w) (m m' : Mem w) : Prop := ∀ a, ¬ L.CanWrite a.toNat 1 → m' a = m a
 
+/-- What something else may write to while a routine runs: the input, except where it overlaps the
+    lookup table, the arguments or the return address, which belong to the program and the call. -/
+def Layout.Shared (L : Layout w) (a : BitVec w) : Prop := L.src.Has a.toNat 1 ∧ ¬ L.tab.Has a.toNat 1 ∧ ¬ L.args.Has a.toNat 1 ∧ ¬ L.ret.Has a.toNat 1
+
+/-- `m'` is `m` after something else wrote to the input. -/
+def Layout.InputChanged (L : Layout w) (m m' : Mem w) : Prop := ∀ a, ¬ L.Shared a → m' a = m a
+
 /-- So any region that does not overlap them is intact. -/
 theorem Layout.Unchanged.region {L : Layout w} {m m' : Mem w} (h : L.Unchanged m m') {r : Region w} (ho : L.out.Disjoint r)
     (hf : L.frame.Disjoint r) {a : BitVec w} (ha : r.Has a.toNat 1) : m' a = m a :=

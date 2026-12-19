@@ -567,6 +567,13 @@
             local.set 8
             local.get 13
             local.set 9
+            local.get 5
+            local.get 7
+            i32.lt_u
+            if
+              local.get 5
+              local.set 7
+            end
             loop
               local.get 6
               local.get 7
@@ -848,272 +855,305 @@
                                       i32.const 92
                                       i32.eq
                                       if
-                                        local.get 1
                                         local.get 4
-                                        i32.add
-                                        i32.load8_u offset=0 align=1
-                                        local.set 6
-                                        local.get 4
-                                        i32.const 1
-                                        i32.add
-                                        local.set 4
-                                        local.get 6
-                                        i32.const 117
-                                        i32.eq
+                                        local.get 2
+                                        i32.lt_u
                                         if
-                                          i32.const 0
-                                          local.set 6
                                           local.get 1
                                           local.get 4
                                           i32.add
                                           i32.load8_u offset=0 align=1
-                                          local.set 8
-                                          local.get 8
-                                          i32.const 3392
-                                          i32.add
-                                          local.set 8
-                                          local.get 11
-                                          local.get 8
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 8
-                                          local.get 6
-                                          i32.const 4
-                                          i32.shl
-                                          local.set 6
-                                          local.get 6
-                                          local.get 8
-                                          i32.add
                                           local.set 6
                                           local.get 4
                                           i32.const 1
                                           i32.add
                                           local.set 4
-                                          local.get 1
-                                          local.get 4
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 8
-                                          local.get 8
-                                          i32.const 3392
-                                          i32.add
-                                          local.set 8
-                                          local.get 11
-                                          local.get 8
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 8
                                           local.get 6
-                                          i32.const 4
-                                          i32.shl
-                                          local.set 6
-                                          local.get 6
-                                          local.get 8
-                                          i32.add
-                                          local.set 6
-                                          local.get 4
-                                          i32.const 1
-                                          i32.add
-                                          local.set 4
-                                          local.get 1
-                                          local.get 4
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 8
-                                          local.get 8
-                                          i32.const 3392
-                                          i32.add
-                                          local.set 8
-                                          local.get 11
-                                          local.get 8
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 8
-                                          local.get 6
-                                          i32.const 4
-                                          i32.shl
-                                          local.set 6
-                                          local.get 6
-                                          local.get 8
-                                          i32.add
-                                          local.set 6
-                                          local.get 4
-                                          i32.const 1
-                                          i32.add
-                                          local.set 4
-                                          local.get 1
-                                          local.get 4
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 8
-                                          local.get 8
-                                          i32.const 3392
-                                          i32.add
-                                          local.set 8
-                                          local.get 11
-                                          local.get 8
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 8
-                                          local.get 6
-                                          i32.const 4
-                                          i32.shl
-                                          local.set 6
-                                          local.get 6
-                                          local.get 8
-                                          i32.add
-                                          local.set 6
-                                          local.get 4
-                                          i32.const 1
-                                          i32.add
-                                          local.set 4
-                                          i32.const 55296
-                                          local.set 8
-                                          local.get 6
-                                          local.set 9
-                                          local.get 9
-                                          local.get 8
-                                          i32.sub
-                                          local.set 9
-                                          local.get 9
-                                          i32.const 1024
-                                          i32.lt_u
+                                          i32.const 117
+                                          i32.eq
                                           if
-                                            local.get 4
-                                            i32.const 2
-                                            i32.add
-                                            local.set 4
-                                            i32.const 0
-                                            local.set 6
-                                            local.get 1
-                                            local.get 4
-                                            i32.add
-                                            i32.load8_u offset=0 align=1
-                                            local.set 8
-                                            local.get 8
-                                            i32.const 3392
-                                            i32.add
-                                            local.set 8
-                                            local.get 11
-                                            local.get 8
-                                            i32.add
-                                            i32.load8_u offset=0 align=1
-                                            local.set 8
-                                            local.get 6
-                                            i32.const 4
-                                            i32.shl
-                                            local.set 6
-                                            local.get 6
-                                            local.get 8
-                                            i32.add
-                                            local.set 6
-                                            local.get 4
-                                            i32.const 1
-                                            i32.add
-                                            local.set 4
-                                            local.get 1
-                                            local.get 4
-                                            i32.add
-                                            i32.load8_u offset=0 align=1
-                                            local.set 8
-                                            local.get 8
-                                            i32.const 3392
-                                            i32.add
-                                            local.set 8
-                                            local.get 11
-                                            local.get 8
-                                            i32.add
-                                            i32.load8_u offset=0 align=1
-                                            local.set 8
-                                            local.get 6
-                                            i32.const 4
-                                            i32.shl
-                                            local.set 6
-                                            local.get 6
-                                            local.get 8
-                                            i32.add
-                                            local.set 6
-                                            local.get 4
-                                            i32.const 1
-                                            i32.add
-                                            local.set 4
-                                            local.get 1
-                                            local.get 4
-                                            i32.add
-                                            i32.load8_u offset=0 align=1
-                                            local.set 8
-                                            local.get 8
-                                            i32.const 3392
-                                            i32.add
-                                            local.set 8
-                                            local.get 11
-                                            local.get 8
-                                            i32.add
-                                            i32.load8_u offset=0 align=1
-                                            local.set 8
-                                            local.get 6
-                                            i32.const 4
-                                            i32.shl
-                                            local.set 6
-                                            local.get 6
-                                            local.get 8
-                                            i32.add
-                                            local.set 6
-                                            local.get 4
-                                            i32.const 1
-                                            i32.add
-                                            local.set 4
-                                            local.get 1
-                                            local.get 4
-                                            i32.add
-                                            i32.load8_u offset=0 align=1
-                                            local.set 8
-                                            local.get 8
-                                            i32.const 3392
-                                            i32.add
-                                            local.set 8
-                                            local.get 11
-                                            local.get 8
-                                            i32.add
-                                            i32.load8_u offset=0 align=1
-                                            local.set 8
-                                            local.get 6
-                                            i32.const 4
-                                            i32.shl
-                                            local.set 6
-                                            local.get 6
-                                            local.get 8
-                                            i32.add
-                                            local.set 6
-                                            local.get 4
-                                            i32.const 1
-                                            i32.add
-                                            local.set 4
-                                            local.get 9
-                                            i32.const 10
-                                            i32.shl
+                                            local.get 2
                                             local.set 9
-                                            local.get 6
                                             local.get 9
+                                            local.get 4
+                                            i32.sub
+                                            local.set 9
+                                            local.get 9
+                                            i32.const 4
+                                            i32.lt_u
+                                            if
+                                              local.get 2
+                                              local.set 4
+                                            else
+                                              i32.const 0
+                                              local.set 6
+                                              local.get 1
+                                              local.get 4
+                                              i32.add
+                                              i32.load8_u offset=0 align=1
+                                              local.set 8
+                                              local.get 8
+                                              i32.const 3392
+                                              i32.add
+                                              local.set 8
+                                              local.get 11
+                                              local.get 8
+                                              i32.add
+                                              i32.load8_u offset=0 align=1
+                                              local.set 8
+                                              local.get 6
+                                              i32.const 4
+                                              i32.shl
+                                              local.set 6
+                                              local.get 6
+                                              local.get 8
+                                              i32.add
+                                              local.set 6
+                                              local.get 4
+                                              i32.const 1
+                                              i32.add
+                                              local.set 4
+                                              local.get 1
+                                              local.get 4
+                                              i32.add
+                                              i32.load8_u offset=0 align=1
+                                              local.set 8
+                                              local.get 8
+                                              i32.const 3392
+                                              i32.add
+                                              local.set 8
+                                              local.get 11
+                                              local.get 8
+                                              i32.add
+                                              i32.load8_u offset=0 align=1
+                                              local.set 8
+                                              local.get 6
+                                              i32.const 4
+                                              i32.shl
+                                              local.set 6
+                                              local.get 6
+                                              local.get 8
+                                              i32.add
+                                              local.set 6
+                                              local.get 4
+                                              i32.const 1
+                                              i32.add
+                                              local.set 4
+                                              local.get 1
+                                              local.get 4
+                                              i32.add
+                                              i32.load8_u offset=0 align=1
+                                              local.set 8
+                                              local.get 8
+                                              i32.const 3392
+                                              i32.add
+                                              local.set 8
+                                              local.get 11
+                                              local.get 8
+                                              i32.add
+                                              i32.load8_u offset=0 align=1
+                                              local.set 8
+                                              local.get 6
+                                              i32.const 4
+                                              i32.shl
+                                              local.set 6
+                                              local.get 6
+                                              local.get 8
+                                              i32.add
+                                              local.set 6
+                                              local.get 4
+                                              i32.const 1
+                                              i32.add
+                                              local.set 4
+                                              local.get 1
+                                              local.get 4
+                                              i32.add
+                                              i32.load8_u offset=0 align=1
+                                              local.set 8
+                                              local.get 8
+                                              i32.const 3392
+                                              i32.add
+                                              local.set 8
+                                              local.get 11
+                                              local.get 8
+                                              i32.add
+                                              i32.load8_u offset=0 align=1
+                                              local.set 8
+                                              local.get 6
+                                              i32.const 4
+                                              i32.shl
+                                              local.set 6
+                                              local.get 6
+                                              local.get 8
+                                              i32.add
+                                              local.set 6
+                                              local.get 4
+                                              i32.const 1
+                                              i32.add
+                                              local.set 4
+                                              i32.const 55296
+                                              local.set 8
+                                              local.get 6
+                                              local.set 9
+                                              local.get 9
+                                              local.get 8
+                                              i32.sub
+                                              local.set 9
+                                              local.get 9
+                                              i32.const 1024
+                                              i32.lt_u
+                                              if
+                                                local.get 2
+                                                local.set 8
+                                                local.get 8
+                                                local.get 4
+                                                i32.sub
+                                                local.set 8
+                                                local.get 8
+                                                i32.const 6
+                                                i32.lt_u
+                                                if
+                                                  local.get 2
+                                                  local.set 4
+                                                else
+                                                  local.get 4
+                                                  i32.const 2
+                                                  i32.add
+                                                  local.set 4
+                                                  i32.const 0
+                                                  local.set 6
+                                                  local.get 1
+                                                  local.get 4
+                                                  i32.add
+                                                  i32.load8_u offset=0 align=1
+                                                  local.set 8
+                                                  local.get 8
+                                                  i32.const 3392
+                                                  i32.add
+                                                  local.set 8
+                                                  local.get 11
+                                                  local.get 8
+                                                  i32.add
+                                                  i32.load8_u offset=0 align=1
+                                                  local.set 8
+                                                  local.get 6
+                                                  i32.const 4
+                                                  i32.shl
+                                                  local.set 6
+                                                  local.get 6
+                                                  local.get 8
+                                                  i32.add
+                                                  local.set 6
+                                                  local.get 4
+                                                  i32.const 1
+                                                  i32.add
+                                                  local.set 4
+                                                  local.get 1
+                                                  local.get 4
+                                                  i32.add
+                                                  i32.load8_u offset=0 align=1
+                                                  local.set 8
+                                                  local.get 8
+                                                  i32.const 3392
+                                                  i32.add
+                                                  local.set 8
+                                                  local.get 11
+                                                  local.get 8
+                                                  i32.add
+                                                  i32.load8_u offset=0 align=1
+                                                  local.set 8
+                                                  local.get 6
+                                                  i32.const 4
+                                                  i32.shl
+                                                  local.set 6
+                                                  local.get 6
+                                                  local.get 8
+                                                  i32.add
+                                                  local.set 6
+                                                  local.get 4
+                                                  i32.const 1
+                                                  i32.add
+                                                  local.set 4
+                                                  local.get 1
+                                                  local.get 4
+                                                  i32.add
+                                                  i32.load8_u offset=0 align=1
+                                                  local.set 8
+                                                  local.get 8
+                                                  i32.const 3392
+                                                  i32.add
+                                                  local.set 8
+                                                  local.get 11
+                                                  local.get 8
+                                                  i32.add
+                                                  i32.load8_u offset=0 align=1
+                                                  local.set 8
+                                                  local.get 6
+                                                  i32.const 4
+                                                  i32.shl
+                                                  local.set 6
+                                                  local.get 6
+                                                  local.get 8
+                                                  i32.add
+                                                  local.set 6
+                                                  local.get 4
+                                                  i32.const 1
+                                                  i32.add
+                                                  local.set 4
+                                                  local.get 1
+                                                  local.get 4
+                                                  i32.add
+                                                  i32.load8_u offset=0 align=1
+                                                  local.set 8
+                                                  local.get 8
+                                                  i32.const 3392
+                                                  i32.add
+                                                  local.set 8
+                                                  local.get 11
+                                                  local.get 8
+                                                  i32.add
+                                                  i32.load8_u offset=0 align=1
+                                                  local.set 8
+                                                  local.get 6
+                                                  i32.const 4
+                                                  i32.shl
+                                                  local.set 6
+                                                  local.get 6
+                                                  local.get 8
+                                                  i32.add
+                                                  local.set 6
+                                                  local.get 4
+                                                  i32.const 1
+                                                  i32.add
+                                                  local.set 4
+                                                  local.get 9
+                                                  i32.const 10
+                                                  i32.shl
+                                                  local.set 9
+                                                  local.get 6
+                                                  local.get 9
+                                                  i32.add
+                                                  local.set 6
+                                                  i32.const 9216
+                                                  local.set 8
+                                                  local.get 6
+                                                  local.get 8
+                                                  i32.add
+                                                  local.set 6
+                                                end
+                                              end
+                                            end
+                                          else
+                                            local.get 6
+                                            i32.const 3136
                                             i32.add
                                             local.set 6
-                                            i32.const 9216
-                                            local.set 8
+                                            local.get 11
                                             local.get 6
-                                            local.get 8
                                             i32.add
+                                            i32.load8_u offset=0 align=1
                                             local.set 6
                                           end
-                                        else
-                                          local.get 6
-                                          i32.const 3136
-                                          i32.add
-                                          local.set 6
-                                          local.get 11
-                                          local.get 6
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 6
                                         end
                                       end
                                     else
@@ -1121,150 +1161,183 @@
                                       i32.const 224
                                       i32.lt_u
                                       if
-                                        local.get 6
-                                        i32.const 31
-                                        i32.and
-                                        local.set 6
-                                        local.get 1
                                         local.get 4
-                                        i32.add
-                                        i32.load8_u offset=0 align=1
-                                        local.set 8
-                                        local.get 8
-                                        i32.const 63
-                                        i32.and
-                                        local.set 8
-                                        local.get 6
-                                        i32.const 6
-                                        i32.shl
-                                        local.set 6
-                                        local.get 6
-                                        local.get 8
-                                        i32.add
-                                        local.set 6
-                                        local.get 4
-                                        i32.const 1
-                                        i32.add
-                                        local.set 4
+                                        local.get 2
+                                        i32.lt_u
+                                        if
+                                          local.get 6
+                                          i32.const 31
+                                          i32.and
+                                          local.set 6
+                                          local.get 1
+                                          local.get 4
+                                          i32.add
+                                          i32.load8_u offset=0 align=1
+                                          local.set 8
+                                          local.get 8
+                                          i32.const 63
+                                          i32.and
+                                          local.set 8
+                                          local.get 6
+                                          i32.const 6
+                                          i32.shl
+                                          local.set 6
+                                          local.get 6
+                                          local.get 8
+                                          i32.add
+                                          local.set 6
+                                          local.get 4
+                                          i32.const 1
+                                          i32.add
+                                          local.set 4
+                                        end
                                       else
                                         local.get 6
                                         i32.const 240
                                         i32.lt_u
                                         if
-                                          local.get 6
-                                          i32.const 15
-                                          i32.and
-                                          local.set 6
-                                          local.get 1
+                                          local.get 2
+                                          local.set 9
+                                          local.get 9
                                           local.get 4
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 8
-                                          local.get 8
-                                          i32.const 63
-                                          i32.and
-                                          local.set 8
-                                          local.get 6
-                                          i32.const 6
-                                          i32.shl
-                                          local.set 6
-                                          local.get 6
-                                          local.get 8
-                                          i32.add
-                                          local.set 6
-                                          local.get 4
-                                          i32.const 1
-                                          i32.add
-                                          local.set 4
-                                          local.get 1
-                                          local.get 4
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 8
-                                          local.get 8
-                                          i32.const 63
-                                          i32.and
-                                          local.set 8
-                                          local.get 6
-                                          i32.const 6
-                                          i32.shl
-                                          local.set 6
-                                          local.get 6
-                                          local.get 8
-                                          i32.add
-                                          local.set 6
-                                          local.get 4
-                                          i32.const 1
-                                          i32.add
-                                          local.set 4
+                                          i32.sub
+                                          local.set 9
+                                          local.get 9
+                                          i32.const 2
+                                          i32.lt_u
+                                          if
+                                            local.get 2
+                                            local.set 4
+                                          else
+                                            local.get 6
+                                            i32.const 15
+                                            i32.and
+                                            local.set 6
+                                            local.get 1
+                                            local.get 4
+                                            i32.add
+                                            i32.load8_u offset=0 align=1
+                                            local.set 8
+                                            local.get 8
+                                            i32.const 63
+                                            i32.and
+                                            local.set 8
+                                            local.get 6
+                                            i32.const 6
+                                            i32.shl
+                                            local.set 6
+                                            local.get 6
+                                            local.get 8
+                                            i32.add
+                                            local.set 6
+                                            local.get 4
+                                            i32.const 1
+                                            i32.add
+                                            local.set 4
+                                            local.get 1
+                                            local.get 4
+                                            i32.add
+                                            i32.load8_u offset=0 align=1
+                                            local.set 8
+                                            local.get 8
+                                            i32.const 63
+                                            i32.and
+                                            local.set 8
+                                            local.get 6
+                                            i32.const 6
+                                            i32.shl
+                                            local.set 6
+                                            local.get 6
+                                            local.get 8
+                                            i32.add
+                                            local.set 6
+                                            local.get 4
+                                            i32.const 1
+                                            i32.add
+                                            local.set 4
+                                          end
                                         else
-                                          local.get 6
-                                          i32.const 7
-                                          i32.and
-                                          local.set 6
-                                          local.get 1
+                                          local.get 2
+                                          local.set 9
+                                          local.get 9
                                           local.get 4
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 8
-                                          local.get 8
-                                          i32.const 63
-                                          i32.and
-                                          local.set 8
-                                          local.get 6
-                                          i32.const 6
-                                          i32.shl
-                                          local.set 6
-                                          local.get 6
-                                          local.get 8
-                                          i32.add
-                                          local.set 6
-                                          local.get 4
-                                          i32.const 1
-                                          i32.add
-                                          local.set 4
-                                          local.get 1
-                                          local.get 4
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 8
-                                          local.get 8
-                                          i32.const 63
-                                          i32.and
-                                          local.set 8
-                                          local.get 6
-                                          i32.const 6
-                                          i32.shl
-                                          local.set 6
-                                          local.get 6
-                                          local.get 8
-                                          i32.add
-                                          local.set 6
-                                          local.get 4
-                                          i32.const 1
-                                          i32.add
-                                          local.set 4
-                                          local.get 1
-                                          local.get 4
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 8
-                                          local.get 8
-                                          i32.const 63
-                                          i32.and
-                                          local.set 8
-                                          local.get 6
-                                          i32.const 6
-                                          i32.shl
-                                          local.set 6
-                                          local.get 6
-                                          local.get 8
-                                          i32.add
-                                          local.set 6
-                                          local.get 4
-                                          i32.const 1
-                                          i32.add
-                                          local.set 4
+                                          i32.sub
+                                          local.set 9
+                                          local.get 9
+                                          i32.const 3
+                                          i32.lt_u
+                                          if
+                                            local.get 2
+                                            local.set 4
+                                          else
+                                            local.get 6
+                                            i32.const 7
+                                            i32.and
+                                            local.set 6
+                                            local.get 1
+                                            local.get 4
+                                            i32.add
+                                            i32.load8_u offset=0 align=1
+                                            local.set 8
+                                            local.get 8
+                                            i32.const 63
+                                            i32.and
+                                            local.set 8
+                                            local.get 6
+                                            i32.const 6
+                                            i32.shl
+                                            local.set 6
+                                            local.get 6
+                                            local.get 8
+                                            i32.add
+                                            local.set 6
+                                            local.get 4
+                                            i32.const 1
+                                            i32.add
+                                            local.set 4
+                                            local.get 1
+                                            local.get 4
+                                            i32.add
+                                            i32.load8_u offset=0 align=1
+                                            local.set 8
+                                            local.get 8
+                                            i32.const 63
+                                            i32.and
+                                            local.set 8
+                                            local.get 6
+                                            i32.const 6
+                                            i32.shl
+                                            local.set 6
+                                            local.get 6
+                                            local.get 8
+                                            i32.add
+                                            local.set 6
+                                            local.get 4
+                                            i32.const 1
+                                            i32.add
+                                            local.set 4
+                                            local.get 1
+                                            local.get 4
+                                            i32.add
+                                            i32.load8_u offset=0 align=1
+                                            local.set 8
+                                            local.get 8
+                                            i32.const 63
+                                            i32.and
+                                            local.set 8
+                                            local.get 6
+                                            i32.const 6
+                                            i32.shl
+                                            local.set 6
+                                            local.get 6
+                                            local.get 8
+                                            i32.add
+                                            local.set 6
+                                            local.get 4
+                                            i32.const 1
+                                            i32.add
+                                            local.set 4
+                                          end
                                         end
                                       end
                                     end
@@ -1285,272 +1358,305 @@
                                       i32.const 92
                                       i32.eq
                                       if
-                                        local.get 1
                                         local.get 5
-                                        i32.add
-                                        i32.load8_u offset=0 align=1
-                                        local.set 7
-                                        local.get 5
-                                        i32.const 1
-                                        i32.add
-                                        local.set 5
-                                        local.get 7
-                                        i32.const 117
-                                        i32.eq
+                                        local.get 3
+                                        i32.lt_u
                                         if
-                                          i32.const 0
-                                          local.set 7
                                           local.get 1
                                           local.get 5
                                           i32.add
                                           i32.load8_u offset=0 align=1
-                                          local.set 8
-                                          local.get 8
-                                          i32.const 3392
-                                          i32.add
-                                          local.set 8
-                                          local.get 11
-                                          local.get 8
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 8
-                                          local.get 7
-                                          i32.const 4
-                                          i32.shl
-                                          local.set 7
-                                          local.get 7
-                                          local.get 8
-                                          i32.add
                                           local.set 7
                                           local.get 5
                                           i32.const 1
                                           i32.add
                                           local.set 5
-                                          local.get 1
-                                          local.get 5
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 8
-                                          local.get 8
-                                          i32.const 3392
-                                          i32.add
-                                          local.set 8
-                                          local.get 11
-                                          local.get 8
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 8
                                           local.get 7
-                                          i32.const 4
-                                          i32.shl
-                                          local.set 7
-                                          local.get 7
-                                          local.get 8
-                                          i32.add
-                                          local.set 7
-                                          local.get 5
-                                          i32.const 1
-                                          i32.add
-                                          local.set 5
-                                          local.get 1
-                                          local.get 5
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 8
-                                          local.get 8
-                                          i32.const 3392
-                                          i32.add
-                                          local.set 8
-                                          local.get 11
-                                          local.get 8
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 8
-                                          local.get 7
-                                          i32.const 4
-                                          i32.shl
-                                          local.set 7
-                                          local.get 7
-                                          local.get 8
-                                          i32.add
-                                          local.set 7
-                                          local.get 5
-                                          i32.const 1
-                                          i32.add
-                                          local.set 5
-                                          local.get 1
-                                          local.get 5
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 8
-                                          local.get 8
-                                          i32.const 3392
-                                          i32.add
-                                          local.set 8
-                                          local.get 11
-                                          local.get 8
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 8
-                                          local.get 7
-                                          i32.const 4
-                                          i32.shl
-                                          local.set 7
-                                          local.get 7
-                                          local.get 8
-                                          i32.add
-                                          local.set 7
-                                          local.get 5
-                                          i32.const 1
-                                          i32.add
-                                          local.set 5
-                                          i32.const 55296
-                                          local.set 8
-                                          local.get 7
-                                          local.set 9
-                                          local.get 9
-                                          local.get 8
-                                          i32.sub
-                                          local.set 9
-                                          local.get 9
-                                          i32.const 1024
-                                          i32.lt_u
+                                          i32.const 117
+                                          i32.eq
                                           if
-                                            local.get 5
-                                            i32.const 2
-                                            i32.add
-                                            local.set 5
-                                            i32.const 0
-                                            local.set 7
-                                            local.get 1
-                                            local.get 5
-                                            i32.add
-                                            i32.load8_u offset=0 align=1
-                                            local.set 8
-                                            local.get 8
-                                            i32.const 3392
-                                            i32.add
-                                            local.set 8
-                                            local.get 11
-                                            local.get 8
-                                            i32.add
-                                            i32.load8_u offset=0 align=1
-                                            local.set 8
-                                            local.get 7
-                                            i32.const 4
-                                            i32.shl
-                                            local.set 7
-                                            local.get 7
-                                            local.get 8
-                                            i32.add
-                                            local.set 7
-                                            local.get 5
-                                            i32.const 1
-                                            i32.add
-                                            local.set 5
-                                            local.get 1
-                                            local.get 5
-                                            i32.add
-                                            i32.load8_u offset=0 align=1
-                                            local.set 8
-                                            local.get 8
-                                            i32.const 3392
-                                            i32.add
-                                            local.set 8
-                                            local.get 11
-                                            local.get 8
-                                            i32.add
-                                            i32.load8_u offset=0 align=1
-                                            local.set 8
-                                            local.get 7
-                                            i32.const 4
-                                            i32.shl
-                                            local.set 7
-                                            local.get 7
-                                            local.get 8
-                                            i32.add
-                                            local.set 7
-                                            local.get 5
-                                            i32.const 1
-                                            i32.add
-                                            local.set 5
-                                            local.get 1
-                                            local.get 5
-                                            i32.add
-                                            i32.load8_u offset=0 align=1
-                                            local.set 8
-                                            local.get 8
-                                            i32.const 3392
-                                            i32.add
-                                            local.set 8
-                                            local.get 11
-                                            local.get 8
-                                            i32.add
-                                            i32.load8_u offset=0 align=1
-                                            local.set 8
-                                            local.get 7
-                                            i32.const 4
-                                            i32.shl
-                                            local.set 7
-                                            local.get 7
-                                            local.get 8
-                                            i32.add
-                                            local.set 7
-                                            local.get 5
-                                            i32.const 1
-                                            i32.add
-                                            local.set 5
-                                            local.get 1
-                                            local.get 5
-                                            i32.add
-                                            i32.load8_u offset=0 align=1
-                                            local.set 8
-                                            local.get 8
-                                            i32.const 3392
-                                            i32.add
-                                            local.set 8
-                                            local.get 11
-                                            local.get 8
-                                            i32.add
-                                            i32.load8_u offset=0 align=1
-                                            local.set 8
-                                            local.get 7
-                                            i32.const 4
-                                            i32.shl
-                                            local.set 7
-                                            local.get 7
-                                            local.get 8
-                                            i32.add
-                                            local.set 7
-                                            local.get 5
-                                            i32.const 1
-                                            i32.add
-                                            local.set 5
-                                            local.get 9
-                                            i32.const 10
-                                            i32.shl
+                                            local.get 3
                                             local.set 9
-                                            local.get 7
                                             local.get 9
+                                            local.get 5
+                                            i32.sub
+                                            local.set 9
+                                            local.get 9
+                                            i32.const 4
+                                            i32.lt_u
+                                            if
+                                              local.get 3
+                                              local.set 5
+                                            else
+                                              i32.const 0
+                                              local.set 7
+                                              local.get 1
+                                              local.get 5
+                                              i32.add
+                                              i32.load8_u offset=0 align=1
+                                              local.set 8
+                                              local.get 8
+                                              i32.const 3392
+                                              i32.add
+                                              local.set 8
+                                              local.get 11
+                                              local.get 8
+                                              i32.add
+                                              i32.load8_u offset=0 align=1
+                                              local.set 8
+                                              local.get 7
+                                              i32.const 4
+                                              i32.shl
+                                              local.set 7
+                                              local.get 7
+                                              local.get 8
+                                              i32.add
+                                              local.set 7
+                                              local.get 5
+                                              i32.const 1
+                                              i32.add
+                                              local.set 5
+                                              local.get 1
+                                              local.get 5
+                                              i32.add
+                                              i32.load8_u offset=0 align=1
+                                              local.set 8
+                                              local.get 8
+                                              i32.const 3392
+                                              i32.add
+                                              local.set 8
+                                              local.get 11
+                                              local.get 8
+                                              i32.add
+                                              i32.load8_u offset=0 align=1
+                                              local.set 8
+                                              local.get 7
+                                              i32.const 4
+                                              i32.shl
+                                              local.set 7
+                                              local.get 7
+                                              local.get 8
+                                              i32.add
+                                              local.set 7
+                                              local.get 5
+                                              i32.const 1
+                                              i32.add
+                                              local.set 5
+                                              local.get 1
+                                              local.get 5
+                                              i32.add
+                                              i32.load8_u offset=0 align=1
+                                              local.set 8
+                                              local.get 8
+                                              i32.const 3392
+                                              i32.add
+                                              local.set 8
+                                              local.get 11
+                                              local.get 8
+                                              i32.add
+                                              i32.load8_u offset=0 align=1
+                                              local.set 8
+                                              local.get 7
+                                              i32.const 4
+                                              i32.shl
+                                              local.set 7
+                                              local.get 7
+                                              local.get 8
+                                              i32.add
+                                              local.set 7
+                                              local.get 5
+                                              i32.const 1
+                                              i32.add
+                                              local.set 5
+                                              local.get 1
+                                              local.get 5
+                                              i32.add
+                                              i32.load8_u offset=0 align=1
+                                              local.set 8
+                                              local.get 8
+                                              i32.const 3392
+                                              i32.add
+                                              local.set 8
+                                              local.get 11
+                                              local.get 8
+                                              i32.add
+                                              i32.load8_u offset=0 align=1
+                                              local.set 8
+                                              local.get 7
+                                              i32.const 4
+                                              i32.shl
+                                              local.set 7
+                                              local.get 7
+                                              local.get 8
+                                              i32.add
+                                              local.set 7
+                                              local.get 5
+                                              i32.const 1
+                                              i32.add
+                                              local.set 5
+                                              i32.const 55296
+                                              local.set 8
+                                              local.get 7
+                                              local.set 9
+                                              local.get 9
+                                              local.get 8
+                                              i32.sub
+                                              local.set 9
+                                              local.get 9
+                                              i32.const 1024
+                                              i32.lt_u
+                                              if
+                                                local.get 3
+                                                local.set 8
+                                                local.get 8
+                                                local.get 5
+                                                i32.sub
+                                                local.set 8
+                                                local.get 8
+                                                i32.const 6
+                                                i32.lt_u
+                                                if
+                                                  local.get 3
+                                                  local.set 5
+                                                else
+                                                  local.get 5
+                                                  i32.const 2
+                                                  i32.add
+                                                  local.set 5
+                                                  i32.const 0
+                                                  local.set 7
+                                                  local.get 1
+                                                  local.get 5
+                                                  i32.add
+                                                  i32.load8_u offset=0 align=1
+                                                  local.set 8
+                                                  local.get 8
+                                                  i32.const 3392
+                                                  i32.add
+                                                  local.set 8
+                                                  local.get 11
+                                                  local.get 8
+                                                  i32.add
+                                                  i32.load8_u offset=0 align=1
+                                                  local.set 8
+                                                  local.get 7
+                                                  i32.const 4
+                                                  i32.shl
+                                                  local.set 7
+                                                  local.get 7
+                                                  local.get 8
+                                                  i32.add
+                                                  local.set 7
+                                                  local.get 5
+                                                  i32.const 1
+                                                  i32.add
+                                                  local.set 5
+                                                  local.get 1
+                                                  local.get 5
+                                                  i32.add
+                                                  i32.load8_u offset=0 align=1
+                                                  local.set 8
+                                                  local.get 8
+                                                  i32.const 3392
+                                                  i32.add
+                                                  local.set 8
+                                                  local.get 11
+                                                  local.get 8
+                                                  i32.add
+                                                  i32.load8_u offset=0 align=1
+                                                  local.set 8
+                                                  local.get 7
+                                                  i32.const 4
+                                                  i32.shl
+                                                  local.set 7
+                                                  local.get 7
+                                                  local.get 8
+                                                  i32.add
+                                                  local.set 7
+                                                  local.get 5
+                                                  i32.const 1
+                                                  i32.add
+                                                  local.set 5
+                                                  local.get 1
+                                                  local.get 5
+                                                  i32.add
+                                                  i32.load8_u offset=0 align=1
+                                                  local.set 8
+                                                  local.get 8
+                                                  i32.const 3392
+                                                  i32.add
+                                                  local.set 8
+                                                  local.get 11
+                                                  local.get 8
+                                                  i32.add
+                                                  i32.load8_u offset=0 align=1
+                                                  local.set 8
+                                                  local.get 7
+                                                  i32.const 4
+                                                  i32.shl
+                                                  local.set 7
+                                                  local.get 7
+                                                  local.get 8
+                                                  i32.add
+                                                  local.set 7
+                                                  local.get 5
+                                                  i32.const 1
+                                                  i32.add
+                                                  local.set 5
+                                                  local.get 1
+                                                  local.get 5
+                                                  i32.add
+                                                  i32.load8_u offset=0 align=1
+                                                  local.set 8
+                                                  local.get 8
+                                                  i32.const 3392
+                                                  i32.add
+                                                  local.set 8
+                                                  local.get 11
+                                                  local.get 8
+                                                  i32.add
+                                                  i32.load8_u offset=0 align=1
+                                                  local.set 8
+                                                  local.get 7
+                                                  i32.const 4
+                                                  i32.shl
+                                                  local.set 7
+                                                  local.get 7
+                                                  local.get 8
+                                                  i32.add
+                                                  local.set 7
+                                                  local.get 5
+                                                  i32.const 1
+                                                  i32.add
+                                                  local.set 5
+                                                  local.get 9
+                                                  i32.const 10
+                                                  i32.shl
+                                                  local.set 9
+                                                  local.get 7
+                                                  local.get 9
+                                                  i32.add
+                                                  local.set 7
+                                                  i32.const 9216
+                                                  local.set 8
+                                                  local.get 7
+                                                  local.get 8
+                                                  i32.add
+                                                  local.set 7
+                                                end
+                                              end
+                                            end
+                                          else
+                                            local.get 7
+                                            i32.const 3136
                                             i32.add
                                             local.set 7
-                                            i32.const 9216
-                                            local.set 8
+                                            local.get 11
                                             local.get 7
-                                            local.get 8
                                             i32.add
+                                            i32.load8_u offset=0 align=1
                                             local.set 7
                                           end
-                                        else
-                                          local.get 7
-                                          i32.const 3136
-                                          i32.add
-                                          local.set 7
-                                          local.get 11
-                                          local.get 7
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 7
                                         end
                                       end
                                     else
@@ -1558,150 +1664,183 @@
                                       i32.const 224
                                       i32.lt_u
                                       if
-                                        local.get 7
-                                        i32.const 31
-                                        i32.and
-                                        local.set 7
-                                        local.get 1
                                         local.get 5
-                                        i32.add
-                                        i32.load8_u offset=0 align=1
-                                        local.set 8
-                                        local.get 8
-                                        i32.const 63
-                                        i32.and
-                                        local.set 8
-                                        local.get 7
-                                        i32.const 6
-                                        i32.shl
-                                        local.set 7
-                                        local.get 7
-                                        local.get 8
-                                        i32.add
-                                        local.set 7
-                                        local.get 5
-                                        i32.const 1
-                                        i32.add
-                                        local.set 5
+                                        local.get 3
+                                        i32.lt_u
+                                        if
+                                          local.get 7
+                                          i32.const 31
+                                          i32.and
+                                          local.set 7
+                                          local.get 1
+                                          local.get 5
+                                          i32.add
+                                          i32.load8_u offset=0 align=1
+                                          local.set 8
+                                          local.get 8
+                                          i32.const 63
+                                          i32.and
+                                          local.set 8
+                                          local.get 7
+                                          i32.const 6
+                                          i32.shl
+                                          local.set 7
+                                          local.get 7
+                                          local.get 8
+                                          i32.add
+                                          local.set 7
+                                          local.get 5
+                                          i32.const 1
+                                          i32.add
+                                          local.set 5
+                                        end
                                       else
                                         local.get 7
                                         i32.const 240
                                         i32.lt_u
                                         if
-                                          local.get 7
-                                          i32.const 15
-                                          i32.and
-                                          local.set 7
-                                          local.get 1
+                                          local.get 3
+                                          local.set 9
+                                          local.get 9
                                           local.get 5
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 8
-                                          local.get 8
-                                          i32.const 63
-                                          i32.and
-                                          local.set 8
-                                          local.get 7
-                                          i32.const 6
-                                          i32.shl
-                                          local.set 7
-                                          local.get 7
-                                          local.get 8
-                                          i32.add
-                                          local.set 7
-                                          local.get 5
-                                          i32.const 1
-                                          i32.add
-                                          local.set 5
-                                          local.get 1
-                                          local.get 5
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 8
-                                          local.get 8
-                                          i32.const 63
-                                          i32.and
-                                          local.set 8
-                                          local.get 7
-                                          i32.const 6
-                                          i32.shl
-                                          local.set 7
-                                          local.get 7
-                                          local.get 8
-                                          i32.add
-                                          local.set 7
-                                          local.get 5
-                                          i32.const 1
-                                          i32.add
-                                          local.set 5
+                                          i32.sub
+                                          local.set 9
+                                          local.get 9
+                                          i32.const 2
+                                          i32.lt_u
+                                          if
+                                            local.get 3
+                                            local.set 5
+                                          else
+                                            local.get 7
+                                            i32.const 15
+                                            i32.and
+                                            local.set 7
+                                            local.get 1
+                                            local.get 5
+                                            i32.add
+                                            i32.load8_u offset=0 align=1
+                                            local.set 8
+                                            local.get 8
+                                            i32.const 63
+                                            i32.and
+                                            local.set 8
+                                            local.get 7
+                                            i32.const 6
+                                            i32.shl
+                                            local.set 7
+                                            local.get 7
+                                            local.get 8
+                                            i32.add
+                                            local.set 7
+                                            local.get 5
+                                            i32.const 1
+                                            i32.add
+                                            local.set 5
+                                            local.get 1
+                                            local.get 5
+                                            i32.add
+                                            i32.load8_u offset=0 align=1
+                                            local.set 8
+                                            local.get 8
+                                            i32.const 63
+                                            i32.and
+                                            local.set 8
+                                            local.get 7
+                                            i32.const 6
+                                            i32.shl
+                                            local.set 7
+                                            local.get 7
+                                            local.get 8
+                                            i32.add
+                                            local.set 7
+                                            local.get 5
+                                            i32.const 1
+                                            i32.add
+                                            local.set 5
+                                          end
                                         else
-                                          local.get 7
-                                          i32.const 7
-                                          i32.and
-                                          local.set 7
-                                          local.get 1
+                                          local.get 3
+                                          local.set 9
+                                          local.get 9
                                           local.get 5
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 8
-                                          local.get 8
-                                          i32.const 63
-                                          i32.and
-                                          local.set 8
-                                          local.get 7
-                                          i32.const 6
-                                          i32.shl
-                                          local.set 7
-                                          local.get 7
-                                          local.get 8
-                                          i32.add
-                                          local.set 7
-                                          local.get 5
-                                          i32.const 1
-                                          i32.add
-                                          local.set 5
-                                          local.get 1
-                                          local.get 5
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 8
-                                          local.get 8
-                                          i32.const 63
-                                          i32.and
-                                          local.set 8
-                                          local.get 7
-                                          i32.const 6
-                                          i32.shl
-                                          local.set 7
-                                          local.get 7
-                                          local.get 8
-                                          i32.add
-                                          local.set 7
-                                          local.get 5
-                                          i32.const 1
-                                          i32.add
-                                          local.set 5
-                                          local.get 1
-                                          local.get 5
-                                          i32.add
-                                          i32.load8_u offset=0 align=1
-                                          local.set 8
-                                          local.get 8
-                                          i32.const 63
-                                          i32.and
-                                          local.set 8
-                                          local.get 7
-                                          i32.const 6
-                                          i32.shl
-                                          local.set 7
-                                          local.get 7
-                                          local.get 8
-                                          i32.add
-                                          local.set 7
-                                          local.get 5
-                                          i32.const 1
-                                          i32.add
-                                          local.set 5
+                                          i32.sub
+                                          local.set 9
+                                          local.get 9
+                                          i32.const 3
+                                          i32.lt_u
+                                          if
+                                            local.get 3
+                                            local.set 5
+                                          else
+                                            local.get 7
+                                            i32.const 7
+                                            i32.and
+                                            local.set 7
+                                            local.get 1
+                                            local.get 5
+                                            i32.add
+                                            i32.load8_u offset=0 align=1
+                                            local.set 8
+                                            local.get 8
+                                            i32.const 63
+                                            i32.and
+                                            local.set 8
+                                            local.get 7
+                                            i32.const 6
+                                            i32.shl
+                                            local.set 7
+                                            local.get 7
+                                            local.get 8
+                                            i32.add
+                                            local.set 7
+                                            local.get 5
+                                            i32.const 1
+                                            i32.add
+                                            local.set 5
+                                            local.get 1
+                                            local.get 5
+                                            i32.add
+                                            i32.load8_u offset=0 align=1
+                                            local.set 8
+                                            local.get 8
+                                            i32.const 63
+                                            i32.and
+                                            local.set 8
+                                            local.get 7
+                                            i32.const 6
+                                            i32.shl
+                                            local.set 7
+                                            local.get 7
+                                            local.get 8
+                                            i32.add
+                                            local.set 7
+                                            local.get 5
+                                            i32.const 1
+                                            i32.add
+                                            local.set 5
+                                            local.get 1
+                                            local.get 5
+                                            i32.add
+                                            i32.load8_u offset=0 align=1
+                                            local.set 8
+                                            local.get 8
+                                            i32.const 63
+                                            i32.and
+                                            local.set 8
+                                            local.get 7
+                                            i32.const 6
+                                            i32.shl
+                                            local.set 7
+                                            local.get 7
+                                            local.get 8
+                                            i32.add
+                                            local.set 7
+                                            local.get 5
+                                            i32.const 1
+                                            i32.add
+                                            local.set 5
+                                          end
                                         end
                                       end
                                     end
@@ -2148,272 +2287,305 @@
                           i32.const 92
                           i32.eq
                           if
-                            local.get 1
                             local.get 4
-                            i32.add
-                            i32.load8_u offset=0 align=1
-                            local.set 6
-                            local.get 4
-                            i32.const 1
-                            i32.add
-                            local.set 4
-                            local.get 6
-                            i32.const 117
-                            i32.eq
+                            local.get 2
+                            i32.lt_u
                             if
-                              i32.const 0
-                              local.set 6
                               local.get 1
                               local.get 4
                               i32.add
                               i32.load8_u offset=0 align=1
-                              local.set 8
-                              local.get 8
-                              i32.const 3392
-                              i32.add
-                              local.set 8
-                              local.get 11
-                              local.get 8
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 8
-                              local.get 6
-                              i32.const 4
-                              i32.shl
-                              local.set 6
-                              local.get 6
-                              local.get 8
-                              i32.add
                               local.set 6
                               local.get 4
                               i32.const 1
                               i32.add
                               local.set 4
-                              local.get 1
-                              local.get 4
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 8
-                              local.get 8
-                              i32.const 3392
-                              i32.add
-                              local.set 8
-                              local.get 11
-                              local.get 8
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 8
                               local.get 6
-                              i32.const 4
-                              i32.shl
-                              local.set 6
-                              local.get 6
-                              local.get 8
-                              i32.add
-                              local.set 6
-                              local.get 4
-                              i32.const 1
-                              i32.add
-                              local.set 4
-                              local.get 1
-                              local.get 4
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 8
-                              local.get 8
-                              i32.const 3392
-                              i32.add
-                              local.set 8
-                              local.get 11
-                              local.get 8
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 8
-                              local.get 6
-                              i32.const 4
-                              i32.shl
-                              local.set 6
-                              local.get 6
-                              local.get 8
-                              i32.add
-                              local.set 6
-                              local.get 4
-                              i32.const 1
-                              i32.add
-                              local.set 4
-                              local.get 1
-                              local.get 4
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 8
-                              local.get 8
-                              i32.const 3392
-                              i32.add
-                              local.set 8
-                              local.get 11
-                              local.get 8
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 8
-                              local.get 6
-                              i32.const 4
-                              i32.shl
-                              local.set 6
-                              local.get 6
-                              local.get 8
-                              i32.add
-                              local.set 6
-                              local.get 4
-                              i32.const 1
-                              i32.add
-                              local.set 4
-                              i32.const 55296
-                              local.set 8
-                              local.get 6
-                              local.set 9
-                              local.get 9
-                              local.get 8
-                              i32.sub
-                              local.set 9
-                              local.get 9
-                              i32.const 1024
-                              i32.lt_u
+                              i32.const 117
+                              i32.eq
                               if
-                                local.get 4
-                                i32.const 2
-                                i32.add
-                                local.set 4
-                                i32.const 0
-                                local.set 6
-                                local.get 1
-                                local.get 4
-                                i32.add
-                                i32.load8_u offset=0 align=1
-                                local.set 8
-                                local.get 8
-                                i32.const 3392
-                                i32.add
-                                local.set 8
-                                local.get 11
-                                local.get 8
-                                i32.add
-                                i32.load8_u offset=0 align=1
-                                local.set 8
-                                local.get 6
-                                i32.const 4
-                                i32.shl
-                                local.set 6
-                                local.get 6
-                                local.get 8
-                                i32.add
-                                local.set 6
-                                local.get 4
-                                i32.const 1
-                                i32.add
-                                local.set 4
-                                local.get 1
-                                local.get 4
-                                i32.add
-                                i32.load8_u offset=0 align=1
-                                local.set 8
-                                local.get 8
-                                i32.const 3392
-                                i32.add
-                                local.set 8
-                                local.get 11
-                                local.get 8
-                                i32.add
-                                i32.load8_u offset=0 align=1
-                                local.set 8
-                                local.get 6
-                                i32.const 4
-                                i32.shl
-                                local.set 6
-                                local.get 6
-                                local.get 8
-                                i32.add
-                                local.set 6
-                                local.get 4
-                                i32.const 1
-                                i32.add
-                                local.set 4
-                                local.get 1
-                                local.get 4
-                                i32.add
-                                i32.load8_u offset=0 align=1
-                                local.set 8
-                                local.get 8
-                                i32.const 3392
-                                i32.add
-                                local.set 8
-                                local.get 11
-                                local.get 8
-                                i32.add
-                                i32.load8_u offset=0 align=1
-                                local.set 8
-                                local.get 6
-                                i32.const 4
-                                i32.shl
-                                local.set 6
-                                local.get 6
-                                local.get 8
-                                i32.add
-                                local.set 6
-                                local.get 4
-                                i32.const 1
-                                i32.add
-                                local.set 4
-                                local.get 1
-                                local.get 4
-                                i32.add
-                                i32.load8_u offset=0 align=1
-                                local.set 8
-                                local.get 8
-                                i32.const 3392
-                                i32.add
-                                local.set 8
-                                local.get 11
-                                local.get 8
-                                i32.add
-                                i32.load8_u offset=0 align=1
-                                local.set 8
-                                local.get 6
-                                i32.const 4
-                                i32.shl
-                                local.set 6
-                                local.get 6
-                                local.get 8
-                                i32.add
-                                local.set 6
-                                local.get 4
-                                i32.const 1
-                                i32.add
-                                local.set 4
-                                local.get 9
-                                i32.const 10
-                                i32.shl
+                                local.get 2
                                 local.set 9
-                                local.get 6
                                 local.get 9
+                                local.get 4
+                                i32.sub
+                                local.set 9
+                                local.get 9
+                                i32.const 4
+                                i32.lt_u
+                                if
+                                  local.get 2
+                                  local.set 4
+                                else
+                                  i32.const 0
+                                  local.set 6
+                                  local.get 1
+                                  local.get 4
+                                  i32.add
+                                  i32.load8_u offset=0 align=1
+                                  local.set 8
+                                  local.get 8
+                                  i32.const 3392
+                                  i32.add
+                                  local.set 8
+                                  local.get 11
+                                  local.get 8
+                                  i32.add
+                                  i32.load8_u offset=0 align=1
+                                  local.set 8
+                                  local.get 6
+                                  i32.const 4
+                                  i32.shl
+                                  local.set 6
+                                  local.get 6
+                                  local.get 8
+                                  i32.add
+                                  local.set 6
+                                  local.get 4
+                                  i32.const 1
+                                  i32.add
+                                  local.set 4
+                                  local.get 1
+                                  local.get 4
+                                  i32.add
+                                  i32.load8_u offset=0 align=1
+                                  local.set 8
+                                  local.get 8
+                                  i32.const 3392
+                                  i32.add
+                                  local.set 8
+                                  local.get 11
+                                  local.get 8
+                                  i32.add
+                                  i32.load8_u offset=0 align=1
+                                  local.set 8
+                                  local.get 6
+                                  i32.const 4
+                                  i32.shl
+                                  local.set 6
+                                  local.get 6
+                                  local.get 8
+                                  i32.add
+                                  local.set 6
+                                  local.get 4
+                                  i32.const 1
+                                  i32.add
+                                  local.set 4
+                                  local.get 1
+                                  local.get 4
+                                  i32.add
+                                  i32.load8_u offset=0 align=1
+                                  local.set 8
+                                  local.get 8
+                                  i32.const 3392
+                                  i32.add
+                                  local.set 8
+                                  local.get 11
+                                  local.get 8
+                                  i32.add
+                                  i32.load8_u offset=0 align=1
+                                  local.set 8
+                                  local.get 6
+                                  i32.const 4
+                                  i32.shl
+                                  local.set 6
+                                  local.get 6
+                                  local.get 8
+                                  i32.add
+                                  local.set 6
+                                  local.get 4
+                                  i32.const 1
+                                  i32.add
+                                  local.set 4
+                                  local.get 1
+                                  local.get 4
+                                  i32.add
+                                  i32.load8_u offset=0 align=1
+                                  local.set 8
+                                  local.get 8
+                                  i32.const 3392
+                                  i32.add
+                                  local.set 8
+                                  local.get 11
+                                  local.get 8
+                                  i32.add
+                                  i32.load8_u offset=0 align=1
+                                  local.set 8
+                                  local.get 6
+                                  i32.const 4
+                                  i32.shl
+                                  local.set 6
+                                  local.get 6
+                                  local.get 8
+                                  i32.add
+                                  local.set 6
+                                  local.get 4
+                                  i32.const 1
+                                  i32.add
+                                  local.set 4
+                                  i32.const 55296
+                                  local.set 8
+                                  local.get 6
+                                  local.set 9
+                                  local.get 9
+                                  local.get 8
+                                  i32.sub
+                                  local.set 9
+                                  local.get 9
+                                  i32.const 1024
+                                  i32.lt_u
+                                  if
+                                    local.get 2
+                                    local.set 8
+                                    local.get 8
+                                    local.get 4
+                                    i32.sub
+                                    local.set 8
+                                    local.get 8
+                                    i32.const 6
+                                    i32.lt_u
+                                    if
+                                      local.get 2
+                                      local.set 4
+                                    else
+                                      local.get 4
+                                      i32.const 2
+                                      i32.add
+                                      local.set 4
+                                      i32.const 0
+                                      local.set 6
+                                      local.get 1
+                                      local.get 4
+                                      i32.add
+                                      i32.load8_u offset=0 align=1
+                                      local.set 8
+                                      local.get 8
+                                      i32.const 3392
+                                      i32.add
+                                      local.set 8
+                                      local.get 11
+                                      local.get 8
+                                      i32.add
+                                      i32.load8_u offset=0 align=1
+                                      local.set 8
+                                      local.get 6
+                                      i32.const 4
+                                      i32.shl
+                                      local.set 6
+                                      local.get 6
+                                      local.get 8
+                                      i32.add
+                                      local.set 6
+                                      local.get 4
+                                      i32.const 1
+                                      i32.add
+                                      local.set 4
+                                      local.get 1
+                                      local.get 4
+                                      i32.add
+                                      i32.load8_u offset=0 align=1
+                                      local.set 8
+                                      local.get 8
+                                      i32.const 3392
+                                      i32.add
+                                      local.set 8
+                                      local.get 11
+                                      local.get 8
+                                      i32.add
+                                      i32.load8_u offset=0 align=1
+                                      local.set 8
+                                      local.get 6
+                                      i32.const 4
+                                      i32.shl
+                                      local.set 6
+                                      local.get 6
+                                      local.get 8
+                                      i32.add
+                                      local.set 6
+                                      local.get 4
+                                      i32.const 1
+                                      i32.add
+                                      local.set 4
+                                      local.get 1
+                                      local.get 4
+                                      i32.add
+                                      i32.load8_u offset=0 align=1
+                                      local.set 8
+                                      local.get 8
+                                      i32.const 3392
+                                      i32.add
+                                      local.set 8
+                                      local.get 11
+                                      local.get 8
+                                      i32.add
+                                      i32.load8_u offset=0 align=1
+                                      local.set 8
+                                      local.get 6
+                                      i32.const 4
+                                      i32.shl
+                                      local.set 6
+                                      local.get 6
+                                      local.get 8
+                                      i32.add
+                                      local.set 6
+                                      local.get 4
+                                      i32.const 1
+                                      i32.add
+                                      local.set 4
+                                      local.get 1
+                                      local.get 4
+                                      i32.add
+                                      i32.load8_u offset=0 align=1
+                                      local.set 8
+                                      local.get 8
+                                      i32.const 3392
+                                      i32.add
+                                      local.set 8
+                                      local.get 11
+                                      local.get 8
+                                      i32.add
+                                      i32.load8_u offset=0 align=1
+                                      local.set 8
+                                      local.get 6
+                                      i32.const 4
+                                      i32.shl
+                                      local.set 6
+                                      local.get 6
+                                      local.get 8
+                                      i32.add
+                                      local.set 6
+                                      local.get 4
+                                      i32.const 1
+                                      i32.add
+                                      local.set 4
+                                      local.get 9
+                                      i32.const 10
+                                      i32.shl
+                                      local.set 9
+                                      local.get 6
+                                      local.get 9
+                                      i32.add
+                                      local.set 6
+                                      i32.const 9216
+                                      local.set 8
+                                      local.get 6
+                                      local.get 8
+                                      i32.add
+                                      local.set 6
+                                    end
+                                  end
+                                end
+                              else
+                                local.get 6
+                                i32.const 3136
                                 i32.add
                                 local.set 6
-                                i32.const 9216
-                                local.set 8
+                                local.get 11
                                 local.get 6
-                                local.get 8
                                 i32.add
+                                i32.load8_u offset=0 align=1
                                 local.set 6
                               end
-                            else
-                              local.get 6
-                              i32.const 3136
-                              i32.add
-                              local.set 6
-                              local.get 11
-                              local.get 6
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 6
                             end
                           end
                         else
@@ -2421,150 +2593,183 @@
                           i32.const 224
                           i32.lt_u
                           if
-                            local.get 6
-                            i32.const 31
-                            i32.and
-                            local.set 6
-                            local.get 1
                             local.get 4
-                            i32.add
-                            i32.load8_u offset=0 align=1
-                            local.set 8
-                            local.get 8
-                            i32.const 63
-                            i32.and
-                            local.set 8
-                            local.get 6
-                            i32.const 6
-                            i32.shl
-                            local.set 6
-                            local.get 6
-                            local.get 8
-                            i32.add
-                            local.set 6
-                            local.get 4
-                            i32.const 1
-                            i32.add
-                            local.set 4
+                            local.get 2
+                            i32.lt_u
+                            if
+                              local.get 6
+                              i32.const 31
+                              i32.and
+                              local.set 6
+                              local.get 1
+                              local.get 4
+                              i32.add
+                              i32.load8_u offset=0 align=1
+                              local.set 8
+                              local.get 8
+                              i32.const 63
+                              i32.and
+                              local.set 8
+                              local.get 6
+                              i32.const 6
+                              i32.shl
+                              local.set 6
+                              local.get 6
+                              local.get 8
+                              i32.add
+                              local.set 6
+                              local.get 4
+                              i32.const 1
+                              i32.add
+                              local.set 4
+                            end
                           else
                             local.get 6
                             i32.const 240
                             i32.lt_u
                             if
-                              local.get 6
-                              i32.const 15
-                              i32.and
-                              local.set 6
-                              local.get 1
+                              local.get 2
+                              local.set 9
+                              local.get 9
                               local.get 4
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 8
-                              local.get 8
-                              i32.const 63
-                              i32.and
-                              local.set 8
-                              local.get 6
-                              i32.const 6
-                              i32.shl
-                              local.set 6
-                              local.get 6
-                              local.get 8
-                              i32.add
-                              local.set 6
-                              local.get 4
-                              i32.const 1
-                              i32.add
-                              local.set 4
-                              local.get 1
-                              local.get 4
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 8
-                              local.get 8
-                              i32.const 63
-                              i32.and
-                              local.set 8
-                              local.get 6
-                              i32.const 6
-                              i32.shl
-                              local.set 6
-                              local.get 6
-                              local.get 8
-                              i32.add
-                              local.set 6
-                              local.get 4
-                              i32.const 1
-                              i32.add
-                              local.set 4
+                              i32.sub
+                              local.set 9
+                              local.get 9
+                              i32.const 2
+                              i32.lt_u
+                              if
+                                local.get 2
+                                local.set 4
+                              else
+                                local.get 6
+                                i32.const 15
+                                i32.and
+                                local.set 6
+                                local.get 1
+                                local.get 4
+                                i32.add
+                                i32.load8_u offset=0 align=1
+                                local.set 8
+                                local.get 8
+                                i32.const 63
+                                i32.and
+                                local.set 8
+                                local.get 6
+                                i32.const 6
+                                i32.shl
+                                local.set 6
+                                local.get 6
+                                local.get 8
+                                i32.add
+                                local.set 6
+                                local.get 4
+                                i32.const 1
+                                i32.add
+                                local.set 4
+                                local.get 1
+                                local.get 4
+                                i32.add
+                                i32.load8_u offset=0 align=1
+                                local.set 8
+                                local.get 8
+                                i32.const 63
+                                i32.and
+                                local.set 8
+                                local.get 6
+                                i32.const 6
+                                i32.shl
+                                local.set 6
+                                local.get 6
+                                local.get 8
+                                i32.add
+                                local.set 6
+                                local.get 4
+                                i32.const 1
+                                i32.add
+                                local.set 4
+                              end
                             else
-                              local.get 6
-                              i32.const 7
-                              i32.and
-                              local.set 6
-                              local.get 1
+                              local.get 2
+                              local.set 9
+                              local.get 9
                               local.get 4
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 8
-                              local.get 8
-                              i32.const 63
-                              i32.and
-                              local.set 8
-                              local.get 6
-                              i32.const 6
-                              i32.shl
-                              local.set 6
-                              local.get 6
-                              local.get 8
-                              i32.add
-                              local.set 6
-                              local.get 4
-                              i32.const 1
-                              i32.add
-                              local.set 4
-                              local.get 1
-                              local.get 4
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 8
-                              local.get 8
-                              i32.const 63
-                              i32.and
-                              local.set 8
-                              local.get 6
-                              i32.const 6
-                              i32.shl
-                              local.set 6
-                              local.get 6
-                              local.get 8
-                              i32.add
-                              local.set 6
-                              local.get 4
-                              i32.const 1
-                              i32.add
-                              local.set 4
-                              local.get 1
-                              local.get 4
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 8
-                              local.get 8
-                              i32.const 63
-                              i32.and
-                              local.set 8
-                              local.get 6
-                              i32.const 6
-                              i32.shl
-                              local.set 6
-                              local.get 6
-                              local.get 8
-                              i32.add
-                              local.set 6
-                              local.get 4
-                              i32.const 1
-                              i32.add
-                              local.set 4
+                              i32.sub
+                              local.set 9
+                              local.get 9
+                              i32.const 3
+                              i32.lt_u
+                              if
+                                local.get 2
+                                local.set 4
+                              else
+                                local.get 6
+                                i32.const 7
+                                i32.and
+                                local.set 6
+                                local.get 1
+                                local.get 4
+                                i32.add
+                                i32.load8_u offset=0 align=1
+                                local.set 8
+                                local.get 8
+                                i32.const 63
+                                i32.and
+                                local.set 8
+                                local.get 6
+                                i32.const 6
+                                i32.shl
+                                local.set 6
+                                local.get 6
+                                local.get 8
+                                i32.add
+                                local.set 6
+                                local.get 4
+                                i32.const 1
+                                i32.add
+                                local.set 4
+                                local.get 1
+                                local.get 4
+                                i32.add
+                                i32.load8_u offset=0 align=1
+                                local.set 8
+                                local.get 8
+                                i32.const 63
+                                i32.and
+                                local.set 8
+                                local.get 6
+                                i32.const 6
+                                i32.shl
+                                local.set 6
+                                local.get 6
+                                local.get 8
+                                i32.add
+                                local.set 6
+                                local.get 4
+                                i32.const 1
+                                i32.add
+                                local.set 4
+                                local.get 1
+                                local.get 4
+                                i32.add
+                                i32.load8_u offset=0 align=1
+                                local.set 8
+                                local.get 8
+                                i32.const 63
+                                i32.and
+                                local.set 8
+                                local.get 6
+                                i32.const 6
+                                i32.shl
+                                local.set 6
+                                local.get 6
+                                local.get 8
+                                i32.add
+                                local.set 6
+                                local.get 4
+                                i32.const 1
+                                i32.add
+                                local.set 4
+                              end
                             end
                           end
                         end
@@ -2585,272 +2790,305 @@
                           i32.const 92
                           i32.eq
                           if
-                            local.get 1
                             local.get 5
-                            i32.add
-                            i32.load8_u offset=0 align=1
-                            local.set 7
-                            local.get 5
-                            i32.const 1
-                            i32.add
-                            local.set 5
-                            local.get 7
-                            i32.const 117
-                            i32.eq
+                            local.get 3
+                            i32.lt_u
                             if
-                              i32.const 0
-                              local.set 7
                               local.get 1
                               local.get 5
                               i32.add
                               i32.load8_u offset=0 align=1
-                              local.set 8
-                              local.get 8
-                              i32.const 3392
-                              i32.add
-                              local.set 8
-                              local.get 11
-                              local.get 8
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 8
-                              local.get 7
-                              i32.const 4
-                              i32.shl
-                              local.set 7
-                              local.get 7
-                              local.get 8
-                              i32.add
                               local.set 7
                               local.get 5
                               i32.const 1
                               i32.add
                               local.set 5
-                              local.get 1
-                              local.get 5
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 8
-                              local.get 8
-                              i32.const 3392
-                              i32.add
-                              local.set 8
-                              local.get 11
-                              local.get 8
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 8
                               local.get 7
-                              i32.const 4
-                              i32.shl
-                              local.set 7
-                              local.get 7
-                              local.get 8
-                              i32.add
-                              local.set 7
-                              local.get 5
-                              i32.const 1
-                              i32.add
-                              local.set 5
-                              local.get 1
-                              local.get 5
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 8
-                              local.get 8
-                              i32.const 3392
-                              i32.add
-                              local.set 8
-                              local.get 11
-                              local.get 8
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 8
-                              local.get 7
-                              i32.const 4
-                              i32.shl
-                              local.set 7
-                              local.get 7
-                              local.get 8
-                              i32.add
-                              local.set 7
-                              local.get 5
-                              i32.const 1
-                              i32.add
-                              local.set 5
-                              local.get 1
-                              local.get 5
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 8
-                              local.get 8
-                              i32.const 3392
-                              i32.add
-                              local.set 8
-                              local.get 11
-                              local.get 8
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 8
-                              local.get 7
-                              i32.const 4
-                              i32.shl
-                              local.set 7
-                              local.get 7
-                              local.get 8
-                              i32.add
-                              local.set 7
-                              local.get 5
-                              i32.const 1
-                              i32.add
-                              local.set 5
-                              i32.const 55296
-                              local.set 8
-                              local.get 7
-                              local.set 9
-                              local.get 9
-                              local.get 8
-                              i32.sub
-                              local.set 9
-                              local.get 9
-                              i32.const 1024
-                              i32.lt_u
+                              i32.const 117
+                              i32.eq
                               if
-                                local.get 5
-                                i32.const 2
-                                i32.add
-                                local.set 5
-                                i32.const 0
-                                local.set 7
-                                local.get 1
-                                local.get 5
-                                i32.add
-                                i32.load8_u offset=0 align=1
-                                local.set 8
-                                local.get 8
-                                i32.const 3392
-                                i32.add
-                                local.set 8
-                                local.get 11
-                                local.get 8
-                                i32.add
-                                i32.load8_u offset=0 align=1
-                                local.set 8
-                                local.get 7
-                                i32.const 4
-                                i32.shl
-                                local.set 7
-                                local.get 7
-                                local.get 8
-                                i32.add
-                                local.set 7
-                                local.get 5
-                                i32.const 1
-                                i32.add
-                                local.set 5
-                                local.get 1
-                                local.get 5
-                                i32.add
-                                i32.load8_u offset=0 align=1
-                                local.set 8
-                                local.get 8
-                                i32.const 3392
-                                i32.add
-                                local.set 8
-                                local.get 11
-                                local.get 8
-                                i32.add
-                                i32.load8_u offset=0 align=1
-                                local.set 8
-                                local.get 7
-                                i32.const 4
-                                i32.shl
-                                local.set 7
-                                local.get 7
-                                local.get 8
-                                i32.add
-                                local.set 7
-                                local.get 5
-                                i32.const 1
-                                i32.add
-                                local.set 5
-                                local.get 1
-                                local.get 5
-                                i32.add
-                                i32.load8_u offset=0 align=1
-                                local.set 8
-                                local.get 8
-                                i32.const 3392
-                                i32.add
-                                local.set 8
-                                local.get 11
-                                local.get 8
-                                i32.add
-                                i32.load8_u offset=0 align=1
-                                local.set 8
-                                local.get 7
-                                i32.const 4
-                                i32.shl
-                                local.set 7
-                                local.get 7
-                                local.get 8
-                                i32.add
-                                local.set 7
-                                local.get 5
-                                i32.const 1
-                                i32.add
-                                local.set 5
-                                local.get 1
-                                local.get 5
-                                i32.add
-                                i32.load8_u offset=0 align=1
-                                local.set 8
-                                local.get 8
-                                i32.const 3392
-                                i32.add
-                                local.set 8
-                                local.get 11
-                                local.get 8
-                                i32.add
-                                i32.load8_u offset=0 align=1
-                                local.set 8
-                                local.get 7
-                                i32.const 4
-                                i32.shl
-                                local.set 7
-                                local.get 7
-                                local.get 8
-                                i32.add
-                                local.set 7
-                                local.get 5
-                                i32.const 1
-                                i32.add
-                                local.set 5
-                                local.get 9
-                                i32.const 10
-                                i32.shl
+                                local.get 3
                                 local.set 9
-                                local.get 7
                                 local.get 9
+                                local.get 5
+                                i32.sub
+                                local.set 9
+                                local.get 9
+                                i32.const 4
+                                i32.lt_u
+                                if
+                                  local.get 3
+                                  local.set 5
+                                else
+                                  i32.const 0
+                                  local.set 7
+                                  local.get 1
+                                  local.get 5
+                                  i32.add
+                                  i32.load8_u offset=0 align=1
+                                  local.set 8
+                                  local.get 8
+                                  i32.const 3392
+                                  i32.add
+                                  local.set 8
+                                  local.get 11
+                                  local.get 8
+                                  i32.add
+                                  i32.load8_u offset=0 align=1
+                                  local.set 8
+                                  local.get 7
+                                  i32.const 4
+                                  i32.shl
+                                  local.set 7
+                                  local.get 7
+                                  local.get 8
+                                  i32.add
+                                  local.set 7
+                                  local.get 5
+                                  i32.const 1
+                                  i32.add
+                                  local.set 5
+                                  local.get 1
+                                  local.get 5
+                                  i32.add
+                                  i32.load8_u offset=0 align=1
+                                  local.set 8
+                                  local.get 8
+                                  i32.const 3392
+                                  i32.add
+                                  local.set 8
+                                  local.get 11
+                                  local.get 8
+                                  i32.add
+                                  i32.load8_u offset=0 align=1
+                                  local.set 8
+                                  local.get 7
+                                  i32.const 4
+                                  i32.shl
+                                  local.set 7
+                                  local.get 7
+                                  local.get 8
+                                  i32.add
+                                  local.set 7
+                                  local.get 5
+                                  i32.const 1
+                                  i32.add
+                                  local.set 5
+                                  local.get 1
+                                  local.get 5
+                                  i32.add
+                                  i32.load8_u offset=0 align=1
+                                  local.set 8
+                                  local.get 8
+                                  i32.const 3392
+                                  i32.add
+                                  local.set 8
+                                  local.get 11
+                                  local.get 8
+                                  i32.add
+                                  i32.load8_u offset=0 align=1
+                                  local.set 8
+                                  local.get 7
+                                  i32.const 4
+                                  i32.shl
+                                  local.set 7
+                                  local.get 7
+                                  local.get 8
+                                  i32.add
+                                  local.set 7
+                                  local.get 5
+                                  i32.const 1
+                                  i32.add
+                                  local.set 5
+                                  local.get 1
+                                  local.get 5
+                                  i32.add
+                                  i32.load8_u offset=0 align=1
+                                  local.set 8
+                                  local.get 8
+                                  i32.const 3392
+                                  i32.add
+                                  local.set 8
+                                  local.get 11
+                                  local.get 8
+                                  i32.add
+                                  i32.load8_u offset=0 align=1
+                                  local.set 8
+                                  local.get 7
+                                  i32.const 4
+                                  i32.shl
+                                  local.set 7
+                                  local.get 7
+                                  local.get 8
+                                  i32.add
+                                  local.set 7
+                                  local.get 5
+                                  i32.const 1
+                                  i32.add
+                                  local.set 5
+                                  i32.const 55296
+                                  local.set 8
+                                  local.get 7
+                                  local.set 9
+                                  local.get 9
+                                  local.get 8
+                                  i32.sub
+                                  local.set 9
+                                  local.get 9
+                                  i32.const 1024
+                                  i32.lt_u
+                                  if
+                                    local.get 3
+                                    local.set 8
+                                    local.get 8
+                                    local.get 5
+                                    i32.sub
+                                    local.set 8
+                                    local.get 8
+                                    i32.const 6
+                                    i32.lt_u
+                                    if
+                                      local.get 3
+                                      local.set 5
+                                    else
+                                      local.get 5
+                                      i32.const 2
+                                      i32.add
+                                      local.set 5
+                                      i32.const 0
+                                      local.set 7
+                                      local.get 1
+                                      local.get 5
+                                      i32.add
+                                      i32.load8_u offset=0 align=1
+                                      local.set 8
+                                      local.get 8
+                                      i32.const 3392
+                                      i32.add
+                                      local.set 8
+                                      local.get 11
+                                      local.get 8
+                                      i32.add
+                                      i32.load8_u offset=0 align=1
+                                      local.set 8
+                                      local.get 7
+                                      i32.const 4
+                                      i32.shl
+                                      local.set 7
+                                      local.get 7
+                                      local.get 8
+                                      i32.add
+                                      local.set 7
+                                      local.get 5
+                                      i32.const 1
+                                      i32.add
+                                      local.set 5
+                                      local.get 1
+                                      local.get 5
+                                      i32.add
+                                      i32.load8_u offset=0 align=1
+                                      local.set 8
+                                      local.get 8
+                                      i32.const 3392
+                                      i32.add
+                                      local.set 8
+                                      local.get 11
+                                      local.get 8
+                                      i32.add
+                                      i32.load8_u offset=0 align=1
+                                      local.set 8
+                                      local.get 7
+                                      i32.const 4
+                                      i32.shl
+                                      local.set 7
+                                      local.get 7
+                                      local.get 8
+                                      i32.add
+                                      local.set 7
+                                      local.get 5
+                                      i32.const 1
+                                      i32.add
+                                      local.set 5
+                                      local.get 1
+                                      local.get 5
+                                      i32.add
+                                      i32.load8_u offset=0 align=1
+                                      local.set 8
+                                      local.get 8
+                                      i32.const 3392
+                                      i32.add
+                                      local.set 8
+                                      local.get 11
+                                      local.get 8
+                                      i32.add
+                                      i32.load8_u offset=0 align=1
+                                      local.set 8
+                                      local.get 7
+                                      i32.const 4
+                                      i32.shl
+                                      local.set 7
+                                      local.get 7
+                                      local.get 8
+                                      i32.add
+                                      local.set 7
+                                      local.get 5
+                                      i32.const 1
+                                      i32.add
+                                      local.set 5
+                                      local.get 1
+                                      local.get 5
+                                      i32.add
+                                      i32.load8_u offset=0 align=1
+                                      local.set 8
+                                      local.get 8
+                                      i32.const 3392
+                                      i32.add
+                                      local.set 8
+                                      local.get 11
+                                      local.get 8
+                                      i32.add
+                                      i32.load8_u offset=0 align=1
+                                      local.set 8
+                                      local.get 7
+                                      i32.const 4
+                                      i32.shl
+                                      local.set 7
+                                      local.get 7
+                                      local.get 8
+                                      i32.add
+                                      local.set 7
+                                      local.get 5
+                                      i32.const 1
+                                      i32.add
+                                      local.set 5
+                                      local.get 9
+                                      i32.const 10
+                                      i32.shl
+                                      local.set 9
+                                      local.get 7
+                                      local.get 9
+                                      i32.add
+                                      local.set 7
+                                      i32.const 9216
+                                      local.set 8
+                                      local.get 7
+                                      local.get 8
+                                      i32.add
+                                      local.set 7
+                                    end
+                                  end
+                                end
+                              else
+                                local.get 7
+                                i32.const 3136
                                 i32.add
                                 local.set 7
-                                i32.const 9216
-                                local.set 8
+                                local.get 11
                                 local.get 7
-                                local.get 8
                                 i32.add
+                                i32.load8_u offset=0 align=1
                                 local.set 7
                               end
-                            else
-                              local.get 7
-                              i32.const 3136
-                              i32.add
-                              local.set 7
-                              local.get 11
-                              local.get 7
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 7
                             end
                           end
                         else
@@ -2858,150 +3096,183 @@
                           i32.const 224
                           i32.lt_u
                           if
-                            local.get 7
-                            i32.const 31
-                            i32.and
-                            local.set 7
-                            local.get 1
                             local.get 5
-                            i32.add
-                            i32.load8_u offset=0 align=1
-                            local.set 8
-                            local.get 8
-                            i32.const 63
-                            i32.and
-                            local.set 8
-                            local.get 7
-                            i32.const 6
-                            i32.shl
-                            local.set 7
-                            local.get 7
-                            local.get 8
-                            i32.add
-                            local.set 7
-                            local.get 5
-                            i32.const 1
-                            i32.add
-                            local.set 5
+                            local.get 3
+                            i32.lt_u
+                            if
+                              local.get 7
+                              i32.const 31
+                              i32.and
+                              local.set 7
+                              local.get 1
+                              local.get 5
+                              i32.add
+                              i32.load8_u offset=0 align=1
+                              local.set 8
+                              local.get 8
+                              i32.const 63
+                              i32.and
+                              local.set 8
+                              local.get 7
+                              i32.const 6
+                              i32.shl
+                              local.set 7
+                              local.get 7
+                              local.get 8
+                              i32.add
+                              local.set 7
+                              local.get 5
+                              i32.const 1
+                              i32.add
+                              local.set 5
+                            end
                           else
                             local.get 7
                             i32.const 240
                             i32.lt_u
                             if
-                              local.get 7
-                              i32.const 15
-                              i32.and
-                              local.set 7
-                              local.get 1
+                              local.get 3
+                              local.set 9
+                              local.get 9
                               local.get 5
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 8
-                              local.get 8
-                              i32.const 63
-                              i32.and
-                              local.set 8
-                              local.get 7
-                              i32.const 6
-                              i32.shl
-                              local.set 7
-                              local.get 7
-                              local.get 8
-                              i32.add
-                              local.set 7
-                              local.get 5
-                              i32.const 1
-                              i32.add
-                              local.set 5
-                              local.get 1
-                              local.get 5
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 8
-                              local.get 8
-                              i32.const 63
-                              i32.and
-                              local.set 8
-                              local.get 7
-                              i32.const 6
-                              i32.shl
-                              local.set 7
-                              local.get 7
-                              local.get 8
-                              i32.add
-                              local.set 7
-                              local.get 5
-                              i32.const 1
-                              i32.add
-                              local.set 5
+                              i32.sub
+                              local.set 9
+                              local.get 9
+                              i32.const 2
+                              i32.lt_u
+                              if
+                                local.get 3
+                                local.set 5
+                              else
+                                local.get 7
+                                i32.const 15
+                                i32.and
+                                local.set 7
+                                local.get 1
+                                local.get 5
+                                i32.add
+                                i32.load8_u offset=0 align=1
+                                local.set 8
+                                local.get 8
+                                i32.const 63
+                                i32.and
+                                local.set 8
+                                local.get 7
+                                i32.const 6
+                                i32.shl
+                                local.set 7
+                                local.get 7
+                                local.get 8
+                                i32.add
+                                local.set 7
+                                local.get 5
+                                i32.const 1
+                                i32.add
+                                local.set 5
+                                local.get 1
+                                local.get 5
+                                i32.add
+                                i32.load8_u offset=0 align=1
+                                local.set 8
+                                local.get 8
+                                i32.const 63
+                                i32.and
+                                local.set 8
+                                local.get 7
+                                i32.const 6
+                                i32.shl
+                                local.set 7
+                                local.get 7
+                                local.get 8
+                                i32.add
+                                local.set 7
+                                local.get 5
+                                i32.const 1
+                                i32.add
+                                local.set 5
+                              end
                             else
-                              local.get 7
-                              i32.const 7
-                              i32.and
-                              local.set 7
-                              local.get 1
+                              local.get 3
+                              local.set 9
+                              local.get 9
                               local.get 5
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 8
-                              local.get 8
-                              i32.const 63
-                              i32.and
-                              local.set 8
-                              local.get 7
-                              i32.const 6
-                              i32.shl
-                              local.set 7
-                              local.get 7
-                              local.get 8
-                              i32.add
-                              local.set 7
-                              local.get 5
-                              i32.const 1
-                              i32.add
-                              local.set 5
-                              local.get 1
-                              local.get 5
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 8
-                              local.get 8
-                              i32.const 63
-                              i32.and
-                              local.set 8
-                              local.get 7
-                              i32.const 6
-                              i32.shl
-                              local.set 7
-                              local.get 7
-                              local.get 8
-                              i32.add
-                              local.set 7
-                              local.get 5
-                              i32.const 1
-                              i32.add
-                              local.set 5
-                              local.get 1
-                              local.get 5
-                              i32.add
-                              i32.load8_u offset=0 align=1
-                              local.set 8
-                              local.get 8
-                              i32.const 63
-                              i32.and
-                              local.set 8
-                              local.get 7
-                              i32.const 6
-                              i32.shl
-                              local.set 7
-                              local.get 7
-                              local.get 8
-                              i32.add
-                              local.set 7
-                              local.get 5
-                              i32.const 1
-                              i32.add
-                              local.set 5
+                              i32.sub
+                              local.set 9
+                              local.get 9
+                              i32.const 3
+                              i32.lt_u
+                              if
+                                local.get 3
+                                local.set 5
+                              else
+                                local.get 7
+                                i32.const 7
+                                i32.and
+                                local.set 7
+                                local.get 1
+                                local.get 5
+                                i32.add
+                                i32.load8_u offset=0 align=1
+                                local.set 8
+                                local.get 8
+                                i32.const 63
+                                i32.and
+                                local.set 8
+                                local.get 7
+                                i32.const 6
+                                i32.shl
+                                local.set 7
+                                local.get 7
+                                local.get 8
+                                i32.add
+                                local.set 7
+                                local.get 5
+                                i32.const 1
+                                i32.add
+                                local.set 5
+                                local.get 1
+                                local.get 5
+                                i32.add
+                                i32.load8_u offset=0 align=1
+                                local.set 8
+                                local.get 8
+                                i32.const 63
+                                i32.and
+                                local.set 8
+                                local.get 7
+                                i32.const 6
+                                i32.shl
+                                local.set 7
+                                local.get 7
+                                local.get 8
+                                i32.add
+                                local.set 7
+                                local.get 5
+                                i32.const 1
+                                i32.add
+                                local.set 5
+                                local.get 1
+                                local.get 5
+                                i32.add
+                                i32.load8_u offset=0 align=1
+                                local.set 8
+                                local.get 8
+                                i32.const 63
+                                i32.and
+                                local.set 8
+                                local.get 7
+                                i32.const 6
+                                i32.shl
+                                local.set 7
+                                local.get 7
+                                local.get 8
+                                i32.add
+                                local.set 7
+                                local.get 5
+                                i32.const 1
+                                i32.add
+                                local.set 5
+                              end
                             end
                           end
                         end

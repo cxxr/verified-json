@@ -500,11 +500,15 @@ Lvjson_parse_strict_x86_64_23:
     add r9d, 1
     mov r11d, r8d
     movd ebx, xmm4
-    jmp Lvjson_parse_strict_x86_64_27
-.p2align 4
+    cmp r8d, r10d
+    jae Lvjson_parse_strict_x86_64_26
+    mov r10d, r8d
 Lvjson_parse_strict_x86_64_26:
+    jmp Lvjson_parse_strict_x86_64_28
+.p2align 4
+Lvjson_parse_strict_x86_64_27:
     cmp r11d, ebx
-    jae Lvjson_parse_strict_x86_64_28
+    jae Lvjson_parse_strict_x86_64_29
     mov ebp, dword ptr [rdi + 8*r9 + 0]
     mov dword ptr [rdi + 8*r11 + 0], ebp
     mov ebp, dword ptr [rdi + 8*r9 + 4]
@@ -515,29 +519,29 @@ Lvjson_parse_strict_x86_64_26:
     movzx ebp, byte ptr [rsi + rbp]
     and ebp, 31
     cmp ebp, 27
-    jne Lvjson_parse_strict_x86_64_29
+    jne Lvjson_parse_strict_x86_64_30
     mov r9d, dword ptr [rdi + 8*r9 + 4]
-    jmp Lvjson_parse_strict_x86_64_30
-Lvjson_parse_strict_x86_64_29:
-    add r9d, 1
-Lvjson_parse_strict_x86_64_30:
     jmp Lvjson_parse_strict_x86_64_31
-Lvjson_parse_strict_x86_64_28:
+Lvjson_parse_strict_x86_64_30:
+    add r9d, 1
+Lvjson_parse_strict_x86_64_31:
+    jmp Lvjson_parse_strict_x86_64_32
+Lvjson_parse_strict_x86_64_29:
     add r11d, 1
     mov r9d, r10d
-Lvjson_parse_strict_x86_64_31:
-Lvjson_parse_strict_x86_64_27:
+Lvjson_parse_strict_x86_64_32:
+Lvjson_parse_strict_x86_64_28:
     cmp r9d, r10d
-    jb Lvjson_parse_strict_x86_64_26
+    jb Lvjson_parse_strict_x86_64_27
     mov ebp, r11d
     sub ebp, r8d
     add ebp, r11d
     cmp ebx, ebp
-    jae Lvjson_parse_strict_x86_64_32
+    jae Lvjson_parse_strict_x86_64_33
     mov r8d, 0
     mov eax, r8d
-    jmp Lvjson_parse_strict_x86_64_33
-Lvjson_parse_strict_x86_64_32:
+    jmp Lvjson_parse_strict_x86_64_34
+Lvjson_parse_strict_x86_64_33:
     movd xmm7, r8d
     movd xmm9, r11d
     movd xmm10, r11d
@@ -545,20 +549,20 @@ Lvjson_parse_strict_x86_64_32:
     sub edx, r8d
     mov eax, 1
     movd xmm6, eax
-    jmp Lvjson_parse_strict_x86_64_35
+    jmp Lvjson_parse_strict_x86_64_36
 .p2align 4
-Lvjson_parse_strict_x86_64_34:
+Lvjson_parse_strict_x86_64_35:
     movd eax, xmm7
     movd edx, xmm10
-    jmp Lvjson_parse_strict_x86_64_37
+    jmp Lvjson_parse_strict_x86_64_38
 .p2align 4
-Lvjson_parse_strict_x86_64_36:
+Lvjson_parse_strict_x86_64_37:
     movd r8d, xmm6
     add eax, r8d
     cmp edx, eax
-    jae Lvjson_parse_strict_x86_64_38
+    jae Lvjson_parse_strict_x86_64_39
     mov eax, edx
-Lvjson_parse_strict_x86_64_38:
+Lvjson_parse_strict_x86_64_39:
     mov ebp, eax
     movd xmm8, eax
     mov edx, ebp
@@ -566,24 +570,24 @@ Lvjson_parse_strict_x86_64_38:
     add edx, r8d
     movd r8d, xmm10
     cmp r8d, edx
-    jae Lvjson_parse_strict_x86_64_39
+    jae Lvjson_parse_strict_x86_64_40
     mov edx, r8d
-Lvjson_parse_strict_x86_64_39:
+Lvjson_parse_strict_x86_64_40:
     add edx, ebp
     movd eax, xmm7
     movd r8d, xmm8
     add eax, r8d
-    jmp Lvjson_parse_strict_x86_64_41
+    jmp Lvjson_parse_strict_x86_64_42
 .p2align 4
-Lvjson_parse_strict_x86_64_40:
+Lvjson_parse_strict_x86_64_41:
     mov r10d, edx
     sub r10d, ebp
     movd r11d, xmm7
     movd r9d, xmm8
     cmp r11d, ebp
-    jae Lvjson_parse_strict_x86_64_42
-    cmp r9d, r10d
     jae Lvjson_parse_strict_x86_64_43
+    cmp r9d, r10d
+    jae Lvjson_parse_strict_x86_64_44
     mov eax, dword ptr [rdi + 8*r11 + 0]
     add eax, 1
     mov edx, dword ptr [rdi + 8*r11 + 4]
@@ -594,21 +598,30 @@ Lvjson_parse_strict_x86_64_40:
     sub ecx, 1
     mov r9d, 0
     mov r10d, 0
-    jmp Lvjson_parse_strict_x86_64_45
+    jmp Lvjson_parse_strict_x86_64_46
 .p2align 4
-Lvjson_parse_strict_x86_64_44:
+Lvjson_parse_strict_x86_64_45:
     cmp r8d, ecx
-    jae Lvjson_parse_strict_x86_64_46
+    jae Lvjson_parse_strict_x86_64_47
     movzx r9d, byte ptr [rsi + rax]
     add eax, 1
     cmp r9d, 128
-    jae Lvjson_parse_strict_x86_64_47
+    jae Lvjson_parse_strict_x86_64_48
     cmp r9d, 92
-    jne Lvjson_parse_strict_x86_64_48
+    jne Lvjson_parse_strict_x86_64_49
+    cmp eax, edx
+    jae Lvjson_parse_strict_x86_64_50
     movzx r9d, byte ptr [rsi + rax]
     add eax, 1
     cmp r9d, 117
-    jne Lvjson_parse_strict_x86_64_49
+    jne Lvjson_parse_strict_x86_64_51
+    mov ebx, edx
+    sub ebx, eax
+    cmp ebx, 4
+    jae Lvjson_parse_strict_x86_64_52
+    mov eax, edx
+    jmp Lvjson_parse_strict_x86_64_53
+Lvjson_parse_strict_x86_64_52:
     mov r9d, 0
     movzx r11d, byte ptr [rsi + rax]
     add r11d, 3392
@@ -638,7 +651,14 @@ Lvjson_parse_strict_x86_64_44:
     mov ebx, r9d
     sub ebx, r11d
     cmp ebx, 1024
-    jae Lvjson_parse_strict_x86_64_50
+    jae Lvjson_parse_strict_x86_64_54
+    mov r11d, edx
+    sub r11d, eax
+    cmp r11d, 6
+    jae Lvjson_parse_strict_x86_64_55
+    mov eax, edx
+    jmp Lvjson_parse_strict_x86_64_56
+Lvjson_parse_strict_x86_64_55:
     add eax, 2
     mov r9d, 0
     movzx r11d, byte ptr [rsi + rax]
@@ -669,27 +689,40 @@ Lvjson_parse_strict_x86_64_44:
     add r9d, ebx
     mov r11d, 9216
     add r9d, r11d
-Lvjson_parse_strict_x86_64_50:
-    jmp Lvjson_parse_strict_x86_64_51
-Lvjson_parse_strict_x86_64_49:
+Lvjson_parse_strict_x86_64_56:
+Lvjson_parse_strict_x86_64_54:
+Lvjson_parse_strict_x86_64_53:
+    jmp Lvjson_parse_strict_x86_64_57
+Lvjson_parse_strict_x86_64_51:
     add r9d, 3136
     movzx r9d, byte ptr [r12 + r9]
-Lvjson_parse_strict_x86_64_51:
+Lvjson_parse_strict_x86_64_57:
+Lvjson_parse_strict_x86_64_50:
+Lvjson_parse_strict_x86_64_49:
+    jmp Lvjson_parse_strict_x86_64_58
 Lvjson_parse_strict_x86_64_48:
-    jmp Lvjson_parse_strict_x86_64_52
-Lvjson_parse_strict_x86_64_47:
     cmp r9d, 224
-    jae Lvjson_parse_strict_x86_64_53
+    jae Lvjson_parse_strict_x86_64_59
+    cmp eax, edx
+    jae Lvjson_parse_strict_x86_64_60
     and r9d, 31
     movzx r11d, byte ptr [rsi + rax]
     and r11d, 63
     shl r9d, 6
     add r9d, r11d
     add eax, 1
-    jmp Lvjson_parse_strict_x86_64_54
-Lvjson_parse_strict_x86_64_53:
+Lvjson_parse_strict_x86_64_60:
+    jmp Lvjson_parse_strict_x86_64_61
+Lvjson_parse_strict_x86_64_59:
     cmp r9d, 240
-    jae Lvjson_parse_strict_x86_64_55
+    jae Lvjson_parse_strict_x86_64_62
+    mov ebx, edx
+    sub ebx, eax
+    cmp ebx, 2
+    jae Lvjson_parse_strict_x86_64_63
+    mov eax, edx
+    jmp Lvjson_parse_strict_x86_64_64
+Lvjson_parse_strict_x86_64_63:
     and r9d, 15
     movzx r11d, byte ptr [rsi + rax]
     and r11d, 63
@@ -701,8 +734,16 @@ Lvjson_parse_strict_x86_64_53:
     shl r9d, 6
     add r9d, r11d
     add eax, 1
-    jmp Lvjson_parse_strict_x86_64_56
-Lvjson_parse_strict_x86_64_55:
+Lvjson_parse_strict_x86_64_64:
+    jmp Lvjson_parse_strict_x86_64_65
+Lvjson_parse_strict_x86_64_62:
+    mov ebx, edx
+    sub ebx, eax
+    cmp ebx, 3
+    jae Lvjson_parse_strict_x86_64_66
+    mov eax, edx
+    jmp Lvjson_parse_strict_x86_64_67
+Lvjson_parse_strict_x86_64_66:
     and r9d, 7
     movzx r11d, byte ptr [rsi + rax]
     and r11d, 63
@@ -719,19 +760,29 @@ Lvjson_parse_strict_x86_64_55:
     shl r9d, 6
     add r9d, r11d
     add eax, 1
-Lvjson_parse_strict_x86_64_56:
-Lvjson_parse_strict_x86_64_54:
-Lvjson_parse_strict_x86_64_52:
+Lvjson_parse_strict_x86_64_67:
+Lvjson_parse_strict_x86_64_65:
+Lvjson_parse_strict_x86_64_61:
+Lvjson_parse_strict_x86_64_58:
     movzx r10d, byte ptr [rsi + r8]
     add r8d, 1
     cmp r10d, 128
-    jae Lvjson_parse_strict_x86_64_57
+    jae Lvjson_parse_strict_x86_64_68
     cmp r10d, 92
-    jne Lvjson_parse_strict_x86_64_58
+    jne Lvjson_parse_strict_x86_64_69
+    cmp r8d, ecx
+    jae Lvjson_parse_strict_x86_64_70
     movzx r10d, byte ptr [rsi + r8]
     add r8d, 1
     cmp r10d, 117
-    jne Lvjson_parse_strict_x86_64_59
+    jne Lvjson_parse_strict_x86_64_71
+    mov ebx, ecx
+    sub ebx, r8d
+    cmp ebx, 4
+    jae Lvjson_parse_strict_x86_64_72
+    mov r8d, ecx
+    jmp Lvjson_parse_strict_x86_64_73
+Lvjson_parse_strict_x86_64_72:
     mov r10d, 0
     movzx r11d, byte ptr [rsi + r8]
     add r11d, 3392
@@ -761,7 +812,14 @@ Lvjson_parse_strict_x86_64_52:
     mov ebx, r10d
     sub ebx, r11d
     cmp ebx, 1024
-    jae Lvjson_parse_strict_x86_64_60
+    jae Lvjson_parse_strict_x86_64_74
+    mov r11d, ecx
+    sub r11d, r8d
+    cmp r11d, 6
+    jae Lvjson_parse_strict_x86_64_75
+    mov r8d, ecx
+    jmp Lvjson_parse_strict_x86_64_76
+Lvjson_parse_strict_x86_64_75:
     add r8d, 2
     mov r10d, 0
     movzx r11d, byte ptr [rsi + r8]
@@ -792,27 +850,40 @@ Lvjson_parse_strict_x86_64_52:
     add r10d, ebx
     mov r11d, 9216
     add r10d, r11d
-Lvjson_parse_strict_x86_64_60:
-    jmp Lvjson_parse_strict_x86_64_61
-Lvjson_parse_strict_x86_64_59:
+Lvjson_parse_strict_x86_64_76:
+Lvjson_parse_strict_x86_64_74:
+Lvjson_parse_strict_x86_64_73:
+    jmp Lvjson_parse_strict_x86_64_77
+Lvjson_parse_strict_x86_64_71:
     add r10d, 3136
     movzx r10d, byte ptr [r12 + r10]
-Lvjson_parse_strict_x86_64_61:
-Lvjson_parse_strict_x86_64_58:
-    jmp Lvjson_parse_strict_x86_64_62
-Lvjson_parse_strict_x86_64_57:
+Lvjson_parse_strict_x86_64_77:
+Lvjson_parse_strict_x86_64_70:
+Lvjson_parse_strict_x86_64_69:
+    jmp Lvjson_parse_strict_x86_64_78
+Lvjson_parse_strict_x86_64_68:
     cmp r10d, 224
-    jae Lvjson_parse_strict_x86_64_63
+    jae Lvjson_parse_strict_x86_64_79
+    cmp r8d, ecx
+    jae Lvjson_parse_strict_x86_64_80
     and r10d, 31
     movzx r11d, byte ptr [rsi + r8]
     and r11d, 63
     shl r10d, 6
     add r10d, r11d
     add r8d, 1
-    jmp Lvjson_parse_strict_x86_64_64
-Lvjson_parse_strict_x86_64_63:
+Lvjson_parse_strict_x86_64_80:
+    jmp Lvjson_parse_strict_x86_64_81
+Lvjson_parse_strict_x86_64_79:
     cmp r10d, 240
-    jae Lvjson_parse_strict_x86_64_65
+    jae Lvjson_parse_strict_x86_64_82
+    mov ebx, ecx
+    sub ebx, r8d
+    cmp ebx, 2
+    jae Lvjson_parse_strict_x86_64_83
+    mov r8d, ecx
+    jmp Lvjson_parse_strict_x86_64_84
+Lvjson_parse_strict_x86_64_83:
     and r10d, 15
     movzx r11d, byte ptr [rsi + r8]
     and r11d, 63
@@ -824,8 +895,16 @@ Lvjson_parse_strict_x86_64_63:
     shl r10d, 6
     add r10d, r11d
     add r8d, 1
-    jmp Lvjson_parse_strict_x86_64_66
-Lvjson_parse_strict_x86_64_65:
+Lvjson_parse_strict_x86_64_84:
+    jmp Lvjson_parse_strict_x86_64_85
+Lvjson_parse_strict_x86_64_82:
+    mov ebx, ecx
+    sub ebx, r8d
+    cmp ebx, 3
+    jae Lvjson_parse_strict_x86_64_86
+    mov r8d, ecx
+    jmp Lvjson_parse_strict_x86_64_87
+Lvjson_parse_strict_x86_64_86:
     and r10d, 7
     movzx r11d, byte ptr [rsi + r8]
     and r11d, 63
@@ -842,47 +921,48 @@ Lvjson_parse_strict_x86_64_65:
     shl r10d, 6
     add r10d, r11d
     add r8d, 1
-Lvjson_parse_strict_x86_64_66:
-Lvjson_parse_strict_x86_64_64:
-Lvjson_parse_strict_x86_64_62:
+Lvjson_parse_strict_x86_64_87:
+Lvjson_parse_strict_x86_64_85:
+Lvjson_parse_strict_x86_64_81:
+Lvjson_parse_strict_x86_64_78:
     mov r11d, r9d
     sub r11d, r10d
     cmp r11d, 0
-    jne Lvjson_parse_strict_x86_64_67
-    jmp Lvjson_parse_strict_x86_64_68
-Lvjson_parse_strict_x86_64_67:
+    jne Lvjson_parse_strict_x86_64_88
+    jmp Lvjson_parse_strict_x86_64_89
+Lvjson_parse_strict_x86_64_88:
     mov eax, edx
-Lvjson_parse_strict_x86_64_68:
-    jmp Lvjson_parse_strict_x86_64_69
-Lvjson_parse_strict_x86_64_46:
+Lvjson_parse_strict_x86_64_89:
+    jmp Lvjson_parse_strict_x86_64_90
+Lvjson_parse_strict_x86_64_47:
     mov r9d, 1
     mov r10d, 0
     mov eax, edx
-Lvjson_parse_strict_x86_64_69:
-Lvjson_parse_strict_x86_64_45:
+Lvjson_parse_strict_x86_64_90:
+Lvjson_parse_strict_x86_64_46:
     cmp eax, edx
-    jb Lvjson_parse_strict_x86_64_44
+    jb Lvjson_parse_strict_x86_64_45
     mov r11d, r9d
     sub r11d, r10d
     cmp r11d, 0
-    jne Lvjson_parse_strict_x86_64_70
+    jne Lvjson_parse_strict_x86_64_91
     cmp r8d, ecx
-    jae Lvjson_parse_strict_x86_64_71
+    jae Lvjson_parse_strict_x86_64_92
     mov r10d, 1
     mov r9d, 0
-Lvjson_parse_strict_x86_64_71:
-Lvjson_parse_strict_x86_64_70:
+Lvjson_parse_strict_x86_64_92:
+Lvjson_parse_strict_x86_64_91:
     mov r11d, r9d
     sub r11d, r10d
     cmp r11d, 0
-    jne Lvjson_parse_strict_x86_64_72
+    jne Lvjson_parse_strict_x86_64_93
     movd r9d, xmm7
     mov r9d, dword ptr [rdi + 8*r9 + 0]
     movd r10d, xmm8
     mov r10d, dword ptr [rdi + 8*r10 + 0]
-Lvjson_parse_strict_x86_64_72:
+Lvjson_parse_strict_x86_64_93:
     cmp r10d, r9d
-    jae Lvjson_parse_strict_x86_64_73
+    jae Lvjson_parse_strict_x86_64_94
     movd eax, xmm8
     mov edx, dword ptr [rdi + 8*rax + 0]
     mov r8d, dword ptr [rdi + 8*rax + 4]
@@ -893,8 +973,8 @@ Lvjson_parse_strict_x86_64_72:
     movd xmm9, ecx
     add eax, 1
     movd xmm8, eax
-    jmp Lvjson_parse_strict_x86_64_74
-Lvjson_parse_strict_x86_64_73:
+    jmp Lvjson_parse_strict_x86_64_95
+Lvjson_parse_strict_x86_64_94:
     movd eax, xmm7
     mov edx, dword ptr [rdi + 8*rax + 0]
     mov r8d, dword ptr [rdi + 8*rax + 4]
@@ -905,22 +985,22 @@ Lvjson_parse_strict_x86_64_73:
     movd xmm9, ecx
     add eax, 1
     movd xmm7, eax
-Lvjson_parse_strict_x86_64_74:
-    jmp Lvjson_parse_strict_x86_64_75
+Lvjson_parse_strict_x86_64_95:
+    jmp Lvjson_parse_strict_x86_64_96
+Lvjson_parse_strict_x86_64_44:
+    movd eax, xmm7
+    mov edx, dword ptr [rdi + 8*rax + 0]
+    mov r8d, dword ptr [rdi + 8*rax + 4]
+    movd ecx, xmm9
+    mov dword ptr [rdi + 8*rcx + 0], edx
+    mov dword ptr [rdi + 8*rcx + 4], r8d
+    add ecx, 1
+    movd xmm9, ecx
+    add eax, 1
+    movd xmm7, eax
+Lvjson_parse_strict_x86_64_96:
+    jmp Lvjson_parse_strict_x86_64_97
 Lvjson_parse_strict_x86_64_43:
-    movd eax, xmm7
-    mov edx, dword ptr [rdi + 8*rax + 0]
-    mov r8d, dword ptr [rdi + 8*rax + 4]
-    movd ecx, xmm9
-    mov dword ptr [rdi + 8*rcx + 0], edx
-    mov dword ptr [rdi + 8*rcx + 4], r8d
-    add ecx, 1
-    movd xmm9, ecx
-    add eax, 1
-    movd xmm7, eax
-Lvjson_parse_strict_x86_64_75:
-    jmp Lvjson_parse_strict_x86_64_76
-Lvjson_parse_strict_x86_64_42:
     movd eax, xmm8
     mov edx, dword ptr [rdi + 8*rax + 0]
     mov r8d, dword ptr [rdi + 8*rax + 4]
@@ -931,57 +1011,57 @@ Lvjson_parse_strict_x86_64_42:
     movd xmm9, ecx
     add eax, 1
     movd xmm8, eax
-Lvjson_parse_strict_x86_64_76:
+Lvjson_parse_strict_x86_64_97:
     mov edx, ebp
     movd r8d, xmm6
     add edx, r8d
     movd r8d, xmm10
     cmp r8d, edx
-    jae Lvjson_parse_strict_x86_64_77
+    jae Lvjson_parse_strict_x86_64_98
     mov edx, r8d
-Lvjson_parse_strict_x86_64_77:
+Lvjson_parse_strict_x86_64_98:
     add edx, ebp
     movd eax, xmm7
     movd r8d, xmm8
     add eax, r8d
-Lvjson_parse_strict_x86_64_41:
+Lvjson_parse_strict_x86_64_42:
     cmp eax, edx
-    jb Lvjson_parse_strict_x86_64_40
+    jb Lvjson_parse_strict_x86_64_41
     movd eax, xmm8
     movd xmm7, eax
     movd edx, xmm10
-Lvjson_parse_strict_x86_64_37:
+Lvjson_parse_strict_x86_64_38:
     cmp eax, edx
-    jb Lvjson_parse_strict_x86_64_36
+    jb Lvjson_parse_strict_x86_64_37
     movd eax, xmm10
     movd edx, xmm9
     movd xmm10, edx
     movd r8d, xmm3
     cmp edx, eax
-    jae Lvjson_parse_strict_x86_64_78
+    jae Lvjson_parse_strict_x86_64_99
     movd xmm7, r8d
-    jmp Lvjson_parse_strict_x86_64_79
-Lvjson_parse_strict_x86_64_78:
+    jmp Lvjson_parse_strict_x86_64_100
+Lvjson_parse_strict_x86_64_99:
     movd xmm7, eax
     movd xmm9, r8d
-Lvjson_parse_strict_x86_64_79:
+Lvjson_parse_strict_x86_64_100:
     movd eax, xmm6
     add eax, eax
     movd xmm6, eax
     movd edx, xmm10
     movd r8d, xmm7
     sub edx, r8d
-Lvjson_parse_strict_x86_64_35:
+Lvjson_parse_strict_x86_64_36:
     cmp eax, edx
-    jb Lvjson_parse_strict_x86_64_34
+    jb Lvjson_parse_strict_x86_64_35
     movd eax, xmm7
     movd edx, xmm10
     mov ebp, 0
     sub ebp, 1
     add eax, 1
-    jmp Lvjson_parse_strict_x86_64_81
+    jmp Lvjson_parse_strict_x86_64_102
 .p2align 4
-Lvjson_parse_strict_x86_64_80:
+Lvjson_parse_strict_x86_64_101:
     movd xmm8, eax
     mov r9d, eax
     mov r11d, eax
@@ -996,21 +1076,30 @@ Lvjson_parse_strict_x86_64_80:
     sub ecx, 1
     mov r9d, 0
     mov r10d, 0
-    jmp Lvjson_parse_strict_x86_64_83
+    jmp Lvjson_parse_strict_x86_64_104
 .p2align 4
-Lvjson_parse_strict_x86_64_82:
+Lvjson_parse_strict_x86_64_103:
     cmp r8d, ecx
-    jae Lvjson_parse_strict_x86_64_84
+    jae Lvjson_parse_strict_x86_64_105
     movzx r9d, byte ptr [rsi + rax]
     add eax, 1
     cmp r9d, 128
-    jae Lvjson_parse_strict_x86_64_85
+    jae Lvjson_parse_strict_x86_64_106
     cmp r9d, 92
-    jne Lvjson_parse_strict_x86_64_86
+    jne Lvjson_parse_strict_x86_64_107
+    cmp eax, edx
+    jae Lvjson_parse_strict_x86_64_108
     movzx r9d, byte ptr [rsi + rax]
     add eax, 1
     cmp r9d, 117
-    jne Lvjson_parse_strict_x86_64_87
+    jne Lvjson_parse_strict_x86_64_109
+    mov ebx, edx
+    sub ebx, eax
+    cmp ebx, 4
+    jae Lvjson_parse_strict_x86_64_110
+    mov eax, edx
+    jmp Lvjson_parse_strict_x86_64_111
+Lvjson_parse_strict_x86_64_110:
     mov r9d, 0
     movzx r11d, byte ptr [rsi + rax]
     add r11d, 3392
@@ -1040,7 +1129,14 @@ Lvjson_parse_strict_x86_64_82:
     mov ebx, r9d
     sub ebx, r11d
     cmp ebx, 1024
-    jae Lvjson_parse_strict_x86_64_88
+    jae Lvjson_parse_strict_x86_64_112
+    mov r11d, edx
+    sub r11d, eax
+    cmp r11d, 6
+    jae Lvjson_parse_strict_x86_64_113
+    mov eax, edx
+    jmp Lvjson_parse_strict_x86_64_114
+Lvjson_parse_strict_x86_64_113:
     add eax, 2
     mov r9d, 0
     movzx r11d, byte ptr [rsi + rax]
@@ -1071,27 +1167,40 @@ Lvjson_parse_strict_x86_64_82:
     add r9d, ebx
     mov r11d, 9216
     add r9d, r11d
-Lvjson_parse_strict_x86_64_88:
-    jmp Lvjson_parse_strict_x86_64_89
-Lvjson_parse_strict_x86_64_87:
+Lvjson_parse_strict_x86_64_114:
+Lvjson_parse_strict_x86_64_112:
+Lvjson_parse_strict_x86_64_111:
+    jmp Lvjson_parse_strict_x86_64_115
+Lvjson_parse_strict_x86_64_109:
     add r9d, 3136
     movzx r9d, byte ptr [r12 + r9]
-Lvjson_parse_strict_x86_64_89:
-Lvjson_parse_strict_x86_64_86:
-    jmp Lvjson_parse_strict_x86_64_90
-Lvjson_parse_strict_x86_64_85:
+Lvjson_parse_strict_x86_64_115:
+Lvjson_parse_strict_x86_64_108:
+Lvjson_parse_strict_x86_64_107:
+    jmp Lvjson_parse_strict_x86_64_116
+Lvjson_parse_strict_x86_64_106:
     cmp r9d, 224
-    jae Lvjson_parse_strict_x86_64_91
+    jae Lvjson_parse_strict_x86_64_117
+    cmp eax, edx
+    jae Lvjson_parse_strict_x86_64_118
     and r9d, 31
     movzx r11d, byte ptr [rsi + rax]
     and r11d, 63
     shl r9d, 6
     add r9d, r11d
     add eax, 1
-    jmp Lvjson_parse_strict_x86_64_92
-Lvjson_parse_strict_x86_64_91:
+Lvjson_parse_strict_x86_64_118:
+    jmp Lvjson_parse_strict_x86_64_119
+Lvjson_parse_strict_x86_64_117:
     cmp r9d, 240
-    jae Lvjson_parse_strict_x86_64_93
+    jae Lvjson_parse_strict_x86_64_120
+    mov ebx, edx
+    sub ebx, eax
+    cmp ebx, 2
+    jae Lvjson_parse_strict_x86_64_121
+    mov eax, edx
+    jmp Lvjson_parse_strict_x86_64_122
+Lvjson_parse_strict_x86_64_121:
     and r9d, 15
     movzx r11d, byte ptr [rsi + rax]
     and r11d, 63
@@ -1103,8 +1212,16 @@ Lvjson_parse_strict_x86_64_91:
     shl r9d, 6
     add r9d, r11d
     add eax, 1
-    jmp Lvjson_parse_strict_x86_64_94
-Lvjson_parse_strict_x86_64_93:
+Lvjson_parse_strict_x86_64_122:
+    jmp Lvjson_parse_strict_x86_64_123
+Lvjson_parse_strict_x86_64_120:
+    mov ebx, edx
+    sub ebx, eax
+    cmp ebx, 3
+    jae Lvjson_parse_strict_x86_64_124
+    mov eax, edx
+    jmp Lvjson_parse_strict_x86_64_125
+Lvjson_parse_strict_x86_64_124:
     and r9d, 7
     movzx r11d, byte ptr [rsi + rax]
     and r11d, 63
@@ -1121,19 +1238,29 @@ Lvjson_parse_strict_x86_64_93:
     shl r9d, 6
     add r9d, r11d
     add eax, 1
-Lvjson_parse_strict_x86_64_94:
-Lvjson_parse_strict_x86_64_92:
-Lvjson_parse_strict_x86_64_90:
+Lvjson_parse_strict_x86_64_125:
+Lvjson_parse_strict_x86_64_123:
+Lvjson_parse_strict_x86_64_119:
+Lvjson_parse_strict_x86_64_116:
     movzx r10d, byte ptr [rsi + r8]
     add r8d, 1
     cmp r10d, 128
-    jae Lvjson_parse_strict_x86_64_95
+    jae Lvjson_parse_strict_x86_64_126
     cmp r10d, 92
-    jne Lvjson_parse_strict_x86_64_96
+    jne Lvjson_parse_strict_x86_64_127
+    cmp r8d, ecx
+    jae Lvjson_parse_strict_x86_64_128
     movzx r10d, byte ptr [rsi + r8]
     add r8d, 1
     cmp r10d, 117
-    jne Lvjson_parse_strict_x86_64_97
+    jne Lvjson_parse_strict_x86_64_129
+    mov ebx, ecx
+    sub ebx, r8d
+    cmp ebx, 4
+    jae Lvjson_parse_strict_x86_64_130
+    mov r8d, ecx
+    jmp Lvjson_parse_strict_x86_64_131
+Lvjson_parse_strict_x86_64_130:
     mov r10d, 0
     movzx r11d, byte ptr [rsi + r8]
     add r11d, 3392
@@ -1163,7 +1290,14 @@ Lvjson_parse_strict_x86_64_90:
     mov ebx, r10d
     sub ebx, r11d
     cmp ebx, 1024
-    jae Lvjson_parse_strict_x86_64_98
+    jae Lvjson_parse_strict_x86_64_132
+    mov r11d, ecx
+    sub r11d, r8d
+    cmp r11d, 6
+    jae Lvjson_parse_strict_x86_64_133
+    mov r8d, ecx
+    jmp Lvjson_parse_strict_x86_64_134
+Lvjson_parse_strict_x86_64_133:
     add r8d, 2
     mov r10d, 0
     movzx r11d, byte ptr [rsi + r8]
@@ -1194,27 +1328,40 @@ Lvjson_parse_strict_x86_64_90:
     add r10d, ebx
     mov r11d, 9216
     add r10d, r11d
-Lvjson_parse_strict_x86_64_98:
-    jmp Lvjson_parse_strict_x86_64_99
-Lvjson_parse_strict_x86_64_97:
+Lvjson_parse_strict_x86_64_134:
+Lvjson_parse_strict_x86_64_132:
+Lvjson_parse_strict_x86_64_131:
+    jmp Lvjson_parse_strict_x86_64_135
+Lvjson_parse_strict_x86_64_129:
     add r10d, 3136
     movzx r10d, byte ptr [r12 + r10]
-Lvjson_parse_strict_x86_64_99:
-Lvjson_parse_strict_x86_64_96:
-    jmp Lvjson_parse_strict_x86_64_100
-Lvjson_parse_strict_x86_64_95:
+Lvjson_parse_strict_x86_64_135:
+Lvjson_parse_strict_x86_64_128:
+Lvjson_parse_strict_x86_64_127:
+    jmp Lvjson_parse_strict_x86_64_136
+Lvjson_parse_strict_x86_64_126:
     cmp r10d, 224
-    jae Lvjson_parse_strict_x86_64_101
+    jae Lvjson_parse_strict_x86_64_137
+    cmp r8d, ecx
+    jae Lvjson_parse_strict_x86_64_138
     and r10d, 31
     movzx r11d, byte ptr [rsi + r8]
     and r11d, 63
     shl r10d, 6
     add r10d, r11d
     add r8d, 1
-    jmp Lvjson_parse_strict_x86_64_102
-Lvjson_parse_strict_x86_64_101:
+Lvjson_parse_strict_x86_64_138:
+    jmp Lvjson_parse_strict_x86_64_139
+Lvjson_parse_strict_x86_64_137:
     cmp r10d, 240
-    jae Lvjson_parse_strict_x86_64_103
+    jae Lvjson_parse_strict_x86_64_140
+    mov ebx, ecx
+    sub ebx, r8d
+    cmp ebx, 2
+    jae Lvjson_parse_strict_x86_64_141
+    mov r8d, ecx
+    jmp Lvjson_parse_strict_x86_64_142
+Lvjson_parse_strict_x86_64_141:
     and r10d, 15
     movzx r11d, byte ptr [rsi + r8]
     and r11d, 63
@@ -1226,8 +1373,16 @@ Lvjson_parse_strict_x86_64_101:
     shl r10d, 6
     add r10d, r11d
     add r8d, 1
-    jmp Lvjson_parse_strict_x86_64_104
-Lvjson_parse_strict_x86_64_103:
+Lvjson_parse_strict_x86_64_142:
+    jmp Lvjson_parse_strict_x86_64_143
+Lvjson_parse_strict_x86_64_140:
+    mov ebx, ecx
+    sub ebx, r8d
+    cmp ebx, 3
+    jae Lvjson_parse_strict_x86_64_144
+    mov r8d, ecx
+    jmp Lvjson_parse_strict_x86_64_145
+Lvjson_parse_strict_x86_64_144:
     and r10d, 7
     movzx r11d, byte ptr [rsi + r8]
     and r11d, 63
@@ -1244,84 +1399,85 @@ Lvjson_parse_strict_x86_64_103:
     shl r10d, 6
     add r10d, r11d
     add r8d, 1
-Lvjson_parse_strict_x86_64_104:
-Lvjson_parse_strict_x86_64_102:
-Lvjson_parse_strict_x86_64_100:
+Lvjson_parse_strict_x86_64_145:
+Lvjson_parse_strict_x86_64_143:
+Lvjson_parse_strict_x86_64_139:
+Lvjson_parse_strict_x86_64_136:
     mov r11d, r9d
     sub r11d, r10d
     cmp r11d, 0
-    jne Lvjson_parse_strict_x86_64_105
-    jmp Lvjson_parse_strict_x86_64_106
-Lvjson_parse_strict_x86_64_105:
+    jne Lvjson_parse_strict_x86_64_146
+    jmp Lvjson_parse_strict_x86_64_147
+Lvjson_parse_strict_x86_64_146:
     mov eax, edx
-Lvjson_parse_strict_x86_64_106:
-    jmp Lvjson_parse_strict_x86_64_107
-Lvjson_parse_strict_x86_64_84:
+Lvjson_parse_strict_x86_64_147:
+    jmp Lvjson_parse_strict_x86_64_148
+Lvjson_parse_strict_x86_64_105:
     mov r9d, 1
     mov r10d, 0
     mov eax, edx
-Lvjson_parse_strict_x86_64_107:
-Lvjson_parse_strict_x86_64_83:
+Lvjson_parse_strict_x86_64_148:
+Lvjson_parse_strict_x86_64_104:
     cmp eax, edx
-    jb Lvjson_parse_strict_x86_64_82
+    jb Lvjson_parse_strict_x86_64_103
     mov r11d, r9d
     sub r11d, r10d
     cmp r11d, 0
-    jne Lvjson_parse_strict_x86_64_108
+    jne Lvjson_parse_strict_x86_64_149
     cmp r8d, ecx
-    jae Lvjson_parse_strict_x86_64_109
+    jae Lvjson_parse_strict_x86_64_150
     mov r10d, 1
     mov r9d, 0
-Lvjson_parse_strict_x86_64_109:
-Lvjson_parse_strict_x86_64_108:
+Lvjson_parse_strict_x86_64_150:
+Lvjson_parse_strict_x86_64_149:
     mov r11d, r9d
     sub r11d, r10d
     cmp r11d, 0
-    jne Lvjson_parse_strict_x86_64_110
+    jne Lvjson_parse_strict_x86_64_151
     movd eax, xmm8
     mov eax, dword ptr [rdi + 8*rax + 0]
     cmp eax, ebp
-    jae Lvjson_parse_strict_x86_64_111
+    jae Lvjson_parse_strict_x86_64_152
     mov ebp, eax
-Lvjson_parse_strict_x86_64_111:
-Lvjson_parse_strict_x86_64_110:
+Lvjson_parse_strict_x86_64_152:
+Lvjson_parse_strict_x86_64_151:
     movd eax, xmm8
     add eax, 1
     movd edx, xmm10
-Lvjson_parse_strict_x86_64_81:
+Lvjson_parse_strict_x86_64_102:
     cmp eax, edx
-    jb Lvjson_parse_strict_x86_64_80
+    jb Lvjson_parse_strict_x86_64_101
     add ebp, 1
     cmp ebp, 0
-    jne Lvjson_parse_strict_x86_64_112
+    jne Lvjson_parse_strict_x86_64_153
     movd eax, xmm5
     add eax, 1
     movd r8d, xmm3
-    jmp Lvjson_parse_strict_x86_64_113
-Lvjson_parse_strict_x86_64_112:
+    jmp Lvjson_parse_strict_x86_64_154
+Lvjson_parse_strict_x86_64_153:
     mov r8d, 0
     sub r8d, ebp
     mov eax, r8d
-Lvjson_parse_strict_x86_64_113:
-Lvjson_parse_strict_x86_64_33:
-    jmp Lvjson_parse_strict_x86_64_114
+Lvjson_parse_strict_x86_64_154:
+Lvjson_parse_strict_x86_64_34:
+    jmp Lvjson_parse_strict_x86_64_155
 Lvjson_parse_strict_x86_64_25:
     add eax, 1
-Lvjson_parse_strict_x86_64_114:
+Lvjson_parse_strict_x86_64_155:
 Lvjson_parse_strict_x86_64_24:
     cmp eax, r8d
     jb Lvjson_parse_strict_x86_64_23
-    jmp Lvjson_parse_strict_x86_64_115
+    jmp Lvjson_parse_strict_x86_64_156
 Lvjson_parse_strict_x86_64_22:
     cmp r9d, 50
-    jne Lvjson_parse_strict_x86_64_116
+    jne Lvjson_parse_strict_x86_64_157
     mov r8d, 0
     sub r8d, eax
-    jmp Lvjson_parse_strict_x86_64_117
-Lvjson_parse_strict_x86_64_116:
+    jmp Lvjson_parse_strict_x86_64_158
+Lvjson_parse_strict_x86_64_157:
     mov r8d, 0
-Lvjson_parse_strict_x86_64_117:
-Lvjson_parse_strict_x86_64_115:
+Lvjson_parse_strict_x86_64_158:
+Lvjson_parse_strict_x86_64_156:
     mov eax, r8d
     movq rbx, xmm0
     movq rbp, xmm1

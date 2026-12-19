@@ -748,15 +748,22 @@ Lvjson_parse_strict_i686_23:
     mov dword ptr [esp + 40], edx
     mov edx, dword ptr [esp + 48]
     mov eax, edx
+    mov edx, dword ptr [esp + 24]
+    mov edi, dword ptr [esp + 36]
+    cmp edx, edi
+    jae Lvjson_parse_strict_i686_26
+    mov edx, dword ptr [esp + 24]
+    mov dword ptr [esp + 36], edx
+Lvjson_parse_strict_i686_26:
     mov edx, dword ptr [esp + 32]
     mov edi, dword ptr [esp + 36]
-    jmp Lvjson_parse_strict_i686_27
+    jmp Lvjson_parse_strict_i686_28
 .p2align 4
-Lvjson_parse_strict_i686_26:
+Lvjson_parse_strict_i686_27:
     mov edx, dword ptr [esp + 40]
     mov edi, eax
     cmp edx, edi
-    jae Lvjson_parse_strict_i686_28
+    jae Lvjson_parse_strict_i686_29
     mov edx, dword ptr [esp + 32]
     mov edi, dword ptr [esp + 16]
     lea edi, [edi + 8*edx]
@@ -796,31 +803,31 @@ Lvjson_parse_strict_i686_26:
     mov ebp, edx
     mov edx, ebp
     cmp edx, 27
-    jne Lvjson_parse_strict_i686_29
+    jne Lvjson_parse_strict_i686_30
     mov edx, dword ptr [esp + 32]
     mov edi, dword ptr [esp + 16]
     lea edi, [edi + 8*edx]
     mov edx, dword ptr [edi + 4]
     mov dword ptr [esp + 32], edx
-    jmp Lvjson_parse_strict_i686_30
-Lvjson_parse_strict_i686_29:
+    jmp Lvjson_parse_strict_i686_31
+Lvjson_parse_strict_i686_30:
     mov edx, dword ptr [esp + 32]
     add edx, 1
     mov dword ptr [esp + 32], edx
-Lvjson_parse_strict_i686_30:
-    jmp Lvjson_parse_strict_i686_31
-Lvjson_parse_strict_i686_28:
+Lvjson_parse_strict_i686_31:
+    jmp Lvjson_parse_strict_i686_32
+Lvjson_parse_strict_i686_29:
     mov edx, dword ptr [esp + 40]
     add edx, 1
     mov dword ptr [esp + 40], edx
     mov edx, dword ptr [esp + 36]
     mov dword ptr [esp + 32], edx
-Lvjson_parse_strict_i686_31:
+Lvjson_parse_strict_i686_32:
     mov edx, dword ptr [esp + 32]
     mov edi, dword ptr [esp + 36]
-Lvjson_parse_strict_i686_27:
+Lvjson_parse_strict_i686_28:
     cmp edx, edi
-    jb Lvjson_parse_strict_i686_26
+    jb Lvjson_parse_strict_i686_27
     mov edx, dword ptr [esp + 40]
     mov ebp, edx
     mov edx, ebp
@@ -834,13 +841,13 @@ Lvjson_parse_strict_i686_27:
     mov edx, eax
     mov edi, ebp
     cmp edx, edi
-    jae Lvjson_parse_strict_i686_32
+    jae Lvjson_parse_strict_i686_33
     mov edx, 0
     mov dword ptr [esp + 24], edx
     mov edx, dword ptr [esp + 24]
     mov ecx, edx
-    jmp Lvjson_parse_strict_i686_33
-Lvjson_parse_strict_i686_32:
+    jmp Lvjson_parse_strict_i686_34
+Lvjson_parse_strict_i686_33:
     mov edx, dword ptr [esp + 24]
     mov dword ptr [esp + 60], edx
     mov edx, dword ptr [esp + 40]
@@ -859,18 +866,18 @@ Lvjson_parse_strict_i686_32:
     mov dword ptr [esp + 56], edx
     mov edx, ecx
     mov edi, dword ptr [esp + 20]
-    jmp Lvjson_parse_strict_i686_35
+    jmp Lvjson_parse_strict_i686_36
 .p2align 4
-Lvjson_parse_strict_i686_34:
+Lvjson_parse_strict_i686_35:
     mov edx, dword ptr [esp + 60]
     mov ecx, edx
     mov edx, dword ptr [esp + 72]
     mov dword ptr [esp + 20], edx
     mov edx, ecx
     mov edi, dword ptr [esp + 20]
-    jmp Lvjson_parse_strict_i686_37
+    jmp Lvjson_parse_strict_i686_38
 .p2align 4
-Lvjson_parse_strict_i686_36:
+Lvjson_parse_strict_i686_37:
     mov edx, dword ptr [esp + 56]
     mov dword ptr [esp + 24], edx
     mov edx, ecx
@@ -880,10 +887,10 @@ Lvjson_parse_strict_i686_36:
     mov edx, dword ptr [esp + 20]
     mov edi, ecx
     cmp edx, edi
-    jae Lvjson_parse_strict_i686_38
+    jae Lvjson_parse_strict_i686_39
     mov edx, dword ptr [esp + 20]
     mov ecx, edx
-Lvjson_parse_strict_i686_38:
+Lvjson_parse_strict_i686_39:
     mov edx, ecx
     mov ebp, edx
     mov edx, ecx
@@ -901,10 +908,10 @@ Lvjson_parse_strict_i686_38:
     mov edx, dword ptr [esp + 24]
     mov edi, dword ptr [esp + 20]
     cmp edx, edi
-    jae Lvjson_parse_strict_i686_39
+    jae Lvjson_parse_strict_i686_40
     mov edx, dword ptr [esp + 24]
     mov dword ptr [esp + 20], edx
-Lvjson_parse_strict_i686_39:
+Lvjson_parse_strict_i686_40:
     mov edx, dword ptr [esp + 20]
     mov edi, ebp
     add edx, edi
@@ -919,9 +926,9 @@ Lvjson_parse_strict_i686_39:
     mov ecx, edx
     mov edx, ecx
     mov edi, dword ptr [esp + 20]
-    jmp Lvjson_parse_strict_i686_41
+    jmp Lvjson_parse_strict_i686_42
 .p2align 4
-Lvjson_parse_strict_i686_40:
+Lvjson_parse_strict_i686_41:
     mov edx, dword ptr [esp + 20]
     mov dword ptr [esp + 36], edx
     mov edx, dword ptr [esp + 36]
@@ -935,11 +942,11 @@ Lvjson_parse_strict_i686_40:
     mov edx, dword ptr [esp + 40]
     mov edi, ebp
     cmp edx, edi
-    jae Lvjson_parse_strict_i686_42
+    jae Lvjson_parse_strict_i686_43
     mov edx, dword ptr [esp + 32]
     mov edi, dword ptr [esp + 36]
     cmp edx, edi
-    jae Lvjson_parse_strict_i686_43
+    jae Lvjson_parse_strict_i686_44
     mov edx, dword ptr [esp + 40]
     mov edi, dword ptr [esp + 16]
     lea edi, [edi + 8*edx]
@@ -978,13 +985,13 @@ Lvjson_parse_strict_i686_40:
     mov dword ptr [esp + 36], edx
     mov edx, ecx
     mov edi, dword ptr [esp + 20]
-    jmp Lvjson_parse_strict_i686_45
+    jmp Lvjson_parse_strict_i686_46
 .p2align 4
-Lvjson_parse_strict_i686_44:
+Lvjson_parse_strict_i686_45:
     mov edx, dword ptr [esp + 24]
     mov edi, dword ptr [esp + 28]
     cmp edx, edi
-    jae Lvjson_parse_strict_i686_46
+    jae Lvjson_parse_strict_i686_47
     mov edi, ecx
     movzx edx, byte ptr [esi + edi]
     mov dword ptr [esp + 32], edx
@@ -993,10 +1000,14 @@ Lvjson_parse_strict_i686_44:
     mov ecx, edx
     mov edx, dword ptr [esp + 32]
     cmp edx, 128
-    jae Lvjson_parse_strict_i686_47
+    jae Lvjson_parse_strict_i686_48
     mov edx, dword ptr [esp + 32]
     cmp edx, 92
-    jne Lvjson_parse_strict_i686_48
+    jne Lvjson_parse_strict_i686_49
+    mov edx, ecx
+    mov edi, dword ptr [esp + 20]
+    cmp edx, edi
+    jae Lvjson_parse_strict_i686_50
     mov edi, ecx
     movzx edx, byte ptr [esi + edi]
     mov dword ptr [esp + 32], edx
@@ -1005,7 +1016,20 @@ Lvjson_parse_strict_i686_44:
     mov ecx, edx
     mov edx, dword ptr [esp + 32]
     cmp edx, 117
-    jne Lvjson_parse_strict_i686_49
+    jne Lvjson_parse_strict_i686_51
+    mov edx, dword ptr [esp + 20]
+    mov eax, edx
+    mov edx, eax
+    mov edi, ecx
+    sub edx, edi
+    mov eax, edx
+    mov edx, eax
+    cmp edx, 4
+    jae Lvjson_parse_strict_i686_52
+    mov edx, dword ptr [esp + 20]
+    mov ecx, edx
+    jmp Lvjson_parse_strict_i686_53
+Lvjson_parse_strict_i686_52:
     mov edx, 0
     mov dword ptr [esp + 32], edx
     mov edi, ecx
@@ -1094,178 +1118,226 @@ Lvjson_parse_strict_i686_44:
     mov eax, edx
     mov edx, eax
     cmp edx, 1024
-    jae Lvjson_parse_strict_i686_50
-    mov edx, ecx
-    add edx, 2
-    mov ecx, edx
-    mov edx, 0
-    mov dword ptr [esp + 32], edx
-    mov edi, ecx
-    movzx edx, byte ptr [esi + edi]
+    jae Lvjson_parse_strict_i686_54
+    mov edx, dword ptr [esp + 20]
     mov dword ptr [esp + 40], edx
     mov edx, dword ptr [esp + 40]
-    add edx, 3392
-    mov dword ptr [esp + 40], edx
-    mov edi, dword ptr [esp + 40]
-    movzx edx, byte ptr [ebx + edi]
-    mov dword ptr [esp + 40], edx
-    mov edx, dword ptr [esp + 32]
-    shl edx, 4
-    mov dword ptr [esp + 32], edx
-    mov edx, dword ptr [esp + 32]
-    mov edi, dword ptr [esp + 40]
-    add edx, edi
-    mov dword ptr [esp + 32], edx
-    mov edx, ecx
-    add edx, 1
-    mov ecx, edx
     mov edi, ecx
-    movzx edx, byte ptr [esi + edi]
+    sub edx, edi
     mov dword ptr [esp + 40], edx
     mov edx, dword ptr [esp + 40]
-    add edx, 3392
-    mov dword ptr [esp + 40], edx
-    mov edi, dword ptr [esp + 40]
-    movzx edx, byte ptr [ebx + edi]
-    mov dword ptr [esp + 40], edx
-    mov edx, dword ptr [esp + 32]
-    shl edx, 4
-    mov dword ptr [esp + 32], edx
-    mov edx, dword ptr [esp + 32]
-    mov edi, dword ptr [esp + 40]
-    add edx, edi
-    mov dword ptr [esp + 32], edx
-    mov edx, ecx
-    add edx, 1
-    mov ecx, edx
-    mov edi, ecx
-    movzx edx, byte ptr [esi + edi]
-    mov dword ptr [esp + 40], edx
-    mov edx, dword ptr [esp + 40]
-    add edx, 3392
-    mov dword ptr [esp + 40], edx
-    mov edi, dword ptr [esp + 40]
-    movzx edx, byte ptr [ebx + edi]
-    mov dword ptr [esp + 40], edx
-    mov edx, dword ptr [esp + 32]
-    shl edx, 4
-    mov dword ptr [esp + 32], edx
-    mov edx, dword ptr [esp + 32]
-    mov edi, dword ptr [esp + 40]
-    add edx, edi
-    mov dword ptr [esp + 32], edx
-    mov edx, ecx
-    add edx, 1
-    mov ecx, edx
-    mov edi, ecx
-    movzx edx, byte ptr [esi + edi]
-    mov dword ptr [esp + 40], edx
-    mov edx, dword ptr [esp + 40]
-    add edx, 3392
-    mov dword ptr [esp + 40], edx
-    mov edi, dword ptr [esp + 40]
-    movzx edx, byte ptr [ebx + edi]
-    mov dword ptr [esp + 40], edx
-    mov edx, dword ptr [esp + 32]
-    shl edx, 4
-    mov dword ptr [esp + 32], edx
-    mov edx, dword ptr [esp + 32]
-    mov edi, dword ptr [esp + 40]
-    add edx, edi
-    mov dword ptr [esp + 32], edx
-    mov edx, ecx
-    add edx, 1
-    mov ecx, edx
-    mov edx, eax
-    shl edx, 10
-    mov eax, edx
-    mov edx, dword ptr [esp + 32]
-    mov edi, eax
-    add edx, edi
-    mov dword ptr [esp + 32], edx
-    mov edx, 9216
-    mov dword ptr [esp + 40], edx
-    mov edx, dword ptr [esp + 32]
-    mov edi, dword ptr [esp + 40]
-    add edx, edi
-    mov dword ptr [esp + 32], edx
-Lvjson_parse_strict_i686_50:
-    jmp Lvjson_parse_strict_i686_51
-Lvjson_parse_strict_i686_49:
-    mov edx, dword ptr [esp + 32]
-    add edx, 3136
-    mov dword ptr [esp + 32], edx
-    mov edi, dword ptr [esp + 32]
-    movzx edx, byte ptr [ebx + edi]
-    mov dword ptr [esp + 32], edx
-Lvjson_parse_strict_i686_51:
-Lvjson_parse_strict_i686_48:
-    jmp Lvjson_parse_strict_i686_52
-Lvjson_parse_strict_i686_47:
-    mov edx, dword ptr [esp + 32]
-    cmp edx, 224
-    jae Lvjson_parse_strict_i686_53
-    mov edx, dword ptr [esp + 32]
-    and edx, 31
-    mov dword ptr [esp + 32], edx
-    mov edi, ecx
-    movzx edx, byte ptr [esi + edi]
-    mov dword ptr [esp + 40], edx
-    mov edx, dword ptr [esp + 40]
-    and edx, 63
-    mov dword ptr [esp + 40], edx
-    mov edx, dword ptr [esp + 32]
-    shl edx, 6
-    mov dword ptr [esp + 32], edx
-    mov edx, dword ptr [esp + 32]
-    mov edi, dword ptr [esp + 40]
-    add edx, edi
-    mov dword ptr [esp + 32], edx
-    mov edx, ecx
-    add edx, 1
-    mov ecx, edx
-    jmp Lvjson_parse_strict_i686_54
-Lvjson_parse_strict_i686_53:
-    mov edx, dword ptr [esp + 32]
-    cmp edx, 240
+    cmp edx, 6
     jae Lvjson_parse_strict_i686_55
-    mov edx, dword ptr [esp + 32]
-    and edx, 15
-    mov dword ptr [esp + 32], edx
-    mov edi, ecx
-    movzx edx, byte ptr [esi + edi]
-    mov dword ptr [esp + 40], edx
-    mov edx, dword ptr [esp + 40]
-    and edx, 63
-    mov dword ptr [esp + 40], edx
-    mov edx, dword ptr [esp + 32]
-    shl edx, 6
-    mov dword ptr [esp + 32], edx
-    mov edx, dword ptr [esp + 32]
-    mov edi, dword ptr [esp + 40]
-    add edx, edi
-    mov dword ptr [esp + 32], edx
-    mov edx, ecx
-    add edx, 1
-    mov ecx, edx
-    mov edi, ecx
-    movzx edx, byte ptr [esi + edi]
-    mov dword ptr [esp + 40], edx
-    mov edx, dword ptr [esp + 40]
-    and edx, 63
-    mov dword ptr [esp + 40], edx
-    mov edx, dword ptr [esp + 32]
-    shl edx, 6
-    mov dword ptr [esp + 32], edx
-    mov edx, dword ptr [esp + 32]
-    mov edi, dword ptr [esp + 40]
-    add edx, edi
-    mov dword ptr [esp + 32], edx
-    mov edx, ecx
-    add edx, 1
+    mov edx, dword ptr [esp + 20]
     mov ecx, edx
     jmp Lvjson_parse_strict_i686_56
 Lvjson_parse_strict_i686_55:
+    mov edx, ecx
+    add edx, 2
+    mov ecx, edx
+    mov edx, 0
+    mov dword ptr [esp + 32], edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 4
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 4
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 4
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    add edx, 3392
+    mov dword ptr [esp + 40], edx
+    mov edi, dword ptr [esp + 40]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 4
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edx, eax
+    shl edx, 10
+    mov eax, edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, eax
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, 9216
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+Lvjson_parse_strict_i686_56:
+Lvjson_parse_strict_i686_54:
+Lvjson_parse_strict_i686_53:
+    jmp Lvjson_parse_strict_i686_57
+Lvjson_parse_strict_i686_51:
+    mov edx, dword ptr [esp + 32]
+    add edx, 3136
+    mov dword ptr [esp + 32], edx
+    mov edi, dword ptr [esp + 32]
+    movzx edx, byte ptr [ebx + edi]
+    mov dword ptr [esp + 32], edx
+Lvjson_parse_strict_i686_57:
+Lvjson_parse_strict_i686_50:
+Lvjson_parse_strict_i686_49:
+    jmp Lvjson_parse_strict_i686_58
+Lvjson_parse_strict_i686_48:
+    mov edx, dword ptr [esp + 32]
+    cmp edx, 224
+    jae Lvjson_parse_strict_i686_59
+    mov edx, ecx
+    mov edi, dword ptr [esp + 20]
+    cmp edx, edi
+    jae Lvjson_parse_strict_i686_60
+    mov edx, dword ptr [esp + 32]
+    and edx, 31
+    mov dword ptr [esp + 32], edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 6
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+Lvjson_parse_strict_i686_60:
+    jmp Lvjson_parse_strict_i686_61
+Lvjson_parse_strict_i686_59:
+    mov edx, dword ptr [esp + 32]
+    cmp edx, 240
+    jae Lvjson_parse_strict_i686_62
+    mov edx, dword ptr [esp + 20]
+    mov eax, edx
+    mov edx, eax
+    mov edi, ecx
+    sub edx, edi
+    mov eax, edx
+    mov edx, eax
+    cmp edx, 2
+    jae Lvjson_parse_strict_i686_63
+    mov edx, dword ptr [esp + 20]
+    mov ecx, edx
+    jmp Lvjson_parse_strict_i686_64
+Lvjson_parse_strict_i686_63:
+    mov edx, dword ptr [esp + 32]
+    and edx, 15
+    mov dword ptr [esp + 32], edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 6
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edi, ecx
+    movzx edx, byte ptr [esi + edi]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    and edx, 63
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 32]
+    shl edx, 6
+    mov dword ptr [esp + 32], edx
+    mov edx, dword ptr [esp + 32]
+    mov edi, dword ptr [esp + 40]
+    add edx, edi
+    mov dword ptr [esp + 32], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+Lvjson_parse_strict_i686_64:
+    jmp Lvjson_parse_strict_i686_65
+Lvjson_parse_strict_i686_62:
+    mov edx, dword ptr [esp + 20]
+    mov eax, edx
+    mov edx, eax
+    mov edi, ecx
+    sub edx, edi
+    mov eax, edx
+    mov edx, eax
+    cmp edx, 3
+    jae Lvjson_parse_strict_i686_66
+    mov edx, dword ptr [esp + 20]
+    mov ecx, edx
+    jmp Lvjson_parse_strict_i686_67
+Lvjson_parse_strict_i686_66:
     mov edx, dword ptr [esp + 32]
     and edx, 7
     mov dword ptr [esp + 32], edx
@@ -1317,9 +1389,10 @@ Lvjson_parse_strict_i686_55:
     mov edx, ecx
     add edx, 1
     mov ecx, edx
-Lvjson_parse_strict_i686_56:
-Lvjson_parse_strict_i686_54:
-Lvjson_parse_strict_i686_52:
+Lvjson_parse_strict_i686_67:
+Lvjson_parse_strict_i686_65:
+Lvjson_parse_strict_i686_61:
+Lvjson_parse_strict_i686_58:
     mov edi, dword ptr [esp + 24]
     movzx edx, byte ptr [esi + edi]
     mov dword ptr [esp + 36], edx
@@ -1328,10 +1401,14 @@ Lvjson_parse_strict_i686_52:
     mov dword ptr [esp + 24], edx
     mov edx, dword ptr [esp + 36]
     cmp edx, 128
-    jae Lvjson_parse_strict_i686_57
+    jae Lvjson_parse_strict_i686_68
     mov edx, dword ptr [esp + 36]
     cmp edx, 92
-    jne Lvjson_parse_strict_i686_58
+    jne Lvjson_parse_strict_i686_69
+    mov edx, dword ptr [esp + 24]
+    mov edi, dword ptr [esp + 28]
+    cmp edx, edi
+    jae Lvjson_parse_strict_i686_70
     mov edi, dword ptr [esp + 24]
     movzx edx, byte ptr [esi + edi]
     mov dword ptr [esp + 36], edx
@@ -1340,7 +1417,20 @@ Lvjson_parse_strict_i686_52:
     mov dword ptr [esp + 24], edx
     mov edx, dword ptr [esp + 36]
     cmp edx, 117
-    jne Lvjson_parse_strict_i686_59
+    jne Lvjson_parse_strict_i686_71
+    mov edx, dword ptr [esp + 28]
+    mov eax, edx
+    mov edx, eax
+    mov edi, dword ptr [esp + 24]
+    sub edx, edi
+    mov eax, edx
+    mov edx, eax
+    cmp edx, 4
+    jae Lvjson_parse_strict_i686_72
+    mov edx, dword ptr [esp + 28]
+    mov dword ptr [esp + 24], edx
+    jmp Lvjson_parse_strict_i686_73
+Lvjson_parse_strict_i686_72:
     mov edx, 0
     mov dword ptr [esp + 36], edx
     mov edi, dword ptr [esp + 24]
@@ -1429,7 +1519,20 @@ Lvjson_parse_strict_i686_52:
     mov eax, edx
     mov edx, eax
     cmp edx, 1024
-    jae Lvjson_parse_strict_i686_60
+    jae Lvjson_parse_strict_i686_74
+    mov edx, dword ptr [esp + 28]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    mov edi, dword ptr [esp + 24]
+    sub edx, edi
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    cmp edx, 6
+    jae Lvjson_parse_strict_i686_75
+    mov edx, dword ptr [esp + 28]
+    mov dword ptr [esp + 24], edx
+    jmp Lvjson_parse_strict_i686_76
+Lvjson_parse_strict_i686_75:
     mov edx, dword ptr [esp + 24]
     add edx, 2
     mov dword ptr [esp + 24], edx
@@ -1524,22 +1627,29 @@ Lvjson_parse_strict_i686_52:
     mov edi, dword ptr [esp + 40]
     add edx, edi
     mov dword ptr [esp + 36], edx
-Lvjson_parse_strict_i686_60:
-    jmp Lvjson_parse_strict_i686_61
-Lvjson_parse_strict_i686_59:
+Lvjson_parse_strict_i686_76:
+Lvjson_parse_strict_i686_74:
+Lvjson_parse_strict_i686_73:
+    jmp Lvjson_parse_strict_i686_77
+Lvjson_parse_strict_i686_71:
     mov edx, dword ptr [esp + 36]
     add edx, 3136
     mov dword ptr [esp + 36], edx
     mov edi, dword ptr [esp + 36]
     movzx edx, byte ptr [ebx + edi]
     mov dword ptr [esp + 36], edx
-Lvjson_parse_strict_i686_61:
-Lvjson_parse_strict_i686_58:
-    jmp Lvjson_parse_strict_i686_62
-Lvjson_parse_strict_i686_57:
+Lvjson_parse_strict_i686_77:
+Lvjson_parse_strict_i686_70:
+Lvjson_parse_strict_i686_69:
+    jmp Lvjson_parse_strict_i686_78
+Lvjson_parse_strict_i686_68:
     mov edx, dword ptr [esp + 36]
     cmp edx, 224
-    jae Lvjson_parse_strict_i686_63
+    jae Lvjson_parse_strict_i686_79
+    mov edx, dword ptr [esp + 24]
+    mov edi, dword ptr [esp + 28]
+    cmp edx, edi
+    jae Lvjson_parse_strict_i686_80
     mov edx, dword ptr [esp + 36]
     and edx, 31
     mov dword ptr [esp + 36], edx
@@ -1559,11 +1669,25 @@ Lvjson_parse_strict_i686_57:
     mov edx, dword ptr [esp + 24]
     add edx, 1
     mov dword ptr [esp + 24], edx
-    jmp Lvjson_parse_strict_i686_64
-Lvjson_parse_strict_i686_63:
+Lvjson_parse_strict_i686_80:
+    jmp Lvjson_parse_strict_i686_81
+Lvjson_parse_strict_i686_79:
     mov edx, dword ptr [esp + 36]
     cmp edx, 240
-    jae Lvjson_parse_strict_i686_65
+    jae Lvjson_parse_strict_i686_82
+    mov edx, dword ptr [esp + 28]
+    mov eax, edx
+    mov edx, eax
+    mov edi, dword ptr [esp + 24]
+    sub edx, edi
+    mov eax, edx
+    mov edx, eax
+    cmp edx, 2
+    jae Lvjson_parse_strict_i686_83
+    mov edx, dword ptr [esp + 28]
+    mov dword ptr [esp + 24], edx
+    jmp Lvjson_parse_strict_i686_84
+Lvjson_parse_strict_i686_83:
     mov edx, dword ptr [esp + 36]
     and edx, 15
     mov dword ptr [esp + 36], edx
@@ -1599,8 +1723,22 @@ Lvjson_parse_strict_i686_63:
     mov edx, dword ptr [esp + 24]
     add edx, 1
     mov dword ptr [esp + 24], edx
-    jmp Lvjson_parse_strict_i686_66
-Lvjson_parse_strict_i686_65:
+Lvjson_parse_strict_i686_84:
+    jmp Lvjson_parse_strict_i686_85
+Lvjson_parse_strict_i686_82:
+    mov edx, dword ptr [esp + 28]
+    mov eax, edx
+    mov edx, eax
+    mov edi, dword ptr [esp + 24]
+    sub edx, edi
+    mov eax, edx
+    mov edx, eax
+    cmp edx, 3
+    jae Lvjson_parse_strict_i686_86
+    mov edx, dword ptr [esp + 28]
+    mov dword ptr [esp + 24], edx
+    jmp Lvjson_parse_strict_i686_87
+Lvjson_parse_strict_i686_86:
     mov edx, dword ptr [esp + 36]
     and edx, 7
     mov dword ptr [esp + 36], edx
@@ -1652,9 +1790,10 @@ Lvjson_parse_strict_i686_65:
     mov edx, dword ptr [esp + 24]
     add edx, 1
     mov dword ptr [esp + 24], edx
-Lvjson_parse_strict_i686_66:
-Lvjson_parse_strict_i686_64:
-Lvjson_parse_strict_i686_62:
+Lvjson_parse_strict_i686_87:
+Lvjson_parse_strict_i686_85:
+Lvjson_parse_strict_i686_81:
+Lvjson_parse_strict_i686_78:
     mov edx, dword ptr [esp + 32]
     mov dword ptr [esp + 40], edx
     mov edx, dword ptr [esp + 40]
@@ -1663,26 +1802,26 @@ Lvjson_parse_strict_i686_62:
     mov dword ptr [esp + 40], edx
     mov edx, dword ptr [esp + 40]
     cmp edx, 0
-    jne Lvjson_parse_strict_i686_67
-    jmp Lvjson_parse_strict_i686_68
-Lvjson_parse_strict_i686_67:
+    jne Lvjson_parse_strict_i686_88
+    jmp Lvjson_parse_strict_i686_89
+Lvjson_parse_strict_i686_88:
     mov edx, dword ptr [esp + 20]
     mov ecx, edx
-Lvjson_parse_strict_i686_68:
-    jmp Lvjson_parse_strict_i686_69
-Lvjson_parse_strict_i686_46:
+Lvjson_parse_strict_i686_89:
+    jmp Lvjson_parse_strict_i686_90
+Lvjson_parse_strict_i686_47:
     mov edx, 1
     mov dword ptr [esp + 32], edx
     mov edx, 0
     mov dword ptr [esp + 36], edx
     mov edx, dword ptr [esp + 20]
     mov ecx, edx
-Lvjson_parse_strict_i686_69:
+Lvjson_parse_strict_i686_90:
     mov edx, ecx
     mov edi, dword ptr [esp + 20]
-Lvjson_parse_strict_i686_45:
+Lvjson_parse_strict_i686_46:
     cmp edx, edi
-    jb Lvjson_parse_strict_i686_44
+    jb Lvjson_parse_strict_i686_45
     mov edx, dword ptr [esp + 32]
     mov dword ptr [esp + 40], edx
     mov edx, dword ptr [esp + 40]
@@ -1691,17 +1830,17 @@ Lvjson_parse_strict_i686_45:
     mov dword ptr [esp + 40], edx
     mov edx, dword ptr [esp + 40]
     cmp edx, 0
-    jne Lvjson_parse_strict_i686_70
+    jne Lvjson_parse_strict_i686_91
     mov edx, dword ptr [esp + 24]
     mov edi, dword ptr [esp + 28]
     cmp edx, edi
-    jae Lvjson_parse_strict_i686_71
+    jae Lvjson_parse_strict_i686_92
     mov edx, 1
     mov dword ptr [esp + 36], edx
     mov edx, 0
     mov dword ptr [esp + 32], edx
-Lvjson_parse_strict_i686_71:
-Lvjson_parse_strict_i686_70:
+Lvjson_parse_strict_i686_92:
+Lvjson_parse_strict_i686_91:
     mov edx, dword ptr [esp + 32]
     mov dword ptr [esp + 40], edx
     mov edx, dword ptr [esp + 40]
@@ -1710,7 +1849,7 @@ Lvjson_parse_strict_i686_70:
     mov dword ptr [esp + 40], edx
     mov edx, dword ptr [esp + 40]
     cmp edx, 0
-    jne Lvjson_parse_strict_i686_72
+    jne Lvjson_parse_strict_i686_93
     mov edx, dword ptr [esp + 60]
     mov dword ptr [esp + 32], edx
     mov edx, dword ptr [esp + 32]
@@ -1725,11 +1864,11 @@ Lvjson_parse_strict_i686_70:
     lea edi, [edi + 8*edx]
     mov edx, dword ptr [edi + 0]
     mov dword ptr [esp + 36], edx
-Lvjson_parse_strict_i686_72:
+Lvjson_parse_strict_i686_93:
     mov edx, dword ptr [esp + 36]
     mov edi, dword ptr [esp + 32]
     cmp edx, edi
-    jae Lvjson_parse_strict_i686_73
+    jae Lvjson_parse_strict_i686_94
     mov edx, dword ptr [esp + 64]
     mov ecx, edx
     mov edx, ecx
@@ -1764,8 +1903,8 @@ Lvjson_parse_strict_i686_72:
     mov ecx, edx
     mov edx, ecx
     mov dword ptr [esp + 64], edx
-    jmp Lvjson_parse_strict_i686_74
-Lvjson_parse_strict_i686_73:
+    jmp Lvjson_parse_strict_i686_95
+Lvjson_parse_strict_i686_94:
     mov edx, dword ptr [esp + 60]
     mov ecx, edx
     mov edx, ecx
@@ -1800,46 +1939,46 @@ Lvjson_parse_strict_i686_73:
     mov ecx, edx
     mov edx, ecx
     mov dword ptr [esp + 60], edx
-Lvjson_parse_strict_i686_74:
-    jmp Lvjson_parse_strict_i686_75
+Lvjson_parse_strict_i686_95:
+    jmp Lvjson_parse_strict_i686_96
+Lvjson_parse_strict_i686_44:
+    mov edx, dword ptr [esp + 60]
+    mov ecx, edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 0]
+    mov dword ptr [esp + 20], edx
+    mov edx, ecx
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [edi + 4]
+    mov dword ptr [esp + 24], edx
+    mov edx, dword ptr [esp + 68]
+    mov dword ptr [esp + 28], edx
+    mov edx, dword ptr [esp + 28]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [esp + 20]
+    mov dword ptr [edi + 0], edx
+    mov edx, dword ptr [esp + 28]
+    mov edi, dword ptr [esp + 16]
+    lea edi, [edi + 8*edx]
+    mov edx, dword ptr [esp + 24]
+    mov dword ptr [edi + 4], edx
+    mov edx, dword ptr [esp + 28]
+    add edx, 1
+    mov dword ptr [esp + 28], edx
+    mov edx, dword ptr [esp + 28]
+    mov dword ptr [esp + 68], edx
+    mov edx, ecx
+    add edx, 1
+    mov ecx, edx
+    mov edx, ecx
+    mov dword ptr [esp + 60], edx
+Lvjson_parse_strict_i686_96:
+    jmp Lvjson_parse_strict_i686_97
 Lvjson_parse_strict_i686_43:
-    mov edx, dword ptr [esp + 60]
-    mov ecx, edx
-    mov edx, ecx
-    mov edi, dword ptr [esp + 16]
-    lea edi, [edi + 8*edx]
-    mov edx, dword ptr [edi + 0]
-    mov dword ptr [esp + 20], edx
-    mov edx, ecx
-    mov edi, dword ptr [esp + 16]
-    lea edi, [edi + 8*edx]
-    mov edx, dword ptr [edi + 4]
-    mov dword ptr [esp + 24], edx
-    mov edx, dword ptr [esp + 68]
-    mov dword ptr [esp + 28], edx
-    mov edx, dword ptr [esp + 28]
-    mov edi, dword ptr [esp + 16]
-    lea edi, [edi + 8*edx]
-    mov edx, dword ptr [esp + 20]
-    mov dword ptr [edi + 0], edx
-    mov edx, dword ptr [esp + 28]
-    mov edi, dword ptr [esp + 16]
-    lea edi, [edi + 8*edx]
-    mov edx, dword ptr [esp + 24]
-    mov dword ptr [edi + 4], edx
-    mov edx, dword ptr [esp + 28]
-    add edx, 1
-    mov dword ptr [esp + 28], edx
-    mov edx, dword ptr [esp + 28]
-    mov dword ptr [esp + 68], edx
-    mov edx, ecx
-    add edx, 1
-    mov ecx, edx
-    mov edx, ecx
-    mov dword ptr [esp + 60], edx
-Lvjson_parse_strict_i686_75:
-    jmp Lvjson_parse_strict_i686_76
-Lvjson_parse_strict_i686_42:
     mov edx, dword ptr [esp + 64]
     mov ecx, edx
     mov edx, ecx
@@ -1874,7 +2013,7 @@ Lvjson_parse_strict_i686_42:
     mov ecx, edx
     mov edx, ecx
     mov dword ptr [esp + 64], edx
-Lvjson_parse_strict_i686_76:
+Lvjson_parse_strict_i686_97:
     mov edx, ebp
     mov dword ptr [esp + 20], edx
     mov edx, dword ptr [esp + 56]
@@ -1888,10 +2027,10 @@ Lvjson_parse_strict_i686_76:
     mov edx, dword ptr [esp + 24]
     mov edi, dword ptr [esp + 20]
     cmp edx, edi
-    jae Lvjson_parse_strict_i686_77
+    jae Lvjson_parse_strict_i686_98
     mov edx, dword ptr [esp + 24]
     mov dword ptr [esp + 20], edx
-Lvjson_parse_strict_i686_77:
+Lvjson_parse_strict_i686_98:
     mov edx, dword ptr [esp + 20]
     mov edi, ebp
     add edx, edi
@@ -1906,9 +2045,9 @@ Lvjson_parse_strict_i686_77:
     mov ecx, edx
     mov edx, ecx
     mov edi, dword ptr [esp + 20]
-Lvjson_parse_strict_i686_41:
+Lvjson_parse_strict_i686_42:
     cmp edx, edi
-    jb Lvjson_parse_strict_i686_40
+    jb Lvjson_parse_strict_i686_41
     mov edx, dword ptr [esp + 64]
     mov ecx, edx
     mov edx, ecx
@@ -1917,9 +2056,9 @@ Lvjson_parse_strict_i686_41:
     mov dword ptr [esp + 20], edx
     mov edx, ecx
     mov edi, dword ptr [esp + 20]
-Lvjson_parse_strict_i686_37:
+Lvjson_parse_strict_i686_38:
     cmp edx, edi
-    jb Lvjson_parse_strict_i686_36
+    jb Lvjson_parse_strict_i686_37
     mov edx, dword ptr [esp + 72]
     mov ecx, edx
     mov edx, dword ptr [esp + 68]
@@ -1931,16 +2070,16 @@ Lvjson_parse_strict_i686_37:
     mov edx, dword ptr [esp + 20]
     mov edi, ecx
     cmp edx, edi
-    jae Lvjson_parse_strict_i686_78
+    jae Lvjson_parse_strict_i686_99
     mov edx, dword ptr [esp + 24]
     mov dword ptr [esp + 60], edx
-    jmp Lvjson_parse_strict_i686_79
-Lvjson_parse_strict_i686_78:
+    jmp Lvjson_parse_strict_i686_100
+Lvjson_parse_strict_i686_99:
     mov edx, ecx
     mov dword ptr [esp + 60], edx
     mov edx, dword ptr [esp + 24]
     mov dword ptr [esp + 68], edx
-Lvjson_parse_strict_i686_79:
+Lvjson_parse_strict_i686_100:
     mov edx, dword ptr [esp + 56]
     mov ecx, edx
     mov edx, ecx
@@ -1959,9 +2098,9 @@ Lvjson_parse_strict_i686_79:
     mov dword ptr [esp + 20], edx
     mov edx, ecx
     mov edi, dword ptr [esp + 20]
-Lvjson_parse_strict_i686_35:
+Lvjson_parse_strict_i686_36:
     cmp edx, edi
-    jb Lvjson_parse_strict_i686_34
+    jb Lvjson_parse_strict_i686_35
     mov edx, dword ptr [esp + 60]
     mov ecx, edx
     mov edx, dword ptr [esp + 72]
@@ -1976,9 +2115,9 @@ Lvjson_parse_strict_i686_35:
     mov ecx, edx
     mov edx, ecx
     mov edi, dword ptr [esp + 20]
-    jmp Lvjson_parse_strict_i686_81
+    jmp Lvjson_parse_strict_i686_102
 .p2align 4
-Lvjson_parse_strict_i686_80:
+Lvjson_parse_strict_i686_101:
     mov edx, ecx
     mov dword ptr [esp + 64], edx
     mov edx, ecx
@@ -2026,13 +2165,13 @@ Lvjson_parse_strict_i686_80:
     mov dword ptr [esp + 36], edx
     mov edx, ecx
     mov edi, dword ptr [esp + 20]
-    jmp Lvjson_parse_strict_i686_83
+    jmp Lvjson_parse_strict_i686_104
 .p2align 4
-Lvjson_parse_strict_i686_82:
+Lvjson_parse_strict_i686_103:
     mov edx, dword ptr [esp + 24]
     mov edi, dword ptr [esp + 28]
     cmp edx, edi
-    jae Lvjson_parse_strict_i686_84
+    jae Lvjson_parse_strict_i686_105
     mov edi, ecx
     movzx edx, byte ptr [esi + edi]
     mov dword ptr [esp + 32], edx
@@ -2041,10 +2180,14 @@ Lvjson_parse_strict_i686_82:
     mov ecx, edx
     mov edx, dword ptr [esp + 32]
     cmp edx, 128
-    jae Lvjson_parse_strict_i686_85
+    jae Lvjson_parse_strict_i686_106
     mov edx, dword ptr [esp + 32]
     cmp edx, 92
-    jne Lvjson_parse_strict_i686_86
+    jne Lvjson_parse_strict_i686_107
+    mov edx, ecx
+    mov edi, dword ptr [esp + 20]
+    cmp edx, edi
+    jae Lvjson_parse_strict_i686_108
     mov edi, ecx
     movzx edx, byte ptr [esi + edi]
     mov dword ptr [esp + 32], edx
@@ -2053,7 +2196,20 @@ Lvjson_parse_strict_i686_82:
     mov ecx, edx
     mov edx, dword ptr [esp + 32]
     cmp edx, 117
-    jne Lvjson_parse_strict_i686_87
+    jne Lvjson_parse_strict_i686_109
+    mov edx, dword ptr [esp + 20]
+    mov eax, edx
+    mov edx, eax
+    mov edi, ecx
+    sub edx, edi
+    mov eax, edx
+    mov edx, eax
+    cmp edx, 4
+    jae Lvjson_parse_strict_i686_110
+    mov edx, dword ptr [esp + 20]
+    mov ecx, edx
+    jmp Lvjson_parse_strict_i686_111
+Lvjson_parse_strict_i686_110:
     mov edx, 0
     mov dword ptr [esp + 32], edx
     mov edi, ecx
@@ -2142,7 +2298,20 @@ Lvjson_parse_strict_i686_82:
     mov eax, edx
     mov edx, eax
     cmp edx, 1024
-    jae Lvjson_parse_strict_i686_88
+    jae Lvjson_parse_strict_i686_112
+    mov edx, dword ptr [esp + 20]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    mov edi, ecx
+    sub edx, edi
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    cmp edx, 6
+    jae Lvjson_parse_strict_i686_113
+    mov edx, dword ptr [esp + 20]
+    mov ecx, edx
+    jmp Lvjson_parse_strict_i686_114
+Lvjson_parse_strict_i686_113:
     mov edx, ecx
     add edx, 2
     mov ecx, edx
@@ -2237,22 +2406,29 @@ Lvjson_parse_strict_i686_82:
     mov edi, dword ptr [esp + 40]
     add edx, edi
     mov dword ptr [esp + 32], edx
-Lvjson_parse_strict_i686_88:
-    jmp Lvjson_parse_strict_i686_89
-Lvjson_parse_strict_i686_87:
+Lvjson_parse_strict_i686_114:
+Lvjson_parse_strict_i686_112:
+Lvjson_parse_strict_i686_111:
+    jmp Lvjson_parse_strict_i686_115
+Lvjson_parse_strict_i686_109:
     mov edx, dword ptr [esp + 32]
     add edx, 3136
     mov dword ptr [esp + 32], edx
     mov edi, dword ptr [esp + 32]
     movzx edx, byte ptr [ebx + edi]
     mov dword ptr [esp + 32], edx
-Lvjson_parse_strict_i686_89:
-Lvjson_parse_strict_i686_86:
-    jmp Lvjson_parse_strict_i686_90
-Lvjson_parse_strict_i686_85:
+Lvjson_parse_strict_i686_115:
+Lvjson_parse_strict_i686_108:
+Lvjson_parse_strict_i686_107:
+    jmp Lvjson_parse_strict_i686_116
+Lvjson_parse_strict_i686_106:
     mov edx, dword ptr [esp + 32]
     cmp edx, 224
-    jae Lvjson_parse_strict_i686_91
+    jae Lvjson_parse_strict_i686_117
+    mov edx, ecx
+    mov edi, dword ptr [esp + 20]
+    cmp edx, edi
+    jae Lvjson_parse_strict_i686_118
     mov edx, dword ptr [esp + 32]
     and edx, 31
     mov dword ptr [esp + 32], edx
@@ -2272,11 +2448,25 @@ Lvjson_parse_strict_i686_85:
     mov edx, ecx
     add edx, 1
     mov ecx, edx
-    jmp Lvjson_parse_strict_i686_92
-Lvjson_parse_strict_i686_91:
+Lvjson_parse_strict_i686_118:
+    jmp Lvjson_parse_strict_i686_119
+Lvjson_parse_strict_i686_117:
     mov edx, dword ptr [esp + 32]
     cmp edx, 240
-    jae Lvjson_parse_strict_i686_93
+    jae Lvjson_parse_strict_i686_120
+    mov edx, dword ptr [esp + 20]
+    mov eax, edx
+    mov edx, eax
+    mov edi, ecx
+    sub edx, edi
+    mov eax, edx
+    mov edx, eax
+    cmp edx, 2
+    jae Lvjson_parse_strict_i686_121
+    mov edx, dword ptr [esp + 20]
+    mov ecx, edx
+    jmp Lvjson_parse_strict_i686_122
+Lvjson_parse_strict_i686_121:
     mov edx, dword ptr [esp + 32]
     and edx, 15
     mov dword ptr [esp + 32], edx
@@ -2312,8 +2502,22 @@ Lvjson_parse_strict_i686_91:
     mov edx, ecx
     add edx, 1
     mov ecx, edx
-    jmp Lvjson_parse_strict_i686_94
-Lvjson_parse_strict_i686_93:
+Lvjson_parse_strict_i686_122:
+    jmp Lvjson_parse_strict_i686_123
+Lvjson_parse_strict_i686_120:
+    mov edx, dword ptr [esp + 20]
+    mov eax, edx
+    mov edx, eax
+    mov edi, ecx
+    sub edx, edi
+    mov eax, edx
+    mov edx, eax
+    cmp edx, 3
+    jae Lvjson_parse_strict_i686_124
+    mov edx, dword ptr [esp + 20]
+    mov ecx, edx
+    jmp Lvjson_parse_strict_i686_125
+Lvjson_parse_strict_i686_124:
     mov edx, dword ptr [esp + 32]
     and edx, 7
     mov dword ptr [esp + 32], edx
@@ -2365,9 +2569,10 @@ Lvjson_parse_strict_i686_93:
     mov edx, ecx
     add edx, 1
     mov ecx, edx
-Lvjson_parse_strict_i686_94:
-Lvjson_parse_strict_i686_92:
-Lvjson_parse_strict_i686_90:
+Lvjson_parse_strict_i686_125:
+Lvjson_parse_strict_i686_123:
+Lvjson_parse_strict_i686_119:
+Lvjson_parse_strict_i686_116:
     mov edi, dword ptr [esp + 24]
     movzx edx, byte ptr [esi + edi]
     mov dword ptr [esp + 36], edx
@@ -2376,10 +2581,14 @@ Lvjson_parse_strict_i686_90:
     mov dword ptr [esp + 24], edx
     mov edx, dword ptr [esp + 36]
     cmp edx, 128
-    jae Lvjson_parse_strict_i686_95
+    jae Lvjson_parse_strict_i686_126
     mov edx, dword ptr [esp + 36]
     cmp edx, 92
-    jne Lvjson_parse_strict_i686_96
+    jne Lvjson_parse_strict_i686_127
+    mov edx, dword ptr [esp + 24]
+    mov edi, dword ptr [esp + 28]
+    cmp edx, edi
+    jae Lvjson_parse_strict_i686_128
     mov edi, dword ptr [esp + 24]
     movzx edx, byte ptr [esi + edi]
     mov dword ptr [esp + 36], edx
@@ -2388,7 +2597,20 @@ Lvjson_parse_strict_i686_90:
     mov dword ptr [esp + 24], edx
     mov edx, dword ptr [esp + 36]
     cmp edx, 117
-    jne Lvjson_parse_strict_i686_97
+    jne Lvjson_parse_strict_i686_129
+    mov edx, dword ptr [esp + 28]
+    mov eax, edx
+    mov edx, eax
+    mov edi, dword ptr [esp + 24]
+    sub edx, edi
+    mov eax, edx
+    mov edx, eax
+    cmp edx, 4
+    jae Lvjson_parse_strict_i686_130
+    mov edx, dword ptr [esp + 28]
+    mov dword ptr [esp + 24], edx
+    jmp Lvjson_parse_strict_i686_131
+Lvjson_parse_strict_i686_130:
     mov edx, 0
     mov dword ptr [esp + 36], edx
     mov edi, dword ptr [esp + 24]
@@ -2477,7 +2699,20 @@ Lvjson_parse_strict_i686_90:
     mov eax, edx
     mov edx, eax
     cmp edx, 1024
-    jae Lvjson_parse_strict_i686_98
+    jae Lvjson_parse_strict_i686_132
+    mov edx, dword ptr [esp + 28]
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    mov edi, dword ptr [esp + 24]
+    sub edx, edi
+    mov dword ptr [esp + 40], edx
+    mov edx, dword ptr [esp + 40]
+    cmp edx, 6
+    jae Lvjson_parse_strict_i686_133
+    mov edx, dword ptr [esp + 28]
+    mov dword ptr [esp + 24], edx
+    jmp Lvjson_parse_strict_i686_134
+Lvjson_parse_strict_i686_133:
     mov edx, dword ptr [esp + 24]
     add edx, 2
     mov dword ptr [esp + 24], edx
@@ -2572,22 +2807,29 @@ Lvjson_parse_strict_i686_90:
     mov edi, dword ptr [esp + 40]
     add edx, edi
     mov dword ptr [esp + 36], edx
-Lvjson_parse_strict_i686_98:
-    jmp Lvjson_parse_strict_i686_99
-Lvjson_parse_strict_i686_97:
+Lvjson_parse_strict_i686_134:
+Lvjson_parse_strict_i686_132:
+Lvjson_parse_strict_i686_131:
+    jmp Lvjson_parse_strict_i686_135
+Lvjson_parse_strict_i686_129:
     mov edx, dword ptr [esp + 36]
     add edx, 3136
     mov dword ptr [esp + 36], edx
     mov edi, dword ptr [esp + 36]
     movzx edx, byte ptr [ebx + edi]
     mov dword ptr [esp + 36], edx
-Lvjson_parse_strict_i686_99:
-Lvjson_parse_strict_i686_96:
-    jmp Lvjson_parse_strict_i686_100
-Lvjson_parse_strict_i686_95:
+Lvjson_parse_strict_i686_135:
+Lvjson_parse_strict_i686_128:
+Lvjson_parse_strict_i686_127:
+    jmp Lvjson_parse_strict_i686_136
+Lvjson_parse_strict_i686_126:
     mov edx, dword ptr [esp + 36]
     cmp edx, 224
-    jae Lvjson_parse_strict_i686_101
+    jae Lvjson_parse_strict_i686_137
+    mov edx, dword ptr [esp + 24]
+    mov edi, dword ptr [esp + 28]
+    cmp edx, edi
+    jae Lvjson_parse_strict_i686_138
     mov edx, dword ptr [esp + 36]
     and edx, 31
     mov dword ptr [esp + 36], edx
@@ -2607,11 +2849,25 @@ Lvjson_parse_strict_i686_95:
     mov edx, dword ptr [esp + 24]
     add edx, 1
     mov dword ptr [esp + 24], edx
-    jmp Lvjson_parse_strict_i686_102
-Lvjson_parse_strict_i686_101:
+Lvjson_parse_strict_i686_138:
+    jmp Lvjson_parse_strict_i686_139
+Lvjson_parse_strict_i686_137:
     mov edx, dword ptr [esp + 36]
     cmp edx, 240
-    jae Lvjson_parse_strict_i686_103
+    jae Lvjson_parse_strict_i686_140
+    mov edx, dword ptr [esp + 28]
+    mov eax, edx
+    mov edx, eax
+    mov edi, dword ptr [esp + 24]
+    sub edx, edi
+    mov eax, edx
+    mov edx, eax
+    cmp edx, 2
+    jae Lvjson_parse_strict_i686_141
+    mov edx, dword ptr [esp + 28]
+    mov dword ptr [esp + 24], edx
+    jmp Lvjson_parse_strict_i686_142
+Lvjson_parse_strict_i686_141:
     mov edx, dword ptr [esp + 36]
     and edx, 15
     mov dword ptr [esp + 36], edx
@@ -2647,8 +2903,22 @@ Lvjson_parse_strict_i686_101:
     mov edx, dword ptr [esp + 24]
     add edx, 1
     mov dword ptr [esp + 24], edx
-    jmp Lvjson_parse_strict_i686_104
-Lvjson_parse_strict_i686_103:
+Lvjson_parse_strict_i686_142:
+    jmp Lvjson_parse_strict_i686_143
+Lvjson_parse_strict_i686_140:
+    mov edx, dword ptr [esp + 28]
+    mov eax, edx
+    mov edx, eax
+    mov edi, dword ptr [esp + 24]
+    sub edx, edi
+    mov eax, edx
+    mov edx, eax
+    cmp edx, 3
+    jae Lvjson_parse_strict_i686_144
+    mov edx, dword ptr [esp + 28]
+    mov dword ptr [esp + 24], edx
+    jmp Lvjson_parse_strict_i686_145
+Lvjson_parse_strict_i686_144:
     mov edx, dword ptr [esp + 36]
     and edx, 7
     mov dword ptr [esp + 36], edx
@@ -2700,9 +2970,10 @@ Lvjson_parse_strict_i686_103:
     mov edx, dword ptr [esp + 24]
     add edx, 1
     mov dword ptr [esp + 24], edx
-Lvjson_parse_strict_i686_104:
-Lvjson_parse_strict_i686_102:
-Lvjson_parse_strict_i686_100:
+Lvjson_parse_strict_i686_145:
+Lvjson_parse_strict_i686_143:
+Lvjson_parse_strict_i686_139:
+Lvjson_parse_strict_i686_136:
     mov edx, dword ptr [esp + 32]
     mov dword ptr [esp + 40], edx
     mov edx, dword ptr [esp + 40]
@@ -2711,26 +2982,26 @@ Lvjson_parse_strict_i686_100:
     mov dword ptr [esp + 40], edx
     mov edx, dword ptr [esp + 40]
     cmp edx, 0
-    jne Lvjson_parse_strict_i686_105
-    jmp Lvjson_parse_strict_i686_106
-Lvjson_parse_strict_i686_105:
+    jne Lvjson_parse_strict_i686_146
+    jmp Lvjson_parse_strict_i686_147
+Lvjson_parse_strict_i686_146:
     mov edx, dword ptr [esp + 20]
     mov ecx, edx
-Lvjson_parse_strict_i686_106:
-    jmp Lvjson_parse_strict_i686_107
-Lvjson_parse_strict_i686_84:
+Lvjson_parse_strict_i686_147:
+    jmp Lvjson_parse_strict_i686_148
+Lvjson_parse_strict_i686_105:
     mov edx, 1
     mov dword ptr [esp + 32], edx
     mov edx, 0
     mov dword ptr [esp + 36], edx
     mov edx, dword ptr [esp + 20]
     mov ecx, edx
-Lvjson_parse_strict_i686_107:
+Lvjson_parse_strict_i686_148:
     mov edx, ecx
     mov edi, dword ptr [esp + 20]
-Lvjson_parse_strict_i686_83:
+Lvjson_parse_strict_i686_104:
     cmp edx, edi
-    jb Lvjson_parse_strict_i686_82
+    jb Lvjson_parse_strict_i686_103
     mov edx, dword ptr [esp + 32]
     mov dword ptr [esp + 40], edx
     mov edx, dword ptr [esp + 40]
@@ -2739,17 +3010,17 @@ Lvjson_parse_strict_i686_83:
     mov dword ptr [esp + 40], edx
     mov edx, dword ptr [esp + 40]
     cmp edx, 0
-    jne Lvjson_parse_strict_i686_108
+    jne Lvjson_parse_strict_i686_149
     mov edx, dword ptr [esp + 24]
     mov edi, dword ptr [esp + 28]
     cmp edx, edi
-    jae Lvjson_parse_strict_i686_109
+    jae Lvjson_parse_strict_i686_150
     mov edx, 1
     mov dword ptr [esp + 36], edx
     mov edx, 0
     mov dword ptr [esp + 32], edx
-Lvjson_parse_strict_i686_109:
-Lvjson_parse_strict_i686_108:
+Lvjson_parse_strict_i686_150:
+Lvjson_parse_strict_i686_149:
     mov edx, dword ptr [esp + 32]
     mov dword ptr [esp + 40], edx
     mov edx, dword ptr [esp + 40]
@@ -2758,7 +3029,7 @@ Lvjson_parse_strict_i686_108:
     mov dword ptr [esp + 40], edx
     mov edx, dword ptr [esp + 40]
     cmp edx, 0
-    jne Lvjson_parse_strict_i686_110
+    jne Lvjson_parse_strict_i686_151
     mov edx, dword ptr [esp + 64]
     mov ecx, edx
     mov edx, ecx
@@ -2769,11 +3040,11 @@ Lvjson_parse_strict_i686_108:
     mov edx, ecx
     mov edi, ebp
     cmp edx, edi
-    jae Lvjson_parse_strict_i686_111
+    jae Lvjson_parse_strict_i686_152
     mov edx, ecx
     mov ebp, edx
-Lvjson_parse_strict_i686_111:
-Lvjson_parse_strict_i686_110:
+Lvjson_parse_strict_i686_152:
+Lvjson_parse_strict_i686_151:
     mov edx, dword ptr [esp + 64]
     mov ecx, edx
     mov edx, ecx
@@ -2783,15 +3054,15 @@ Lvjson_parse_strict_i686_110:
     mov dword ptr [esp + 20], edx
     mov edx, ecx
     mov edi, dword ptr [esp + 20]
-Lvjson_parse_strict_i686_81:
+Lvjson_parse_strict_i686_102:
     cmp edx, edi
-    jb Lvjson_parse_strict_i686_80
+    jb Lvjson_parse_strict_i686_101
     mov edx, ebp
     add edx, 1
     mov ebp, edx
     mov edx, ebp
     cmp edx, 0
-    jne Lvjson_parse_strict_i686_112
+    jne Lvjson_parse_strict_i686_153
     mov edx, dword ptr [esp + 52]
     mov ecx, edx
     mov edx, ecx
@@ -2799,8 +3070,8 @@ Lvjson_parse_strict_i686_81:
     mov ecx, edx
     mov edx, dword ptr [esp + 44]
     mov dword ptr [esp + 24], edx
-    jmp Lvjson_parse_strict_i686_113
-Lvjson_parse_strict_i686_112:
+    jmp Lvjson_parse_strict_i686_154
+Lvjson_parse_strict_i686_153:
     mov edx, 0
     mov dword ptr [esp + 24], edx
     mov edx, dword ptr [esp + 24]
@@ -2809,36 +3080,36 @@ Lvjson_parse_strict_i686_112:
     mov dword ptr [esp + 24], edx
     mov edx, dword ptr [esp + 24]
     mov ecx, edx
-Lvjson_parse_strict_i686_113:
-Lvjson_parse_strict_i686_33:
-    jmp Lvjson_parse_strict_i686_114
+Lvjson_parse_strict_i686_154:
+Lvjson_parse_strict_i686_34:
+    jmp Lvjson_parse_strict_i686_155
 Lvjson_parse_strict_i686_25:
     mov edx, ecx
     add edx, 1
     mov ecx, edx
-Lvjson_parse_strict_i686_114:
+Lvjson_parse_strict_i686_155:
     mov edx, ecx
     mov edi, dword ptr [esp + 24]
 Lvjson_parse_strict_i686_24:
     cmp edx, edi
     jb Lvjson_parse_strict_i686_23
-    jmp Lvjson_parse_strict_i686_115
+    jmp Lvjson_parse_strict_i686_156
 Lvjson_parse_strict_i686_22:
     mov edx, dword ptr [esp + 32]
     cmp edx, 50
-    jne Lvjson_parse_strict_i686_116
+    jne Lvjson_parse_strict_i686_157
     mov edx, 0
     mov dword ptr [esp + 24], edx
     mov edx, dword ptr [esp + 24]
     mov edi, ecx
     sub edx, edi
     mov dword ptr [esp + 24], edx
-    jmp Lvjson_parse_strict_i686_117
-Lvjson_parse_strict_i686_116:
+    jmp Lvjson_parse_strict_i686_158
+Lvjson_parse_strict_i686_157:
     mov edx, 0
     mov dword ptr [esp + 24], edx
-Lvjson_parse_strict_i686_117:
-Lvjson_parse_strict_i686_115:
+Lvjson_parse_strict_i686_158:
+Lvjson_parse_strict_i686_156:
     mov eax, dword ptr [esp + 24]
     mov ebx, dword ptr [esp + 0]
     mov esi, dword ptr [esp + 4]

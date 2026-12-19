@@ -5,6 +5,11 @@ import VJson.X86_32.Proof
 import VJson.Wasm.Proof
 import VJson.Outcome
 import VJson.Strict
+import VJson.Arm.Changing
+import VJson.Arm32.Changing
+import VJson.X86.Changing
+import VJson.X86_32.Changing
+import VJson.Wasm.Changing
 import VJson.Utf8
 import VJson.Eval
 import Lean.Elab.Command
@@ -176,6 +181,33 @@ theorem result_of_answer {s : String} {cap : Nat} {r : Int} (h : strictAnswer s 
 #guard strictAnswer "{\"a\":1,\"a\":}" 12 == some (-12)
 
 end Strict
+
+/-! ## Input that changes during the call -/
+
+section Changing
+open Core
+
+/-- Just before every step from number `k` on, byte `i` of the input is `b`. -/
+def poke (k i : Nat) (b : Byte) (n : Nat) (s : State) : State := if n < k then s else { s with src := s.src.set i b }
+
+def allowed (i : Instr) (s : State) : Bool := decide (ok i s)
+
+/-- What the strict parser answers then, or nothing if it left the input or the tape. -/
+def pokedAnswer (s : String) (k i : Nat) (b : Byte) : Option Int :=
+  (Isa.eval (isa.disturbed (poke k i b)) (fun x u => allowed x (poke k i b u.1 u.2)) (4 * s.length + 40) parseStrict (0, start s (bytes s).length)).map fun (u, _) => (u.2.r K).toInt
+
+/-- `poke` is something the theorems allow. -/
+theorem poke_any (k i : Nat) (b : Byte) (n : Nat) (s : State) : input.any s (poke k i b n s) := by
+  unfold poke; split
+  · exact any_refl s
+  · exact any_withSrc s (List.length_set ..)
+
+-- the last key's first letter becomes a backslash, at any moment: once this read past the end
+#guard (List.range 60).all fun k => (pokedAnswer "{\"b\":0,\"aud8\":0}" (12 * k) 8 (ch '\\')).isSome
+-- a number becomes an object after it was accepted as a number
+#guard (List.range 60).all fun k => (pokedAnswer "{\"b\":0,\"a\":0}" (12 * k) 5 (ch '{')).isSome
+
+end Changing
 
 /-! ## The assumptions can be met
 

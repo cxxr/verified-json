@@ -122,43 +122,38 @@ theorem set32_e (t : State) (d n : Reg) (v : BitVec 32) : (t.set32 d v).e n = if
   · exact narrow_zext v
   · rfl
 
-theorem routine_runs {src tab : List Byte} (h : Call L src tab t) {p : Core.P} {n : Nat}
-    {Q : (Nat → Byte) → BitVec 32 → Prop}
-    (hread : L.readOut = true ∨ p.all Core.noReadBack (fun _ => true) = true)
-    (hp : ∀ s, Core.Entry (L.before t.mem) src tab L.out.size s → s.r 3 = t.e 1 →
-      Core.isa.Runs Core.ok p s n (fun u => Q u.out (u.r 2))) :
-    isa.Runs (ok L) (routine p) t (n + 17) (fun u =>
-      (∃ out, MemRel L t.mem src tab L.out.size out u.mem ∧ Q out (u.e 0)) ∧ Saved t u) := by
-  let s : Core.State := { r := fun q => t.e (loc q), v := fun i => (t.v (vloc i)).setWidth 32, src := src, tab := tab, size := L.out.size
-                          out := fun i => t.mem (L.out.base + .ofNat 64 i) }
-  have hr : Rel L t s (Isa.runBlock (M := isa) enter t) := by
-    refine ⟨fun q => ?_, ?_, ?_, ?_, ?_, fun i => ?_, fun r hr => ?_, ?_⟩
-    · match q with
-      | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 =>
-        simp +decide only [enter, Isa.runBlock, step, State.set32, State.set, State.e, ite_true, ite_false, s, loc]
-    · simpa +decide only [enter, Isa.runBlock, step, State.set32, State.set, ite_false] using h.arg_out
-    · simpa +decide only [enter, Isa.runBlock, step, State.set32, State.set, ite_false] using h.arg_src
-    · simpa +decide only [enter, Isa.runBlock, step, State.set32, State.set, ite_true] using h.table
-    · exact ⟨h.layout, h.src_size, h.tab_size, rfl, h.src_mem, h.tab_mem, fun _ _ => rfl, fun _ _ => rfl⟩
-    · have ne : ∀ k : Fin 16, k.val < 3 → vloc i ≠ k := by rintro k hk e; have := congrArg Fin.val e; simp only [vloc] at this; omega
-      simp only [enter, Isa.runBlock, step, State.set32, State.set, ne 0 (by decide), ne 1 (by decide), ne 2 (by decide), ite_false, s]
-    · rcases hr with rfl | rfl | rfl | rfl <;>
-        simp +decide only [enter, Isa.runBlock, step, State.set32, State.set, ite_false]
-    · simp +decide only [enter, Isa.runBlock, step, State.set32, State.set, ite_true, ite_false, and_self]
-  have run := (sound L t).runs (Core.runs_const (hp s ⟨rfl, rfl, rfl, h.arg_len, rfl⟩ rfl)) (Core.readable_all hread) hr
-  refine Isa.Runs.mono (n := 13 + (1 * n + 4)) ?_ (by omega) (fun _ h => h)
-  refine .seq (.block (Isa.block_of_run (by simp only [enter, Isa.okBlock, ok, and_self]) ?_))
-  refine .seq (run.mono (Nat.le_refl _) ?_)
-  rintro v ⟨u, ⟨hq, h1, h2, h3⟩, hv⟩
-  have hm := hv.mem; rw [h1, h2, h3] at hm
-  obtain ⟨s1, s2, s3⟩ := hv.saved
-  refine .block ⟨trivial, trivial, trivial, trivial, ⟨u.out, hm, ?_⟩, fun r hr => ?_, fun i hi => ?_⟩
+/-- The portable state that the caller's registers amount to. -/
+def start (L : Layout 64) (t : State) (src tab : List Byte) : Core.State :=
+  { r := fun q => t.e (loc q), v := fun i => (t.v (vloc i)).setWidth 32, src := src, tab := tab, size := L.out.size,
+    out := fun i => t.mem (L.out.base + .ofNat 64 i) }
+
+theorem enter_rel {src tab : List Byte} (v : L.Valid) (h0 : t.r 7 = L.out.base) (h1 : t.r 6 = L.src.base) (h2 : t.table = L.tab.base) (h3 : L.src.size = src.length)
+    (h4 : L.tab.size = tab.length) (h5 : t.mem.Holds L.src.base src) (h6 : t.mem.Holds L.tab.base tab) : Rel L t (start L t src tab) (Isa.runBlock (M := isa) enter t) := by
+  refine ⟨fun q => ?_, ?_, ?_, ?_, ?_, fun i => ?_, fun r hr => ?_, ?_⟩
+  · match q with
+    | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 =>
+      simp +decide only [enter, Isa.runBlock, step, State.set32, State.set, State.e, ite_true, ite_false, start, loc]
+  · simpa +decide only [enter, Isa.runBlock, step, State.set32, State.set, ite_false] using h0
+  · simpa +decide only [enter, Isa.runBlock, step, State.set32, State.set, ite_false] using h1
+  · simpa +decide only [enter, Isa.runBlock, step, State.set32, State.set, ite_true] using h2
+  · exact ⟨v, h3, h4, rfl, h5, h6, fun _ _ => rfl, fun _ _ => rfl⟩
+  · have ne : ∀ k : Fin 16, k.val < 3 → vloc i ≠ k := by rintro k hk e; have := congrArg Fin.val e; simp only [vloc] at this; omega
+    simp only [enter, Isa.runBlock, step, State.set32, State.set, ne 0 (by decide), ne 1 (by decide), ne 2 (by decide), ite_false, start]
+  · rcases hr with rfl | rfl | rfl | rfl <;>
+      simp +decide only [enter, Isa.runBlock, step, State.set32, State.set, ite_false]
+  · simp +decide only [enter, Isa.runBlock, step, State.set32, State.set, ite_true, ite_false, and_self]
+
+
+/-- The way out gives back the borrowed registers and leaves the result in eax. -/
+theorem leave_block {v : State} (h : Rel L t₀ s v) : Isa.Block (M := isa) (ok L) leave v (fun w =>
+    w.mem = v.mem ∧ w.e 0 = s.r 2 ∧ ∀ r : Reg, r = 3 ∨ r = 4 ∨ r = 5 ∨ 12 ≤ r.val → w.r r = t₀.r r) := by
+  obtain ⟨s1, s2, s3⟩ := h.saved
+  refine ⟨trivial, trivial, trivial, trivial, rfl, ?_, fun r hr => ?_⟩
   · have : (step (.restore 12 2) (step (.restore 5 1) (step (.restore 3 0) (step (.mov 0 (loc 2)) v)))).e 0 = v.e (loc 2) := by
       simp +decide only [step, State.set32, State.set, State.e, ite_true, ite_false]
       exact narrow_zext _
-    show Q u.out _
-    rw [this, hv.e]; exact hq
-  · show (step (.restore 12 2) (step (.restore 5 1) (step (.restore 3 0) (step (.mov 0 (loc 2)) v)))).r r = t.r r
+    exact this.trans (h.e 2)
+  · show (step (.restore 12 2) (step (.restore 5 1) (step (.restore 3 0) (step (.mov 0 (loc 2)) v)))).r r = t₀.r r
     simp only [step, State.set32, State.set, s1, s2, s3]
     by_cases r12 : r = 12
     · subst r12; rfl
@@ -168,13 +163,30 @@ theorem routine_runs {src tab : List Byte} (h : Call L src tab t) {p : Core.P} {
     · subst r3; rfl
     have r0 : r ≠ 0 := by rintro rfl; revert hr; decide
     simp only [r12, r5, r3, r0, ite_false]
-    refine hv.keep r ?_
+    refine h.keep r ?_
     revert hr r12 r5 r3; revert r; decide
-  · refine hm.same.region h.layout.out_ret h.layout.frame_ret ?_
-    have e := addr_toNat h.layout.ret_fits (i := i) (by rw [h.return_slot]; exact hi)
-    rw [h.return_slot] at e ⊢
-    simp only at e
-    rw [e]; constructor <;> simp only <;> omega
+
+theorem routine_runs {src tab : List Byte} (h : Call L src tab t) {p : Core.P} {n : Nat}
+    {Q : (Nat → Byte) → BitVec 32 → Prop}
+    (hread : L.readOut = true ∨ p.all Core.noReadBack (fun _ => true) = true)
+    (hp : ∀ s, Core.Entry (L.before t.mem) src tab L.out.size s → s.r 3 = t.e 1 →
+      Core.isa.Runs Core.ok p s n (fun u => Q u.out (u.r 2))) :
+    isa.Runs (ok L) (routine p) t (n + 17) (fun u =>
+      (∃ out, MemRel L t.mem src tab L.out.size out u.mem ∧ Q out (u.e 0)) ∧ Saved t u) := by
+  have hr := enter_rel h.layout h.arg_out h.arg_src h.table h.src_size h.tab_size h.src_mem h.tab_mem
+  have run := (sound L t).runs (Core.runs_const (hp (start L t src tab) ⟨rfl, rfl, rfl, h.arg_len, rfl⟩ rfl)) (Core.readable_all hread) hr
+  refine Isa.Runs.mono (n := 13 + (1 * n + 4)) ?_ (by omega) (fun _ h => h)
+  refine .seq (.block (Isa.block_of_run (by simp only [enter, Isa.okBlock, ok, and_self]) ?_))
+  refine .seq (run.mono (Nat.le_refl _) ?_)
+  rintro v ⟨u, ⟨hq, h1, h2, h3⟩, hv⟩
+  have hm := hv.mem; rw [h1, h2, h3] at hm
+  refine .block (Isa.Block.mono (leave_block hv) fun w ⟨w1, w2, w3⟩ => ⟨⟨u.out, w1 ▸ hm, w2 ▸ hq⟩, w3, fun i hi => ?_⟩)
+  rw [w1]
+  refine hm.same.region h.layout.out_ret h.layout.frame_ret ?_
+  have e := addr_toNat h.layout.ret_fits (i := i) (by rw [h.return_slot]; exact hi)
+  rw [h.return_slot] at e ⊢
+  simp only at e
+  rw [e]; constructor <;> simp only <;> omega
 
 /-- **The parser.** From any call that respects the layout it finishes in linear
     time, touches only permitted memory, answers as the contract says and

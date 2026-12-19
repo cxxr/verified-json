@@ -140,6 +140,8 @@ checks that the parser
   leaves all other memory as it was
 - finishes within a number of instructions proportional to `n log n` for `n`
   bytes, even if someone chose the keys to be slow to compare
+- stays in bounds and finishes even if something else changes the input while it
+  runs, as can happen with shared memory, though its answer then means nothing
 - never touches the stack pointer, return address or other reserved registers,
   except to open and close a stack frame on i686, and returns with every
   register the calling convention protects unchanged

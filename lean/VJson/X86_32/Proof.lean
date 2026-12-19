@@ -449,6 +449,24 @@ structure Call (L : Layout 32) (args : Nat) (src tab : List Byte) (t : State) : 
 def Saved (args : Nat) (t u : State) : Prop :=
   (∀ r : Reg, 3 ≤ r.val → u.r r = t.r r) ∧ ∀ i < 4 + 4 * args, u.mem (t.r 4 + .ofNat 32 i) = t.mem (t.r 4 + .ofNat 32 i)
 
+/-- What entering a routine relies on: `Call`, but for any length `len`. -/
+structure Enters (L : Layout 32) (args : Nat) (src tab : List Byte) (len : BitVec 32) (t : State) : Prop where
+  layout : L.Valid
+  room : 80 ≤ (t.r 4).toNat
+  frame : L.frame = ⟨t.r 4 - .ofNat 32 80, 80⟩
+  args_at : L.args = ⟨t.r 4 + .ofNat 32 4, 4 * args⟩
+  arg_out : t.mem.load32 (t.r 4 + .ofNat 32 4) = L.out.base
+  arg_src : t.mem.load32 (t.r 4 + .ofNat 32 8) = L.src.base
+  arg_len : t.mem.load32 (t.r 4 + .ofNat 32 12) = len
+  table : t.table = L.tab.base
+  src_size : L.src.size = src.length
+  tab_size : L.tab.size = tab.length
+  src_mem : t.mem.Holds L.src.base src
+  tab_mem : t.mem.Holds L.tab.base tab
+
+theorem Call.enters {args : Nat} {src tab : List Byte} (h : Call L args src tab t) : Enters L args src tab (.ofNat 32 src.length) t :=
+  ⟨h.layout, h.room, h.frame, h.args_at, h.arg_out, h.arg_src, h.arg_len, h.table, h.src_size, h.tab_size, h.src_mem, h.tab_mem⟩
+
 def upd {α β : Type} [DecidableEq α] (f : α → β) (i : α) (v : β) : α → β := fun j => if j = i then v else f j
 
 /-- Between instructions of `enter`: the registers are `r` and the frame's words are `f`. -/
@@ -488,7 +506,7 @@ theorem Mid.set (h : Mid L t₀ src tab size o r f u) {x : Reg} (hx : x ≠ 4) (
   rw [← h.words j hj]; simp only [State.word, State.set, Ne.symm hx, ite_false]
 
 /-- Arguments are still where the caller put them. -/
-theorem Mid.arg (h : Mid L t₀ src tab size o r f u) (c : Call L args src tab t₀) {x : Reg} (hx : x ≠ 4) {k : Nat} (hk : k < args)
+theorem Mid.arg (h : Mid L t₀ src tab size o r f u) {len : BitVec 32} (c : Enters L args src tab len t₀) {x : Reg} (hx : x ≠ 4) {k : Nat} (hk : k < args)
     {v : BitVec 32} (hv : t₀.mem.load32 (t₀.r 4 + .ofNat 32 (4 * k + 4)) = v) :
     ok L (.load x 4 (4 * k + 80)) u ∧ Mid L t₀ src tab size o (upd r x v) f (step (.load x 4 (4 * k + 80)) u) := by
   have hf := c.layout.args_fits
@@ -547,13 +565,10 @@ theorem Mid.rel (h : Mid L t₀ src tab size o r f u) (h1 : f 4 = L.out.base) (h
 
 theorem high_regs : ∀ x : Reg, 3 ≤ x.val → x = 3 ∨ x = 4 ∨ x = 5 ∨ x = 6 ∨ x = 7 := by decide
 
-theorem routine_runs (h : Call L args src tab t) (hargs : 3 ≤ args) {last : Nat} (hlast : last < args) {p : Core.P} {n : Nat}
-    {Q : (Nat → Byte) → BitVec 32 → Prop}
-    (hread : L.readOut = true ∨ p.all Core.noReadBack (fun _ => true) = true)
-    (hp : ∀ s, Core.Entry (L.before t.mem) src tab L.out.size s → s.r 3 = t.mem.load32 (t.r 4 + .ofNat 32 (4 * last + 4)) →
-      Core.isa.Runs Core.ok p s n (fun u => Q u.out (u.r 2))) :
-    isa.Runs (ok L) (routine (4 * last + 80) p) t (5 * n + 19) (fun u =>
-      (∃ out, MemRel L t.mem src tab L.out.size out u.mem ∧ Q out (u.r 0)) ∧ Saved args t u) := by
+/-- The way in sets up the frame and the registers. -/
+theorem enter_block {len : BitVec 32} (h : Enters L args src tab len t) (hargs : 3 ≤ args) {last : Nat} (hlast : last < args) :
+    Isa.Block (M := isa) (ok L) (enter (4 * last + 80)) t (fun u => ∃ s, Rel L t s u ∧ s.src = src ∧ s.tab = tab ∧ s.size = L.out.size ∧ s.out = L.before t.mem ∧ s.r 1 = len ∧
+      s.r 3 = t.mem.load32 (t.r 4 + .ofNat 32 (4 * last + 4))) := by
   let o : Nat → Byte := fun i => t.mem (L.out.base + .ofNat 32 i)
   have hm : MemRel L t.mem src tab L.out.size o t.mem :=
     ⟨h.layout, h.src_size, h.tab_size, rfl, h.src_mem, h.tab_mem, fun _ _ => rfl, fun _ _ => rfl⟩
@@ -578,76 +593,96 @@ theorem routine_runs (h : Call L args src tab t) (hargs : 3 ≤ args) {last : Na
   obtain ⟨k10, m10⟩ := m9.store (i := 5) (by omega) 2
   obtain ⟨k11, m11⟩ := m10.arg h (x := 2) (by decide) hlast rfl
   obtain ⟨k12, m12⟩ := m11.store (i := 7) (by omega) 2
-  refine Isa.Runs.mono (n := 13 + (5 * n + 6)) ?_ (by omega) (fun _ h => h)
-  refine .seq (.block ⟨trivial, k1, k2, k3, k4, k5, k6, k7, k8, k9, k10, k11, k12, ?_⟩)
+  refine ⟨trivial, k1, k2, k3, k4, k5, k6, k7, k8, k9, k10, k11, k12, ?_⟩
   obtain ⟨r, hr⟩ : ∃ r, r = upd (upd (upd (upd (upd (upd t.r 4 (t.r 4 - .ofNat 32 76)) 3 t.table) 2 L.out.base) 6 L.src.base) 2
-    (.ofNat 32 src.length)) 2 (t.mem.load32 (t.r 4 + .ofNat 32 (4 * last + 4))) := ⟨_, rfl⟩
+    len) 2 (t.mem.load32 (t.r 4 + .ofNat 32 (4 * last + 4))) := ⟨_, rfl⟩
   obtain ⟨f, hf⟩ : ∃ f, f = upd (upd (upd (upd (upd (upd (upd (step (.subi 4 76) t).word 0 (t.r 3)) 1 (t.r 6)) 2 (t.r 7)) 3 (t.r 5)) 4
-    L.out.base) 5 (.ofNat 32 src.length)) 7 (t.mem.load32 (t.r 4 + .ofNat 32 (4 * last + 4))) := ⟨_, rfl⟩
+    L.out.base) 5 len) 7 (t.mem.load32 (t.r 4 + .ofNat 32 (4 * last + 4))) := ⟨_, rfl⟩
   replace m12 := m12.congr hr hf
   let s : Core.State := { r := fun q => (loc q).read r f, v := fun i => f (11 + i.val), src := src, tab := tab, size := L.out.size, out := o }
   have rel := m12.rel (by rw [hf]; simp +decide only [upd, ite_true, ite_false])
     (by rw [hr]; simp +decide only [upd, ite_true, ite_false])
     (by rw [hr]; simp +decide only [upd, ite_true, ite_false]; exact h.table)
     (by rw [hf]; simp +decide only [upd, ite_true, ite_false, and_self])
-  have e1 : s.r 1 = .ofNat 32 src.length := by
+  have e1 : s.r 1 = len := by
     simp only [s, loc, Loc.read, hf]; simp +decide only [upd, ite_true, ite_false]
   have e3 : s.r 3 = t.mem.load32 (t.r 4 + .ofNat 32 (4 * last + 4)) := by
     simp only [s, loc, Loc.read, hf]; simp +decide only [upd, ite_true, ite_false]
-  have run := (sound L t).runs (Core.runs_const (hp s ⟨rfl, rfl, rfl, e1, rfl⟩ e3)) (Core.readable_all hread) rel
-  refine .seq (run.mono (Nat.le_refl _) ?_)
-  -- the result moves to eax, and the caller's registers come back
-  rintro v ⟨u, ⟨hq, h1, h2, h3⟩, hv⟩
-  have hvm := hv.mem; rw [h1, h2, h3] at hvm
-  obtain ⟨o0, e0⟩ := hv.fetch 0 2
-  obtain ⟨w0, w1, w2, w3⟩ := hv.saved
+  exact ⟨s, rel, rfl, rfl, rfl, rfl, e1, e3⟩
+
+/-- The way out moves the result to eax, brings the caller's registers back and closes the frame. -/
+theorem leave_block {v : State} (h : Rel L t₀ s v) (hsp : t₀.r 4 - BitVec.ofNat 32 76 = L.frame.base + .ofNat 32 4) : Isa.Block (M := isa) (ok L) leave v (fun w =>
+    w.mem = v.mem ∧ w.r 0 = s.r 2 ∧ ∀ x : Reg, 3 ≤ x.val → w.r x = t₀.r x) := by
+  obtain ⟨o0, e0⟩ := h.fetch 0 2
+  obtain ⟨w0, w1, w2, w3⟩ := h.saved
   have back : ∀ (z : State) (x : Reg) (i : Nat), z.mem = v.mem → z.r 4 = v.r 4 → i ≤ 18 →
       ok L (.load x 4 (4 * i)) z ∧ step (.load x 4 (4 * i)) z = z.set x (v.word i) := by
     intro z x i hz hz' hi
     refine ⟨?_, ?_⟩
-    · simp only [ok, hz']; exact ⟨(hv.slot hi).2.2.1, .inr (.inr (.inr (.inr (hv.slot hi).2.1)))⟩
+    · simp only [ok, hz']; exact ⟨(h.slot hi).2.2.1, .inr (.inr (.inr (.inr (h.slot hi).2.1)))⟩
     · simp only [step, hz, hz', State.word]
-  refine .block ⟨o0, ?_⟩
+  refine ⟨o0, ?_⟩
   simp only [e0]
-  obtain ⟨b3, b3'⟩ := back (v.set 0 (u.r 2)) 3 0 rfl rfl (by omega)
+  obtain ⟨b3, b3'⟩ := back (v.set 0 (s.r 2)) 3 0 rfl rfl (by omega)
   refine ⟨b3, ?_⟩
   show Isa.Block (M := isa) (ok L) _ (step (.load 3 4 (4 * 0)) _) _
   rw [b3']
-  obtain ⟨b6, b6'⟩ := back ((v.set 0 (u.r 2)).set 3 (v.word 0)) 6 1 rfl rfl (by omega)
+  obtain ⟨b6, b6'⟩ := back ((v.set 0 (s.r 2)).set 3 (v.word 0)) 6 1 rfl rfl (by omega)
   refine ⟨b6, ?_⟩
   show Isa.Block (M := isa) (ok L) _ (step (.load 6 4 (4 * 1)) _) _
   rw [b6']
-  obtain ⟨b7, b7'⟩ := back (((v.set 0 (u.r 2)).set 3 (v.word 0)).set 6 (v.word 1)) 7 2 rfl rfl (by omega)
+  obtain ⟨b7, b7'⟩ := back (((v.set 0 (s.r 2)).set 3 (v.word 0)).set 6 (v.word 1)) 7 2 rfl rfl (by omega)
   refine ⟨b7, ?_⟩
   show Isa.Block (M := isa) (ok L) _ (step (.load 7 4 (4 * 2)) _) _
   rw [b7']
-  obtain ⟨b5, b5'⟩ := back ((((v.set 0 (u.r 2)).set 3 (v.word 0)).set 6 (v.word 1)).set 7 (v.word 2)) 5 3 rfl rfl (by omega)
+  obtain ⟨b5, b5'⟩ := back ((((v.set 0 (s.r 2)).set 3 (v.word 0)).set 6 (v.word 1)).set 7 (v.word 2)) 5 3 rfl rfl (by omega)
   refine ⟨b5, ?_⟩
   show Isa.Block (M := isa) (ok L) _ (step (.load 5 4 (4 * 3)) _) _
   rw [b5', w0, w1, w2, w3]
-  refine ⟨trivial, ⟨u.out, hvm, ?_⟩, fun x hx => ?_, fun i hi => ?_⟩
-  · simp +decide only [step, set_get, ite_true, ite_false]; exact hq
-  · have hsp' : v.r 4 + BitVec.ofNat 32 76 = t.r 4 := by
-      rw [hv.sp, ← hsp, BitVec.sub_add_cancel]
+  refine ⟨trivial, rfl, ?_, fun x hx => ?_⟩
+  · simp +decide only [step, set_get, ite_true, ite_false]
+  · have hsp' : v.r 4 + BitVec.ofNat 32 76 = t₀.r 4 := by
+      rw [h.sp, ← hsp, BitVec.sub_add_cancel]
     rcases high_regs x hx with rfl | rfl | rfl | rfl | rfl <;> simp +decide only [step, set_get, ite_true, ite_false]
     exact hsp'
-  · by_cases h4 : i < 4
-    · -- the return address
-      refine hvm.same.region h.layout.out_ret h.layout.frame_ret ?_
-      have e := addr_toNat h.layout.ret_fits (i := i) (by rw [h.return_slot]; exact h4)
-      rw [h.return_slot] at e ⊢
-      simp only at e
-      rw [e]; constructor <;> simp only <;> omega
-    · -- the arguments
-      refine hvm.same.region h.layout.out_args h.layout.frame_args ?_
-      have e := addr_toNat h.layout.args_fits (i := i - 4) (by rw [h.args_at]; simp only; omega)
-      have e' : L.args.base + BitVec.ofNat 32 (i - 4) = t.r 4 + .ofNat 32 i := by
-        rw [h.args_at]; simp only
-        rw [BitVec.add_assoc, ← BitVec.ofNat_add, show 4 + (i - 4) = i by omega]
-      rw [e'] at e
-      rw [e]
-      have : L.args.size = 4 * args := by rw [h.args_at]
-      constructor <;> omega
+
+theorem routine_runs (h : Call L args src tab t) (hargs : 3 ≤ args) {last : Nat} (hlast : last < args) {p : Core.P} {n : Nat}
+    {Q : (Nat → Byte) → BitVec 32 → Prop}
+    (hread : L.readOut = true ∨ p.all Core.noReadBack (fun _ => true) = true)
+    (hp : ∀ s, Core.Entry (L.before t.mem) src tab L.out.size s → s.r 3 = t.mem.load32 (t.r 4 + .ofNat 32 (4 * last + 4)) →
+      Core.isa.Runs Core.ok p s n (fun u => Q u.out (u.r 2))) :
+    isa.Runs (ok L) (routine (4 * last + 80) p) t (5 * n + 19) (fun u =>
+      (∃ out, MemRel L t.mem src tab L.out.size out u.mem ∧ Q out (u.r 0)) ∧ Saved args t u) := by
+  have hsp : t.r 4 - BitVec.ofNat 32 76 = L.frame.base + .ofNat 32 4 := by
+    rw [h.frame]; simp only
+    bv_omega
+  refine Isa.Runs.mono (n := 13 + (5 * n + 6)) ?_ (by omega) (fun _ h => h)
+  refine .seq (.block (Isa.Block.mono (enter_block h.enters hargs hlast) ?_))
+  rintro e ⟨s, rel, a1, a2, a3, a4, a5, a6⟩
+  have run := (sound L t).runs (Core.runs_const (hp s ⟨a1, a2, a3, a5, a4⟩ a6)) (Core.readable_all hread) rel
+  refine .seq (run.mono (Nat.le_refl _) ?_)
+  -- the result moves to eax, and the caller's registers come back
+  rintro v ⟨u, ⟨hq, h1, h2, h3⟩, hv⟩
+  have hvm := hv.mem; rw [h1, h2, h3, a1, a2, a3] at hvm
+  refine .block (Isa.Block.mono (leave_block hv hsp) fun w ⟨w1, w2, w3⟩ => ⟨⟨u.out, w1 ▸ hvm, w2 ▸ hq⟩, w3, fun i hi => ?_⟩)
+  rw [w1]
+  by_cases h4 : i < 4
+  · -- the return address
+    refine hvm.same.region h.layout.out_ret h.layout.frame_ret ?_
+    have e := addr_toNat h.layout.ret_fits (i := i) (by rw [h.return_slot]; exact h4)
+    rw [h.return_slot] at e ⊢
+    simp only at e
+    rw [e]; constructor <;> simp only <;> omega
+  · -- the arguments
+    refine hvm.same.region h.layout.out_args h.layout.frame_args ?_
+    have e := addr_toNat h.layout.args_fits (i := i - 4) (by rw [h.args_at]; simp only; omega)
+    have e' : L.args.base + BitVec.ofNat 32 (i - 4) = t.r 4 + .ofNat 32 i := by
+      rw [h.args_at]; simp only
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add, show 4 + (i - 4) = i by omega]
+    rw [e'] at e
+    rw [e]
+    have : L.args.size = 4 * args := by rw [h.args_at]
+    constructor <;> omega
 
 /-- **The parser.** From any call that respects the layout it finishes in linear
     time, touches only permitted memory, answers as the contract says and

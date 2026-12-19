@@ -487,11 +487,15 @@ Lvjson_parse_strict_aarch64_23:
     add w6, w6, #1
     mov w8, w5
     fmov w9, s17
-    b Lvjson_parse_strict_aarch64_27
-.p2align 4
+    cmp w5, w7
+    b.hs Lvjson_parse_strict_aarch64_26
+    mov w7, w5
 Lvjson_parse_strict_aarch64_26:
+    b Lvjson_parse_strict_aarch64_28
+.p2align 4
+Lvjson_parse_strict_aarch64_27:
     cmp w8, w9
-    b.hs Lvjson_parse_strict_aarch64_28
+    b.hs Lvjson_parse_strict_aarch64_29
     add x13, x0, w6, uxtw #3
     ldr w10, [x13, #0]
     add x13, x0, w8, uxtw #3
@@ -507,30 +511,30 @@ Lvjson_parse_strict_aarch64_26:
     ldrb w10, [x1, w10, uxtw]
     and w10, w10, #31
     cmp w10, #27
-    b.ne Lvjson_parse_strict_aarch64_29
+    b.ne Lvjson_parse_strict_aarch64_30
     add x13, x0, w6, uxtw #3
     ldr w6, [x13, #4]
-    b Lvjson_parse_strict_aarch64_30
-Lvjson_parse_strict_aarch64_29:
-    add w6, w6, #1
-Lvjson_parse_strict_aarch64_30:
     b Lvjson_parse_strict_aarch64_31
-Lvjson_parse_strict_aarch64_28:
+Lvjson_parse_strict_aarch64_30:
+    add w6, w6, #1
+Lvjson_parse_strict_aarch64_31:
+    b Lvjson_parse_strict_aarch64_32
+Lvjson_parse_strict_aarch64_29:
     add w8, w8, #1
     mov w6, w7
-Lvjson_parse_strict_aarch64_31:
-Lvjson_parse_strict_aarch64_27:
+Lvjson_parse_strict_aarch64_32:
+Lvjson_parse_strict_aarch64_28:
     cmp w6, w7
-    b.lo Lvjson_parse_strict_aarch64_26
+    b.lo Lvjson_parse_strict_aarch64_27
     mov w10, w8
     sub w10, w10, w5
     add w10, w10, w8
     cmp w9, w10
-    b.hs Lvjson_parse_strict_aarch64_32
+    b.hs Lvjson_parse_strict_aarch64_33
     mov w5, #0
     mov w4, w5
-    b Lvjson_parse_strict_aarch64_33
-Lvjson_parse_strict_aarch64_32:
+    b Lvjson_parse_strict_aarch64_34
+Lvjson_parse_strict_aarch64_33:
     fmov s20, w5
     fmov s22, w8
     fmov s23, w8
@@ -538,20 +542,20 @@ Lvjson_parse_strict_aarch64_32:
     sub w2, w2, w5
     mov w4, #1
     fmov s19, w4
-    b Lvjson_parse_strict_aarch64_35
+    b Lvjson_parse_strict_aarch64_36
 .p2align 4
-Lvjson_parse_strict_aarch64_34:
+Lvjson_parse_strict_aarch64_35:
     fmov w4, s20
     fmov w2, s23
-    b Lvjson_parse_strict_aarch64_37
+    b Lvjson_parse_strict_aarch64_38
 .p2align 4
-Lvjson_parse_strict_aarch64_36:
+Lvjson_parse_strict_aarch64_37:
     fmov w5, s19
     add w4, w4, w5
     cmp w2, w4
-    b.hs Lvjson_parse_strict_aarch64_38
+    b.hs Lvjson_parse_strict_aarch64_39
     mov w4, w2
-Lvjson_parse_strict_aarch64_38:
+Lvjson_parse_strict_aarch64_39:
     mov w10, w4
     fmov s21, w4
     mov w2, w10
@@ -559,24 +563,24 @@ Lvjson_parse_strict_aarch64_38:
     add w2, w2, w5
     fmov w5, s23
     cmp w5, w2
-    b.hs Lvjson_parse_strict_aarch64_39
+    b.hs Lvjson_parse_strict_aarch64_40
     mov w2, w5
-Lvjson_parse_strict_aarch64_39:
+Lvjson_parse_strict_aarch64_40:
     add w2, w2, w10
     fmov w4, s20
     fmov w5, s21
     add w4, w4, w5
-    b Lvjson_parse_strict_aarch64_41
+    b Lvjson_parse_strict_aarch64_42
 .p2align 4
-Lvjson_parse_strict_aarch64_40:
+Lvjson_parse_strict_aarch64_41:
     mov w7, w2
     sub w7, w7, w10
     fmov w8, s20
     fmov w6, s21
     cmp w8, w10
-    b.hs Lvjson_parse_strict_aarch64_42
-    cmp w6, w7
     b.hs Lvjson_parse_strict_aarch64_43
+    cmp w6, w7
+    b.hs Lvjson_parse_strict_aarch64_44
     add x13, x0, w8, uxtw #3
     ldr w4, [x13, #0]
     add w4, w4, #1
@@ -591,21 +595,30 @@ Lvjson_parse_strict_aarch64_40:
     sub w3, w3, #1
     mov w6, #0
     mov w7, #0
-    b Lvjson_parse_strict_aarch64_45
+    b Lvjson_parse_strict_aarch64_46
 .p2align 4
-Lvjson_parse_strict_aarch64_44:
+Lvjson_parse_strict_aarch64_45:
     cmp w5, w3
-    b.hs Lvjson_parse_strict_aarch64_46
+    b.hs Lvjson_parse_strict_aarch64_47
     ldrb w6, [x1, w4, uxtw]
     add w4, w4, #1
     cmp w6, #128
-    b.hs Lvjson_parse_strict_aarch64_47
+    b.hs Lvjson_parse_strict_aarch64_48
     cmp w6, #92
-    b.ne Lvjson_parse_strict_aarch64_48
+    b.ne Lvjson_parse_strict_aarch64_49
+    cmp w4, w2
+    b.hs Lvjson_parse_strict_aarch64_50
     ldrb w6, [x1, w4, uxtw]
     add w4, w4, #1
     cmp w6, #117
-    b.ne Lvjson_parse_strict_aarch64_49
+    b.ne Lvjson_parse_strict_aarch64_51
+    mov w9, w2
+    sub w9, w9, w4
+    cmp w9, #4
+    b.hs Lvjson_parse_strict_aarch64_52
+    mov w4, w2
+    b Lvjson_parse_strict_aarch64_53
+Lvjson_parse_strict_aarch64_52:
     mov w6, #0
     ldrb w8, [x1, w4, uxtw]
     add w8, w8, #3392
@@ -635,7 +648,14 @@ Lvjson_parse_strict_aarch64_44:
     mov w9, w6
     sub w9, w9, w8
     cmp w9, #1024
-    b.hs Lvjson_parse_strict_aarch64_50
+    b.hs Lvjson_parse_strict_aarch64_54
+    mov w8, w2
+    sub w8, w8, w4
+    cmp w8, #6
+    b.hs Lvjson_parse_strict_aarch64_55
+    mov w4, w2
+    b Lvjson_parse_strict_aarch64_56
+Lvjson_parse_strict_aarch64_55:
     add w4, w4, #2
     mov w6, #0
     ldrb w8, [x1, w4, uxtw]
@@ -666,27 +686,40 @@ Lvjson_parse_strict_aarch64_44:
     add w6, w6, w9
     mov w8, #9216
     add w6, w6, w8
-Lvjson_parse_strict_aarch64_50:
-    b Lvjson_parse_strict_aarch64_51
-Lvjson_parse_strict_aarch64_49:
+Lvjson_parse_strict_aarch64_56:
+Lvjson_parse_strict_aarch64_54:
+Lvjson_parse_strict_aarch64_53:
+    b Lvjson_parse_strict_aarch64_57
+Lvjson_parse_strict_aarch64_51:
     add w6, w6, #3136
     ldrb w6, [x12, w6, uxtw]
-Lvjson_parse_strict_aarch64_51:
+Lvjson_parse_strict_aarch64_57:
+Lvjson_parse_strict_aarch64_50:
+Lvjson_parse_strict_aarch64_49:
+    b Lvjson_parse_strict_aarch64_58
 Lvjson_parse_strict_aarch64_48:
-    b Lvjson_parse_strict_aarch64_52
-Lvjson_parse_strict_aarch64_47:
     cmp w6, #224
-    b.hs Lvjson_parse_strict_aarch64_53
+    b.hs Lvjson_parse_strict_aarch64_59
+    cmp w4, w2
+    b.hs Lvjson_parse_strict_aarch64_60
     and w6, w6, #31
     ldrb w8, [x1, w4, uxtw]
     and w8, w8, #63
     lsl w6, w6, #6
     add w6, w6, w8
     add w4, w4, #1
-    b Lvjson_parse_strict_aarch64_54
-Lvjson_parse_strict_aarch64_53:
+Lvjson_parse_strict_aarch64_60:
+    b Lvjson_parse_strict_aarch64_61
+Lvjson_parse_strict_aarch64_59:
     cmp w6, #240
-    b.hs Lvjson_parse_strict_aarch64_55
+    b.hs Lvjson_parse_strict_aarch64_62
+    mov w9, w2
+    sub w9, w9, w4
+    cmp w9, #2
+    b.hs Lvjson_parse_strict_aarch64_63
+    mov w4, w2
+    b Lvjson_parse_strict_aarch64_64
+Lvjson_parse_strict_aarch64_63:
     and w6, w6, #15
     ldrb w8, [x1, w4, uxtw]
     and w8, w8, #63
@@ -698,8 +731,16 @@ Lvjson_parse_strict_aarch64_53:
     lsl w6, w6, #6
     add w6, w6, w8
     add w4, w4, #1
-    b Lvjson_parse_strict_aarch64_56
-Lvjson_parse_strict_aarch64_55:
+Lvjson_parse_strict_aarch64_64:
+    b Lvjson_parse_strict_aarch64_65
+Lvjson_parse_strict_aarch64_62:
+    mov w9, w2
+    sub w9, w9, w4
+    cmp w9, #3
+    b.hs Lvjson_parse_strict_aarch64_66
+    mov w4, w2
+    b Lvjson_parse_strict_aarch64_67
+Lvjson_parse_strict_aarch64_66:
     and w6, w6, #7
     ldrb w8, [x1, w4, uxtw]
     and w8, w8, #63
@@ -716,19 +757,29 @@ Lvjson_parse_strict_aarch64_55:
     lsl w6, w6, #6
     add w6, w6, w8
     add w4, w4, #1
-Lvjson_parse_strict_aarch64_56:
-Lvjson_parse_strict_aarch64_54:
-Lvjson_parse_strict_aarch64_52:
+Lvjson_parse_strict_aarch64_67:
+Lvjson_parse_strict_aarch64_65:
+Lvjson_parse_strict_aarch64_61:
+Lvjson_parse_strict_aarch64_58:
     ldrb w7, [x1, w5, uxtw]
     add w5, w5, #1
     cmp w7, #128
-    b.hs Lvjson_parse_strict_aarch64_57
+    b.hs Lvjson_parse_strict_aarch64_68
     cmp w7, #92
-    b.ne Lvjson_parse_strict_aarch64_58
+    b.ne Lvjson_parse_strict_aarch64_69
+    cmp w5, w3
+    b.hs Lvjson_parse_strict_aarch64_70
     ldrb w7, [x1, w5, uxtw]
     add w5, w5, #1
     cmp w7, #117
-    b.ne Lvjson_parse_strict_aarch64_59
+    b.ne Lvjson_parse_strict_aarch64_71
+    mov w9, w3
+    sub w9, w9, w5
+    cmp w9, #4
+    b.hs Lvjson_parse_strict_aarch64_72
+    mov w5, w3
+    b Lvjson_parse_strict_aarch64_73
+Lvjson_parse_strict_aarch64_72:
     mov w7, #0
     ldrb w8, [x1, w5, uxtw]
     add w8, w8, #3392
@@ -758,7 +809,14 @@ Lvjson_parse_strict_aarch64_52:
     mov w9, w7
     sub w9, w9, w8
     cmp w9, #1024
-    b.hs Lvjson_parse_strict_aarch64_60
+    b.hs Lvjson_parse_strict_aarch64_74
+    mov w8, w3
+    sub w8, w8, w5
+    cmp w8, #6
+    b.hs Lvjson_parse_strict_aarch64_75
+    mov w5, w3
+    b Lvjson_parse_strict_aarch64_76
+Lvjson_parse_strict_aarch64_75:
     add w5, w5, #2
     mov w7, #0
     ldrb w8, [x1, w5, uxtw]
@@ -789,27 +847,40 @@ Lvjson_parse_strict_aarch64_52:
     add w7, w7, w9
     mov w8, #9216
     add w7, w7, w8
-Lvjson_parse_strict_aarch64_60:
-    b Lvjson_parse_strict_aarch64_61
-Lvjson_parse_strict_aarch64_59:
+Lvjson_parse_strict_aarch64_76:
+Lvjson_parse_strict_aarch64_74:
+Lvjson_parse_strict_aarch64_73:
+    b Lvjson_parse_strict_aarch64_77
+Lvjson_parse_strict_aarch64_71:
     add w7, w7, #3136
     ldrb w7, [x12, w7, uxtw]
-Lvjson_parse_strict_aarch64_61:
-Lvjson_parse_strict_aarch64_58:
-    b Lvjson_parse_strict_aarch64_62
-Lvjson_parse_strict_aarch64_57:
+Lvjson_parse_strict_aarch64_77:
+Lvjson_parse_strict_aarch64_70:
+Lvjson_parse_strict_aarch64_69:
+    b Lvjson_parse_strict_aarch64_78
+Lvjson_parse_strict_aarch64_68:
     cmp w7, #224
-    b.hs Lvjson_parse_strict_aarch64_63
+    b.hs Lvjson_parse_strict_aarch64_79
+    cmp w5, w3
+    b.hs Lvjson_parse_strict_aarch64_80
     and w7, w7, #31
     ldrb w8, [x1, w5, uxtw]
     and w8, w8, #63
     lsl w7, w7, #6
     add w7, w7, w8
     add w5, w5, #1
-    b Lvjson_parse_strict_aarch64_64
-Lvjson_parse_strict_aarch64_63:
+Lvjson_parse_strict_aarch64_80:
+    b Lvjson_parse_strict_aarch64_81
+Lvjson_parse_strict_aarch64_79:
     cmp w7, #240
-    b.hs Lvjson_parse_strict_aarch64_65
+    b.hs Lvjson_parse_strict_aarch64_82
+    mov w9, w3
+    sub w9, w9, w5
+    cmp w9, #2
+    b.hs Lvjson_parse_strict_aarch64_83
+    mov w5, w3
+    b Lvjson_parse_strict_aarch64_84
+Lvjson_parse_strict_aarch64_83:
     and w7, w7, #15
     ldrb w8, [x1, w5, uxtw]
     and w8, w8, #63
@@ -821,8 +892,16 @@ Lvjson_parse_strict_aarch64_63:
     lsl w7, w7, #6
     add w7, w7, w8
     add w5, w5, #1
-    b Lvjson_parse_strict_aarch64_66
-Lvjson_parse_strict_aarch64_65:
+Lvjson_parse_strict_aarch64_84:
+    b Lvjson_parse_strict_aarch64_85
+Lvjson_parse_strict_aarch64_82:
+    mov w9, w3
+    sub w9, w9, w5
+    cmp w9, #3
+    b.hs Lvjson_parse_strict_aarch64_86
+    mov w5, w3
+    b Lvjson_parse_strict_aarch64_87
+Lvjson_parse_strict_aarch64_86:
     and w7, w7, #7
     ldrb w8, [x1, w5, uxtw]
     and w8, w8, #63
@@ -839,49 +918,50 @@ Lvjson_parse_strict_aarch64_65:
     lsl w7, w7, #6
     add w7, w7, w8
     add w5, w5, #1
-Lvjson_parse_strict_aarch64_66:
-Lvjson_parse_strict_aarch64_64:
-Lvjson_parse_strict_aarch64_62:
+Lvjson_parse_strict_aarch64_87:
+Lvjson_parse_strict_aarch64_85:
+Lvjson_parse_strict_aarch64_81:
+Lvjson_parse_strict_aarch64_78:
     mov w8, w6
     sub w8, w8, w7
     cmp w8, #0
-    b.ne Lvjson_parse_strict_aarch64_67
-    b Lvjson_parse_strict_aarch64_68
-Lvjson_parse_strict_aarch64_67:
+    b.ne Lvjson_parse_strict_aarch64_88
+    b Lvjson_parse_strict_aarch64_89
+Lvjson_parse_strict_aarch64_88:
     mov w4, w2
-Lvjson_parse_strict_aarch64_68:
-    b Lvjson_parse_strict_aarch64_69
-Lvjson_parse_strict_aarch64_46:
+Lvjson_parse_strict_aarch64_89:
+    b Lvjson_parse_strict_aarch64_90
+Lvjson_parse_strict_aarch64_47:
     mov w6, #1
     mov w7, #0
     mov w4, w2
-Lvjson_parse_strict_aarch64_69:
-Lvjson_parse_strict_aarch64_45:
+Lvjson_parse_strict_aarch64_90:
+Lvjson_parse_strict_aarch64_46:
     cmp w4, w2
-    b.lo Lvjson_parse_strict_aarch64_44
+    b.lo Lvjson_parse_strict_aarch64_45
     mov w8, w6
     sub w8, w8, w7
     cmp w8, #0
-    b.ne Lvjson_parse_strict_aarch64_70
+    b.ne Lvjson_parse_strict_aarch64_91
     cmp w5, w3
-    b.hs Lvjson_parse_strict_aarch64_71
+    b.hs Lvjson_parse_strict_aarch64_92
     mov w7, #1
     mov w6, #0
-Lvjson_parse_strict_aarch64_71:
-Lvjson_parse_strict_aarch64_70:
+Lvjson_parse_strict_aarch64_92:
+Lvjson_parse_strict_aarch64_91:
     mov w8, w6
     sub w8, w8, w7
     cmp w8, #0
-    b.ne Lvjson_parse_strict_aarch64_72
+    b.ne Lvjson_parse_strict_aarch64_93
     fmov w6, s20
     add x13, x0, w6, uxtw #3
     ldr w6, [x13, #0]
     fmov w7, s21
     add x13, x0, w7, uxtw #3
     ldr w7, [x13, #0]
-Lvjson_parse_strict_aarch64_72:
+Lvjson_parse_strict_aarch64_93:
     cmp w7, w6
-    b.hs Lvjson_parse_strict_aarch64_73
+    b.hs Lvjson_parse_strict_aarch64_94
     fmov w4, s21
     add x13, x0, w4, uxtw #3
     ldr w2, [x13, #0]
@@ -896,8 +976,8 @@ Lvjson_parse_strict_aarch64_72:
     fmov s22, w3
     add w4, w4, #1
     fmov s21, w4
-    b Lvjson_parse_strict_aarch64_74
-Lvjson_parse_strict_aarch64_73:
+    b Lvjson_parse_strict_aarch64_95
+Lvjson_parse_strict_aarch64_94:
     fmov w4, s20
     add x13, x0, w4, uxtw #3
     ldr w2, [x13, #0]
@@ -912,26 +992,26 @@ Lvjson_parse_strict_aarch64_73:
     fmov s22, w3
     add w4, w4, #1
     fmov s20, w4
-Lvjson_parse_strict_aarch64_74:
-    b Lvjson_parse_strict_aarch64_75
+Lvjson_parse_strict_aarch64_95:
+    b Lvjson_parse_strict_aarch64_96
+Lvjson_parse_strict_aarch64_44:
+    fmov w4, s20
+    add x13, x0, w4, uxtw #3
+    ldr w2, [x13, #0]
+    add x13, x0, w4, uxtw #3
+    ldr w5, [x13, #4]
+    fmov w3, s22
+    add x13, x0, w3, uxtw #3
+    str w2, [x13, #0]
+    add x13, x0, w3, uxtw #3
+    str w5, [x13, #4]
+    add w3, w3, #1
+    fmov s22, w3
+    add w4, w4, #1
+    fmov s20, w4
+Lvjson_parse_strict_aarch64_96:
+    b Lvjson_parse_strict_aarch64_97
 Lvjson_parse_strict_aarch64_43:
-    fmov w4, s20
-    add x13, x0, w4, uxtw #3
-    ldr w2, [x13, #0]
-    add x13, x0, w4, uxtw #3
-    ldr w5, [x13, #4]
-    fmov w3, s22
-    add x13, x0, w3, uxtw #3
-    str w2, [x13, #0]
-    add x13, x0, w3, uxtw #3
-    str w5, [x13, #4]
-    add w3, w3, #1
-    fmov s22, w3
-    add w4, w4, #1
-    fmov s20, w4
-Lvjson_parse_strict_aarch64_75:
-    b Lvjson_parse_strict_aarch64_76
-Lvjson_parse_strict_aarch64_42:
     fmov w4, s21
     add x13, x0, w4, uxtw #3
     ldr w2, [x13, #0]
@@ -946,57 +1026,57 @@ Lvjson_parse_strict_aarch64_42:
     fmov s22, w3
     add w4, w4, #1
     fmov s21, w4
-Lvjson_parse_strict_aarch64_76:
+Lvjson_parse_strict_aarch64_97:
     mov w2, w10
     fmov w5, s19
     add w2, w2, w5
     fmov w5, s23
     cmp w5, w2
-    b.hs Lvjson_parse_strict_aarch64_77
+    b.hs Lvjson_parse_strict_aarch64_98
     mov w2, w5
-Lvjson_parse_strict_aarch64_77:
+Lvjson_parse_strict_aarch64_98:
     add w2, w2, w10
     fmov w4, s20
     fmov w5, s21
     add w4, w4, w5
-Lvjson_parse_strict_aarch64_41:
+Lvjson_parse_strict_aarch64_42:
     cmp w4, w2
-    b.lo Lvjson_parse_strict_aarch64_40
+    b.lo Lvjson_parse_strict_aarch64_41
     fmov w4, s21
     fmov s20, w4
     fmov w2, s23
-Lvjson_parse_strict_aarch64_37:
+Lvjson_parse_strict_aarch64_38:
     cmp w4, w2
-    b.lo Lvjson_parse_strict_aarch64_36
+    b.lo Lvjson_parse_strict_aarch64_37
     fmov w4, s23
     fmov w2, s22
     fmov s23, w2
     fmov w5, s16
     cmp w2, w4
-    b.hs Lvjson_parse_strict_aarch64_78
+    b.hs Lvjson_parse_strict_aarch64_99
     fmov s20, w5
-    b Lvjson_parse_strict_aarch64_79
-Lvjson_parse_strict_aarch64_78:
+    b Lvjson_parse_strict_aarch64_100
+Lvjson_parse_strict_aarch64_99:
     fmov s20, w4
     fmov s22, w5
-Lvjson_parse_strict_aarch64_79:
+Lvjson_parse_strict_aarch64_100:
     fmov w4, s19
     add w4, w4, w4
     fmov s19, w4
     fmov w2, s23
     fmov w5, s20
     sub w2, w2, w5
-Lvjson_parse_strict_aarch64_35:
+Lvjson_parse_strict_aarch64_36:
     cmp w4, w2
-    b.lo Lvjson_parse_strict_aarch64_34
+    b.lo Lvjson_parse_strict_aarch64_35
     fmov w4, s20
     fmov w2, s23
     mov w10, #0
     sub w10, w10, #1
     add w4, w4, #1
-    b Lvjson_parse_strict_aarch64_81
+    b Lvjson_parse_strict_aarch64_102
 .p2align 4
-Lvjson_parse_strict_aarch64_80:
+Lvjson_parse_strict_aarch64_101:
     fmov s21, w4
     mov w6, w4
     mov w8, w4
@@ -1015,21 +1095,30 @@ Lvjson_parse_strict_aarch64_80:
     sub w3, w3, #1
     mov w6, #0
     mov w7, #0
-    b Lvjson_parse_strict_aarch64_83
+    b Lvjson_parse_strict_aarch64_104
 .p2align 4
-Lvjson_parse_strict_aarch64_82:
+Lvjson_parse_strict_aarch64_103:
     cmp w5, w3
-    b.hs Lvjson_parse_strict_aarch64_84
+    b.hs Lvjson_parse_strict_aarch64_105
     ldrb w6, [x1, w4, uxtw]
     add w4, w4, #1
     cmp w6, #128
-    b.hs Lvjson_parse_strict_aarch64_85
+    b.hs Lvjson_parse_strict_aarch64_106
     cmp w6, #92
-    b.ne Lvjson_parse_strict_aarch64_86
+    b.ne Lvjson_parse_strict_aarch64_107
+    cmp w4, w2
+    b.hs Lvjson_parse_strict_aarch64_108
     ldrb w6, [x1, w4, uxtw]
     add w4, w4, #1
     cmp w6, #117
-    b.ne Lvjson_parse_strict_aarch64_87
+    b.ne Lvjson_parse_strict_aarch64_109
+    mov w9, w2
+    sub w9, w9, w4
+    cmp w9, #4
+    b.hs Lvjson_parse_strict_aarch64_110
+    mov w4, w2
+    b Lvjson_parse_strict_aarch64_111
+Lvjson_parse_strict_aarch64_110:
     mov w6, #0
     ldrb w8, [x1, w4, uxtw]
     add w8, w8, #3392
@@ -1059,7 +1148,14 @@ Lvjson_parse_strict_aarch64_82:
     mov w9, w6
     sub w9, w9, w8
     cmp w9, #1024
-    b.hs Lvjson_parse_strict_aarch64_88
+    b.hs Lvjson_parse_strict_aarch64_112
+    mov w8, w2
+    sub w8, w8, w4
+    cmp w8, #6
+    b.hs Lvjson_parse_strict_aarch64_113
+    mov w4, w2
+    b Lvjson_parse_strict_aarch64_114
+Lvjson_parse_strict_aarch64_113:
     add w4, w4, #2
     mov w6, #0
     ldrb w8, [x1, w4, uxtw]
@@ -1090,27 +1186,40 @@ Lvjson_parse_strict_aarch64_82:
     add w6, w6, w9
     mov w8, #9216
     add w6, w6, w8
-Lvjson_parse_strict_aarch64_88:
-    b Lvjson_parse_strict_aarch64_89
-Lvjson_parse_strict_aarch64_87:
+Lvjson_parse_strict_aarch64_114:
+Lvjson_parse_strict_aarch64_112:
+Lvjson_parse_strict_aarch64_111:
+    b Lvjson_parse_strict_aarch64_115
+Lvjson_parse_strict_aarch64_109:
     add w6, w6, #3136
     ldrb w6, [x12, w6, uxtw]
-Lvjson_parse_strict_aarch64_89:
-Lvjson_parse_strict_aarch64_86:
-    b Lvjson_parse_strict_aarch64_90
-Lvjson_parse_strict_aarch64_85:
+Lvjson_parse_strict_aarch64_115:
+Lvjson_parse_strict_aarch64_108:
+Lvjson_parse_strict_aarch64_107:
+    b Lvjson_parse_strict_aarch64_116
+Lvjson_parse_strict_aarch64_106:
     cmp w6, #224
-    b.hs Lvjson_parse_strict_aarch64_91
+    b.hs Lvjson_parse_strict_aarch64_117
+    cmp w4, w2
+    b.hs Lvjson_parse_strict_aarch64_118
     and w6, w6, #31
     ldrb w8, [x1, w4, uxtw]
     and w8, w8, #63
     lsl w6, w6, #6
     add w6, w6, w8
     add w4, w4, #1
-    b Lvjson_parse_strict_aarch64_92
-Lvjson_parse_strict_aarch64_91:
+Lvjson_parse_strict_aarch64_118:
+    b Lvjson_parse_strict_aarch64_119
+Lvjson_parse_strict_aarch64_117:
     cmp w6, #240
-    b.hs Lvjson_parse_strict_aarch64_93
+    b.hs Lvjson_parse_strict_aarch64_120
+    mov w9, w2
+    sub w9, w9, w4
+    cmp w9, #2
+    b.hs Lvjson_parse_strict_aarch64_121
+    mov w4, w2
+    b Lvjson_parse_strict_aarch64_122
+Lvjson_parse_strict_aarch64_121:
     and w6, w6, #15
     ldrb w8, [x1, w4, uxtw]
     and w8, w8, #63
@@ -1122,8 +1231,16 @@ Lvjson_parse_strict_aarch64_91:
     lsl w6, w6, #6
     add w6, w6, w8
     add w4, w4, #1
-    b Lvjson_parse_strict_aarch64_94
-Lvjson_parse_strict_aarch64_93:
+Lvjson_parse_strict_aarch64_122:
+    b Lvjson_parse_strict_aarch64_123
+Lvjson_parse_strict_aarch64_120:
+    mov w9, w2
+    sub w9, w9, w4
+    cmp w9, #3
+    b.hs Lvjson_parse_strict_aarch64_124
+    mov w4, w2
+    b Lvjson_parse_strict_aarch64_125
+Lvjson_parse_strict_aarch64_124:
     and w6, w6, #7
     ldrb w8, [x1, w4, uxtw]
     and w8, w8, #63
@@ -1140,19 +1257,29 @@ Lvjson_parse_strict_aarch64_93:
     lsl w6, w6, #6
     add w6, w6, w8
     add w4, w4, #1
-Lvjson_parse_strict_aarch64_94:
-Lvjson_parse_strict_aarch64_92:
-Lvjson_parse_strict_aarch64_90:
+Lvjson_parse_strict_aarch64_125:
+Lvjson_parse_strict_aarch64_123:
+Lvjson_parse_strict_aarch64_119:
+Lvjson_parse_strict_aarch64_116:
     ldrb w7, [x1, w5, uxtw]
     add w5, w5, #1
     cmp w7, #128
-    b.hs Lvjson_parse_strict_aarch64_95
+    b.hs Lvjson_parse_strict_aarch64_126
     cmp w7, #92
-    b.ne Lvjson_parse_strict_aarch64_96
+    b.ne Lvjson_parse_strict_aarch64_127
+    cmp w5, w3
+    b.hs Lvjson_parse_strict_aarch64_128
     ldrb w7, [x1, w5, uxtw]
     add w5, w5, #1
     cmp w7, #117
-    b.ne Lvjson_parse_strict_aarch64_97
+    b.ne Lvjson_parse_strict_aarch64_129
+    mov w9, w3
+    sub w9, w9, w5
+    cmp w9, #4
+    b.hs Lvjson_parse_strict_aarch64_130
+    mov w5, w3
+    b Lvjson_parse_strict_aarch64_131
+Lvjson_parse_strict_aarch64_130:
     mov w7, #0
     ldrb w8, [x1, w5, uxtw]
     add w8, w8, #3392
@@ -1182,7 +1309,14 @@ Lvjson_parse_strict_aarch64_90:
     mov w9, w7
     sub w9, w9, w8
     cmp w9, #1024
-    b.hs Lvjson_parse_strict_aarch64_98
+    b.hs Lvjson_parse_strict_aarch64_132
+    mov w8, w3
+    sub w8, w8, w5
+    cmp w8, #6
+    b.hs Lvjson_parse_strict_aarch64_133
+    mov w5, w3
+    b Lvjson_parse_strict_aarch64_134
+Lvjson_parse_strict_aarch64_133:
     add w5, w5, #2
     mov w7, #0
     ldrb w8, [x1, w5, uxtw]
@@ -1213,27 +1347,40 @@ Lvjson_parse_strict_aarch64_90:
     add w7, w7, w9
     mov w8, #9216
     add w7, w7, w8
-Lvjson_parse_strict_aarch64_98:
-    b Lvjson_parse_strict_aarch64_99
-Lvjson_parse_strict_aarch64_97:
+Lvjson_parse_strict_aarch64_134:
+Lvjson_parse_strict_aarch64_132:
+Lvjson_parse_strict_aarch64_131:
+    b Lvjson_parse_strict_aarch64_135
+Lvjson_parse_strict_aarch64_129:
     add w7, w7, #3136
     ldrb w7, [x12, w7, uxtw]
-Lvjson_parse_strict_aarch64_99:
-Lvjson_parse_strict_aarch64_96:
-    b Lvjson_parse_strict_aarch64_100
-Lvjson_parse_strict_aarch64_95:
+Lvjson_parse_strict_aarch64_135:
+Lvjson_parse_strict_aarch64_128:
+Lvjson_parse_strict_aarch64_127:
+    b Lvjson_parse_strict_aarch64_136
+Lvjson_parse_strict_aarch64_126:
     cmp w7, #224
-    b.hs Lvjson_parse_strict_aarch64_101
+    b.hs Lvjson_parse_strict_aarch64_137
+    cmp w5, w3
+    b.hs Lvjson_parse_strict_aarch64_138
     and w7, w7, #31
     ldrb w8, [x1, w5, uxtw]
     and w8, w8, #63
     lsl w7, w7, #6
     add w7, w7, w8
     add w5, w5, #1
-    b Lvjson_parse_strict_aarch64_102
-Lvjson_parse_strict_aarch64_101:
+Lvjson_parse_strict_aarch64_138:
+    b Lvjson_parse_strict_aarch64_139
+Lvjson_parse_strict_aarch64_137:
     cmp w7, #240
-    b.hs Lvjson_parse_strict_aarch64_103
+    b.hs Lvjson_parse_strict_aarch64_140
+    mov w9, w3
+    sub w9, w9, w5
+    cmp w9, #2
+    b.hs Lvjson_parse_strict_aarch64_141
+    mov w5, w3
+    b Lvjson_parse_strict_aarch64_142
+Lvjson_parse_strict_aarch64_141:
     and w7, w7, #15
     ldrb w8, [x1, w5, uxtw]
     and w8, w8, #63
@@ -1245,8 +1392,16 @@ Lvjson_parse_strict_aarch64_101:
     lsl w7, w7, #6
     add w7, w7, w8
     add w5, w5, #1
-    b Lvjson_parse_strict_aarch64_104
-Lvjson_parse_strict_aarch64_103:
+Lvjson_parse_strict_aarch64_142:
+    b Lvjson_parse_strict_aarch64_143
+Lvjson_parse_strict_aarch64_140:
+    mov w9, w3
+    sub w9, w9, w5
+    cmp w9, #3
+    b.hs Lvjson_parse_strict_aarch64_144
+    mov w5, w3
+    b Lvjson_parse_strict_aarch64_145
+Lvjson_parse_strict_aarch64_144:
     and w7, w7, #7
     ldrb w8, [x1, w5, uxtw]
     and w8, w8, #63
@@ -1263,85 +1418,86 @@ Lvjson_parse_strict_aarch64_103:
     lsl w7, w7, #6
     add w7, w7, w8
     add w5, w5, #1
-Lvjson_parse_strict_aarch64_104:
-Lvjson_parse_strict_aarch64_102:
-Lvjson_parse_strict_aarch64_100:
+Lvjson_parse_strict_aarch64_145:
+Lvjson_parse_strict_aarch64_143:
+Lvjson_parse_strict_aarch64_139:
+Lvjson_parse_strict_aarch64_136:
     mov w8, w6
     sub w8, w8, w7
     cmp w8, #0
-    b.ne Lvjson_parse_strict_aarch64_105
-    b Lvjson_parse_strict_aarch64_106
-Lvjson_parse_strict_aarch64_105:
+    b.ne Lvjson_parse_strict_aarch64_146
+    b Lvjson_parse_strict_aarch64_147
+Lvjson_parse_strict_aarch64_146:
     mov w4, w2
-Lvjson_parse_strict_aarch64_106:
-    b Lvjson_parse_strict_aarch64_107
-Lvjson_parse_strict_aarch64_84:
+Lvjson_parse_strict_aarch64_147:
+    b Lvjson_parse_strict_aarch64_148
+Lvjson_parse_strict_aarch64_105:
     mov w6, #1
     mov w7, #0
     mov w4, w2
-Lvjson_parse_strict_aarch64_107:
-Lvjson_parse_strict_aarch64_83:
+Lvjson_parse_strict_aarch64_148:
+Lvjson_parse_strict_aarch64_104:
     cmp w4, w2
-    b.lo Lvjson_parse_strict_aarch64_82
+    b.lo Lvjson_parse_strict_aarch64_103
     mov w8, w6
     sub w8, w8, w7
     cmp w8, #0
-    b.ne Lvjson_parse_strict_aarch64_108
+    b.ne Lvjson_parse_strict_aarch64_149
     cmp w5, w3
-    b.hs Lvjson_parse_strict_aarch64_109
+    b.hs Lvjson_parse_strict_aarch64_150
     mov w7, #1
     mov w6, #0
-Lvjson_parse_strict_aarch64_109:
-Lvjson_parse_strict_aarch64_108:
+Lvjson_parse_strict_aarch64_150:
+Lvjson_parse_strict_aarch64_149:
     mov w8, w6
     sub w8, w8, w7
     cmp w8, #0
-    b.ne Lvjson_parse_strict_aarch64_110
+    b.ne Lvjson_parse_strict_aarch64_151
     fmov w4, s21
     add x13, x0, w4, uxtw #3
     ldr w4, [x13, #0]
     cmp w4, w10
-    b.hs Lvjson_parse_strict_aarch64_111
+    b.hs Lvjson_parse_strict_aarch64_152
     mov w10, w4
-Lvjson_parse_strict_aarch64_111:
-Lvjson_parse_strict_aarch64_110:
+Lvjson_parse_strict_aarch64_152:
+Lvjson_parse_strict_aarch64_151:
     fmov w4, s21
     add w4, w4, #1
     fmov w2, s23
-Lvjson_parse_strict_aarch64_81:
+Lvjson_parse_strict_aarch64_102:
     cmp w4, w2
-    b.lo Lvjson_parse_strict_aarch64_80
+    b.lo Lvjson_parse_strict_aarch64_101
     add w10, w10, #1
     cmp w10, #0
-    b.ne Lvjson_parse_strict_aarch64_112
+    b.ne Lvjson_parse_strict_aarch64_153
     fmov w4, s18
     add w4, w4, #1
     fmov w5, s16
-    b Lvjson_parse_strict_aarch64_113
-Lvjson_parse_strict_aarch64_112:
+    b Lvjson_parse_strict_aarch64_154
+Lvjson_parse_strict_aarch64_153:
     mov w5, #0
     sub w5, w5, w10
     mov w4, w5
-Lvjson_parse_strict_aarch64_113:
-Lvjson_parse_strict_aarch64_33:
-    b Lvjson_parse_strict_aarch64_114
+Lvjson_parse_strict_aarch64_154:
+Lvjson_parse_strict_aarch64_34:
+    b Lvjson_parse_strict_aarch64_155
 Lvjson_parse_strict_aarch64_25:
     add w4, w4, #1
-Lvjson_parse_strict_aarch64_114:
+Lvjson_parse_strict_aarch64_155:
 Lvjson_parse_strict_aarch64_24:
     cmp w4, w5
     b.lo Lvjson_parse_strict_aarch64_23
-    b Lvjson_parse_strict_aarch64_115
+    b Lvjson_parse_strict_aarch64_156
 Lvjson_parse_strict_aarch64_22:
     cmp w6, #50
-    b.ne Lvjson_parse_strict_aarch64_116
+    b.ne Lvjson_parse_strict_aarch64_157
     mov w5, #0
     sub w5, w5, w4
-    b Lvjson_parse_strict_aarch64_117
-Lvjson_parse_strict_aarch64_116:
+    b Lvjson_parse_strict_aarch64_158
+Lvjson_parse_strict_aarch64_157:
     mov w5, #0
-Lvjson_parse_strict_aarch64_117:
-Lvjson_parse_strict_aarch64_115:
+Lvjson_parse_strict_aarch64_158:
+Lvjson_parse_strict_aarch64_156:
     mov w0, w5
     ret
 .p2align 6

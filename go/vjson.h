@@ -37,9 +37,13 @@ typedef struct {
    compared by the text they stand for, so "a" and "\u0061" are the same key.
    Besides the entries themselves this needs two spare entries for each key of
    the object with the most keys. It takes O(n log n) time whatever src holds.
-   src and tape must not overlap. Until the call returns, src must not change
-   and no other thread may write to tape: while an array or object is open, its
-   entry holds a link that the parser follows. */
+   src and tape must not overlap. No other thread may write to tape until the
+   call returns: while an array or object is open, its entry holds a link that
+   the parser follows. src should not change either. If it does, say because
+   it is memory shared with another process, the result means nothing, but the
+   call still returns, stays inside both buffers, and leaves only entries with
+   start < n and 0 < stop <= n. To trust the result, copy src first and use only
+   the copy. */
 int32_t vjson_parse(vjson_entry *tape, size_t capacity, const uint8_t *src, size_t n);
 
 /* The same, but accepts an object that repeats a key, as the RFC allows. The
@@ -57,9 +61,9 @@ static inline size_t vjson_error_offset(int32_t result) { return (size_t)(-(resu
 
 /* Decode the inside of a JSON string, that is src[start + 1] up to
    src[stop - 1] of an accepted string, to UTF-8. Writes at most n bytes to dst
-   and returns how many. dst must have room for n bytes and not overlap src,
-   and src must not change during the call. Text that the parser would not
-   accept gives meaningless bytes, but stays in bounds. */
+   and returns how many. dst must have room for n bytes and not overlap src.
+   Text that the parser would not accept, or that changes during the call, gives
+   meaningless bytes, but stays in bounds. */
 int32_t vjson_unescape(uint8_t *dst, const uint8_t *src, size_t n);
 
 /* Name of the implementation in use. */

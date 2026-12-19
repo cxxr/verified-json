@@ -508,11 +508,15 @@ Lvjson_parse_strict_armv7_23:
     add r5, r5, #1
     mov r7, r4
     vmov r8, s9
-    b Lvjson_parse_strict_armv7_27
-.p2align 4
+    cmp r4, r6
+    bhs Lvjson_parse_strict_armv7_26
+    mov r6, r4
 Lvjson_parse_strict_armv7_26:
+    b Lvjson_parse_strict_armv7_28
+.p2align 4
+Lvjson_parse_strict_armv7_27:
     cmp r7, r8
-    bhs Lvjson_parse_strict_armv7_28
+    bhs Lvjson_parse_strict_armv7_29
     add r11, r0, r5, lsl #3
     ldr r9, [r11, #0]
     add r11, r0, r7, lsl #3
@@ -528,30 +532,30 @@ Lvjson_parse_strict_armv7_26:
     ldrb r9, [r1, r9]
     and r9, r9, #31
     cmp r9, #27
-    bne Lvjson_parse_strict_armv7_29
+    bne Lvjson_parse_strict_armv7_30
     add r11, r0, r5, lsl #3
     ldr r5, [r11, #4]
-    b Lvjson_parse_strict_armv7_30
-Lvjson_parse_strict_armv7_29:
-    add r5, r5, #1
-Lvjson_parse_strict_armv7_30:
     b Lvjson_parse_strict_armv7_31
-Lvjson_parse_strict_armv7_28:
+Lvjson_parse_strict_armv7_30:
+    add r5, r5, #1
+Lvjson_parse_strict_armv7_31:
+    b Lvjson_parse_strict_armv7_32
+Lvjson_parse_strict_armv7_29:
     add r7, r7, #1
     mov r5, r6
-Lvjson_parse_strict_armv7_31:
-Lvjson_parse_strict_armv7_27:
+Lvjson_parse_strict_armv7_32:
+Lvjson_parse_strict_armv7_28:
     cmp r5, r6
-    blo Lvjson_parse_strict_armv7_26
+    blo Lvjson_parse_strict_armv7_27
     mov r9, r7
     sub r9, r9, r4
     add r9, r9, r7
     cmp r8, r9
-    bhs Lvjson_parse_strict_armv7_32
+    bhs Lvjson_parse_strict_armv7_33
     movw r4, #0
     mov r12, r4
-    b Lvjson_parse_strict_armv7_33
-Lvjson_parse_strict_armv7_32:
+    b Lvjson_parse_strict_armv7_34
+Lvjson_parse_strict_armv7_33:
     vmov s12, r4
     vmov s14, r7
     vmov s15, r7
@@ -559,20 +563,20 @@ Lvjson_parse_strict_armv7_32:
     sub r2, r2, r4
     movw r12, #1
     vmov s11, r12
-    b Lvjson_parse_strict_armv7_35
+    b Lvjson_parse_strict_armv7_36
 .p2align 4
-Lvjson_parse_strict_armv7_34:
+Lvjson_parse_strict_armv7_35:
     vmov r12, s12
     vmov r2, s15
-    b Lvjson_parse_strict_armv7_37
+    b Lvjson_parse_strict_armv7_38
 .p2align 4
-Lvjson_parse_strict_armv7_36:
+Lvjson_parse_strict_armv7_37:
     vmov r4, s11
     add r12, r12, r4
     cmp r2, r12
-    bhs Lvjson_parse_strict_armv7_38
+    bhs Lvjson_parse_strict_armv7_39
     mov r12, r2
-Lvjson_parse_strict_armv7_38:
+Lvjson_parse_strict_armv7_39:
     mov r9, r12
     vmov s13, r12
     mov r2, r9
@@ -580,24 +584,24 @@ Lvjson_parse_strict_armv7_38:
     add r2, r2, r4
     vmov r4, s15
     cmp r4, r2
-    bhs Lvjson_parse_strict_armv7_39
+    bhs Lvjson_parse_strict_armv7_40
     mov r2, r4
-Lvjson_parse_strict_armv7_39:
+Lvjson_parse_strict_armv7_40:
     add r2, r2, r9
     vmov r12, s12
     vmov r4, s13
     add r12, r12, r4
-    b Lvjson_parse_strict_armv7_41
+    b Lvjson_parse_strict_armv7_42
 .p2align 4
-Lvjson_parse_strict_armv7_40:
+Lvjson_parse_strict_armv7_41:
     mov r6, r2
     sub r6, r6, r9
     vmov r7, s12
     vmov r5, s13
     cmp r7, r9
-    bhs Lvjson_parse_strict_armv7_42
-    cmp r5, r6
     bhs Lvjson_parse_strict_armv7_43
+    cmp r5, r6
+    bhs Lvjson_parse_strict_armv7_44
     add r11, r0, r7, lsl #3
     ldr r12, [r11, #0]
     add r12, r12, #1
@@ -612,21 +616,30 @@ Lvjson_parse_strict_armv7_40:
     sub r3, r3, #1
     movw r5, #0
     movw r6, #0
-    b Lvjson_parse_strict_armv7_45
+    b Lvjson_parse_strict_armv7_46
 .p2align 4
-Lvjson_parse_strict_armv7_44:
+Lvjson_parse_strict_armv7_45:
     cmp r4, r3
-    bhs Lvjson_parse_strict_armv7_46
+    bhs Lvjson_parse_strict_armv7_47
     ldrb r5, [r1, r12]
     add r12, r12, #1
     cmp r5, #128
-    bhs Lvjson_parse_strict_armv7_47
+    bhs Lvjson_parse_strict_armv7_48
     cmp r5, #92
-    bne Lvjson_parse_strict_armv7_48
+    bne Lvjson_parse_strict_armv7_49
+    cmp r12, r2
+    bhs Lvjson_parse_strict_armv7_50
     ldrb r5, [r1, r12]
     add r12, r12, #1
     cmp r5, #117
-    bne Lvjson_parse_strict_armv7_49
+    bne Lvjson_parse_strict_armv7_51
+    mov r8, r2
+    sub r8, r8, r12
+    cmp r8, #4
+    bhs Lvjson_parse_strict_armv7_52
+    mov r12, r2
+    b Lvjson_parse_strict_armv7_53
+Lvjson_parse_strict_armv7_52:
     movw r5, #0
     ldrb r7, [r1, r12]
     add r7, r7, #3392
@@ -656,7 +669,14 @@ Lvjson_parse_strict_armv7_44:
     mov r8, r5
     sub r8, r8, r7
     cmp r8, #1024
-    bhs Lvjson_parse_strict_armv7_50
+    bhs Lvjson_parse_strict_armv7_54
+    mov r7, r2
+    sub r7, r7, r12
+    cmp r7, #6
+    bhs Lvjson_parse_strict_armv7_55
+    mov r12, r2
+    b Lvjson_parse_strict_armv7_56
+Lvjson_parse_strict_armv7_55:
     add r12, r12, #2
     movw r5, #0
     ldrb r7, [r1, r12]
@@ -687,27 +707,40 @@ Lvjson_parse_strict_armv7_44:
     add r5, r5, r8
     movw r7, #9216
     add r5, r5, r7
-Lvjson_parse_strict_armv7_50:
-    b Lvjson_parse_strict_armv7_51
-Lvjson_parse_strict_armv7_49:
+Lvjson_parse_strict_armv7_56:
+Lvjson_parse_strict_armv7_54:
+Lvjson_parse_strict_armv7_53:
+    b Lvjson_parse_strict_armv7_57
+Lvjson_parse_strict_armv7_51:
     add r5, r5, #3136
     ldrb r5, [r10, r5]
-Lvjson_parse_strict_armv7_51:
+Lvjson_parse_strict_armv7_57:
+Lvjson_parse_strict_armv7_50:
+Lvjson_parse_strict_armv7_49:
+    b Lvjson_parse_strict_armv7_58
 Lvjson_parse_strict_armv7_48:
-    b Lvjson_parse_strict_armv7_52
-Lvjson_parse_strict_armv7_47:
     cmp r5, #224
-    bhs Lvjson_parse_strict_armv7_53
+    bhs Lvjson_parse_strict_armv7_59
+    cmp r12, r2
+    bhs Lvjson_parse_strict_armv7_60
     and r5, r5, #31
     ldrb r7, [r1, r12]
     and r7, r7, #63
     lsl r5, r5, #6
     add r5, r5, r7
     add r12, r12, #1
-    b Lvjson_parse_strict_armv7_54
-Lvjson_parse_strict_armv7_53:
+Lvjson_parse_strict_armv7_60:
+    b Lvjson_parse_strict_armv7_61
+Lvjson_parse_strict_armv7_59:
     cmp r5, #240
-    bhs Lvjson_parse_strict_armv7_55
+    bhs Lvjson_parse_strict_armv7_62
+    mov r8, r2
+    sub r8, r8, r12
+    cmp r8, #2
+    bhs Lvjson_parse_strict_armv7_63
+    mov r12, r2
+    b Lvjson_parse_strict_armv7_64
+Lvjson_parse_strict_armv7_63:
     and r5, r5, #15
     ldrb r7, [r1, r12]
     and r7, r7, #63
@@ -719,8 +752,16 @@ Lvjson_parse_strict_armv7_53:
     lsl r5, r5, #6
     add r5, r5, r7
     add r12, r12, #1
-    b Lvjson_parse_strict_armv7_56
-Lvjson_parse_strict_armv7_55:
+Lvjson_parse_strict_armv7_64:
+    b Lvjson_parse_strict_armv7_65
+Lvjson_parse_strict_armv7_62:
+    mov r8, r2
+    sub r8, r8, r12
+    cmp r8, #3
+    bhs Lvjson_parse_strict_armv7_66
+    mov r12, r2
+    b Lvjson_parse_strict_armv7_67
+Lvjson_parse_strict_armv7_66:
     and r5, r5, #7
     ldrb r7, [r1, r12]
     and r7, r7, #63
@@ -737,19 +778,29 @@ Lvjson_parse_strict_armv7_55:
     lsl r5, r5, #6
     add r5, r5, r7
     add r12, r12, #1
-Lvjson_parse_strict_armv7_56:
-Lvjson_parse_strict_armv7_54:
-Lvjson_parse_strict_armv7_52:
+Lvjson_parse_strict_armv7_67:
+Lvjson_parse_strict_armv7_65:
+Lvjson_parse_strict_armv7_61:
+Lvjson_parse_strict_armv7_58:
     ldrb r6, [r1, r4]
     add r4, r4, #1
     cmp r6, #128
-    bhs Lvjson_parse_strict_armv7_57
+    bhs Lvjson_parse_strict_armv7_68
     cmp r6, #92
-    bne Lvjson_parse_strict_armv7_58
+    bne Lvjson_parse_strict_armv7_69
+    cmp r4, r3
+    bhs Lvjson_parse_strict_armv7_70
     ldrb r6, [r1, r4]
     add r4, r4, #1
     cmp r6, #117
-    bne Lvjson_parse_strict_armv7_59
+    bne Lvjson_parse_strict_armv7_71
+    mov r8, r3
+    sub r8, r8, r4
+    cmp r8, #4
+    bhs Lvjson_parse_strict_armv7_72
+    mov r4, r3
+    b Lvjson_parse_strict_armv7_73
+Lvjson_parse_strict_armv7_72:
     movw r6, #0
     ldrb r7, [r1, r4]
     add r7, r7, #3392
@@ -779,7 +830,14 @@ Lvjson_parse_strict_armv7_52:
     mov r8, r6
     sub r8, r8, r7
     cmp r8, #1024
-    bhs Lvjson_parse_strict_armv7_60
+    bhs Lvjson_parse_strict_armv7_74
+    mov r7, r3
+    sub r7, r7, r4
+    cmp r7, #6
+    bhs Lvjson_parse_strict_armv7_75
+    mov r4, r3
+    b Lvjson_parse_strict_armv7_76
+Lvjson_parse_strict_armv7_75:
     add r4, r4, #2
     movw r6, #0
     ldrb r7, [r1, r4]
@@ -810,27 +868,40 @@ Lvjson_parse_strict_armv7_52:
     add r6, r6, r8
     movw r7, #9216
     add r6, r6, r7
-Lvjson_parse_strict_armv7_60:
-    b Lvjson_parse_strict_armv7_61
-Lvjson_parse_strict_armv7_59:
+Lvjson_parse_strict_armv7_76:
+Lvjson_parse_strict_armv7_74:
+Lvjson_parse_strict_armv7_73:
+    b Lvjson_parse_strict_armv7_77
+Lvjson_parse_strict_armv7_71:
     add r6, r6, #3136
     ldrb r6, [r10, r6]
-Lvjson_parse_strict_armv7_61:
-Lvjson_parse_strict_armv7_58:
-    b Lvjson_parse_strict_armv7_62
-Lvjson_parse_strict_armv7_57:
+Lvjson_parse_strict_armv7_77:
+Lvjson_parse_strict_armv7_70:
+Lvjson_parse_strict_armv7_69:
+    b Lvjson_parse_strict_armv7_78
+Lvjson_parse_strict_armv7_68:
     cmp r6, #224
-    bhs Lvjson_parse_strict_armv7_63
+    bhs Lvjson_parse_strict_armv7_79
+    cmp r4, r3
+    bhs Lvjson_parse_strict_armv7_80
     and r6, r6, #31
     ldrb r7, [r1, r4]
     and r7, r7, #63
     lsl r6, r6, #6
     add r6, r6, r7
     add r4, r4, #1
-    b Lvjson_parse_strict_armv7_64
-Lvjson_parse_strict_armv7_63:
+Lvjson_parse_strict_armv7_80:
+    b Lvjson_parse_strict_armv7_81
+Lvjson_parse_strict_armv7_79:
     cmp r6, #240
-    bhs Lvjson_parse_strict_armv7_65
+    bhs Lvjson_parse_strict_armv7_82
+    mov r8, r3
+    sub r8, r8, r4
+    cmp r8, #2
+    bhs Lvjson_parse_strict_armv7_83
+    mov r4, r3
+    b Lvjson_parse_strict_armv7_84
+Lvjson_parse_strict_armv7_83:
     and r6, r6, #15
     ldrb r7, [r1, r4]
     and r7, r7, #63
@@ -842,8 +913,16 @@ Lvjson_parse_strict_armv7_63:
     lsl r6, r6, #6
     add r6, r6, r7
     add r4, r4, #1
-    b Lvjson_parse_strict_armv7_66
-Lvjson_parse_strict_armv7_65:
+Lvjson_parse_strict_armv7_84:
+    b Lvjson_parse_strict_armv7_85
+Lvjson_parse_strict_armv7_82:
+    mov r8, r3
+    sub r8, r8, r4
+    cmp r8, #3
+    bhs Lvjson_parse_strict_armv7_86
+    mov r4, r3
+    b Lvjson_parse_strict_armv7_87
+Lvjson_parse_strict_armv7_86:
     and r6, r6, #7
     ldrb r7, [r1, r4]
     and r7, r7, #63
@@ -860,49 +939,50 @@ Lvjson_parse_strict_armv7_65:
     lsl r6, r6, #6
     add r6, r6, r7
     add r4, r4, #1
-Lvjson_parse_strict_armv7_66:
-Lvjson_parse_strict_armv7_64:
-Lvjson_parse_strict_armv7_62:
+Lvjson_parse_strict_armv7_87:
+Lvjson_parse_strict_armv7_85:
+Lvjson_parse_strict_armv7_81:
+Lvjson_parse_strict_armv7_78:
     mov r7, r5
     sub r7, r7, r6
     cmp r7, #0
-    bne Lvjson_parse_strict_armv7_67
-    b Lvjson_parse_strict_armv7_68
-Lvjson_parse_strict_armv7_67:
+    bne Lvjson_parse_strict_armv7_88
+    b Lvjson_parse_strict_armv7_89
+Lvjson_parse_strict_armv7_88:
     mov r12, r2
-Lvjson_parse_strict_armv7_68:
-    b Lvjson_parse_strict_armv7_69
-Lvjson_parse_strict_armv7_46:
+Lvjson_parse_strict_armv7_89:
+    b Lvjson_parse_strict_armv7_90
+Lvjson_parse_strict_armv7_47:
     movw r5, #1
     movw r6, #0
     mov r12, r2
-Lvjson_parse_strict_armv7_69:
-Lvjson_parse_strict_armv7_45:
+Lvjson_parse_strict_armv7_90:
+Lvjson_parse_strict_armv7_46:
     cmp r12, r2
-    blo Lvjson_parse_strict_armv7_44
+    blo Lvjson_parse_strict_armv7_45
     mov r7, r5
     sub r7, r7, r6
     cmp r7, #0
-    bne Lvjson_parse_strict_armv7_70
+    bne Lvjson_parse_strict_armv7_91
     cmp r4, r3
-    bhs Lvjson_parse_strict_armv7_71
+    bhs Lvjson_parse_strict_armv7_92
     movw r6, #1
     movw r5, #0
-Lvjson_parse_strict_armv7_71:
-Lvjson_parse_strict_armv7_70:
+Lvjson_parse_strict_armv7_92:
+Lvjson_parse_strict_armv7_91:
     mov r7, r5
     sub r7, r7, r6
     cmp r7, #0
-    bne Lvjson_parse_strict_armv7_72
+    bne Lvjson_parse_strict_armv7_93
     vmov r5, s12
     add r11, r0, r5, lsl #3
     ldr r5, [r11, #0]
     vmov r6, s13
     add r11, r0, r6, lsl #3
     ldr r6, [r11, #0]
-Lvjson_parse_strict_armv7_72:
+Lvjson_parse_strict_armv7_93:
     cmp r6, r5
-    bhs Lvjson_parse_strict_armv7_73
+    bhs Lvjson_parse_strict_armv7_94
     vmov r12, s13
     add r11, r0, r12, lsl #3
     ldr r2, [r11, #0]
@@ -917,8 +997,8 @@ Lvjson_parse_strict_armv7_72:
     vmov s14, r3
     add r12, r12, #1
     vmov s13, r12
-    b Lvjson_parse_strict_armv7_74
-Lvjson_parse_strict_armv7_73:
+    b Lvjson_parse_strict_armv7_95
+Lvjson_parse_strict_armv7_94:
     vmov r12, s12
     add r11, r0, r12, lsl #3
     ldr r2, [r11, #0]
@@ -933,26 +1013,26 @@ Lvjson_parse_strict_armv7_73:
     vmov s14, r3
     add r12, r12, #1
     vmov s12, r12
-Lvjson_parse_strict_armv7_74:
-    b Lvjson_parse_strict_armv7_75
+Lvjson_parse_strict_armv7_95:
+    b Lvjson_parse_strict_armv7_96
+Lvjson_parse_strict_armv7_44:
+    vmov r12, s12
+    add r11, r0, r12, lsl #3
+    ldr r2, [r11, #0]
+    add r11, r0, r12, lsl #3
+    ldr r4, [r11, #4]
+    vmov r3, s14
+    add r11, r0, r3, lsl #3
+    str r2, [r11, #0]
+    add r11, r0, r3, lsl #3
+    str r4, [r11, #4]
+    add r3, r3, #1
+    vmov s14, r3
+    add r12, r12, #1
+    vmov s12, r12
+Lvjson_parse_strict_armv7_96:
+    b Lvjson_parse_strict_armv7_97
 Lvjson_parse_strict_armv7_43:
-    vmov r12, s12
-    add r11, r0, r12, lsl #3
-    ldr r2, [r11, #0]
-    add r11, r0, r12, lsl #3
-    ldr r4, [r11, #4]
-    vmov r3, s14
-    add r11, r0, r3, lsl #3
-    str r2, [r11, #0]
-    add r11, r0, r3, lsl #3
-    str r4, [r11, #4]
-    add r3, r3, #1
-    vmov s14, r3
-    add r12, r12, #1
-    vmov s12, r12
-Lvjson_parse_strict_armv7_75:
-    b Lvjson_parse_strict_armv7_76
-Lvjson_parse_strict_armv7_42:
     vmov r12, s13
     add r11, r0, r12, lsl #3
     ldr r2, [r11, #0]
@@ -967,57 +1047,57 @@ Lvjson_parse_strict_armv7_42:
     vmov s14, r3
     add r12, r12, #1
     vmov s13, r12
-Lvjson_parse_strict_armv7_76:
+Lvjson_parse_strict_armv7_97:
     mov r2, r9
     vmov r4, s11
     add r2, r2, r4
     vmov r4, s15
     cmp r4, r2
-    bhs Lvjson_parse_strict_armv7_77
+    bhs Lvjson_parse_strict_armv7_98
     mov r2, r4
-Lvjson_parse_strict_armv7_77:
+Lvjson_parse_strict_armv7_98:
     add r2, r2, r9
     vmov r12, s12
     vmov r4, s13
     add r12, r12, r4
-Lvjson_parse_strict_armv7_41:
+Lvjson_parse_strict_armv7_42:
     cmp r12, r2
-    blo Lvjson_parse_strict_armv7_40
+    blo Lvjson_parse_strict_armv7_41
     vmov r12, s13
     vmov s12, r12
     vmov r2, s15
-Lvjson_parse_strict_armv7_37:
+Lvjson_parse_strict_armv7_38:
     cmp r12, r2
-    blo Lvjson_parse_strict_armv7_36
+    blo Lvjson_parse_strict_armv7_37
     vmov r12, s15
     vmov r2, s14
     vmov s15, r2
     vmov r4, s8
     cmp r2, r12
-    bhs Lvjson_parse_strict_armv7_78
+    bhs Lvjson_parse_strict_armv7_99
     vmov s12, r4
-    b Lvjson_parse_strict_armv7_79
-Lvjson_parse_strict_armv7_78:
+    b Lvjson_parse_strict_armv7_100
+Lvjson_parse_strict_armv7_99:
     vmov s12, r12
     vmov s14, r4
-Lvjson_parse_strict_armv7_79:
+Lvjson_parse_strict_armv7_100:
     vmov r12, s11
     add r12, r12, r12
     vmov s11, r12
     vmov r2, s15
     vmov r4, s12
     sub r2, r2, r4
-Lvjson_parse_strict_armv7_35:
+Lvjson_parse_strict_armv7_36:
     cmp r12, r2
-    blo Lvjson_parse_strict_armv7_34
+    blo Lvjson_parse_strict_armv7_35
     vmov r12, s12
     vmov r2, s15
     movw r9, #0
     sub r9, r9, #1
     add r12, r12, #1
-    b Lvjson_parse_strict_armv7_81
+    b Lvjson_parse_strict_armv7_102
 .p2align 4
-Lvjson_parse_strict_armv7_80:
+Lvjson_parse_strict_armv7_101:
     vmov s13, r12
     mov r5, r12
     mov r7, r12
@@ -1036,21 +1116,30 @@ Lvjson_parse_strict_armv7_80:
     sub r3, r3, #1
     movw r5, #0
     movw r6, #0
-    b Lvjson_parse_strict_armv7_83
+    b Lvjson_parse_strict_armv7_104
 .p2align 4
-Lvjson_parse_strict_armv7_82:
+Lvjson_parse_strict_armv7_103:
     cmp r4, r3
-    bhs Lvjson_parse_strict_armv7_84
+    bhs Lvjson_parse_strict_armv7_105
     ldrb r5, [r1, r12]
     add r12, r12, #1
     cmp r5, #128
-    bhs Lvjson_parse_strict_armv7_85
+    bhs Lvjson_parse_strict_armv7_106
     cmp r5, #92
-    bne Lvjson_parse_strict_armv7_86
+    bne Lvjson_parse_strict_armv7_107
+    cmp r12, r2
+    bhs Lvjson_parse_strict_armv7_108
     ldrb r5, [r1, r12]
     add r12, r12, #1
     cmp r5, #117
-    bne Lvjson_parse_strict_armv7_87
+    bne Lvjson_parse_strict_armv7_109
+    mov r8, r2
+    sub r8, r8, r12
+    cmp r8, #4
+    bhs Lvjson_parse_strict_armv7_110
+    mov r12, r2
+    b Lvjson_parse_strict_armv7_111
+Lvjson_parse_strict_armv7_110:
     movw r5, #0
     ldrb r7, [r1, r12]
     add r7, r7, #3392
@@ -1080,7 +1169,14 @@ Lvjson_parse_strict_armv7_82:
     mov r8, r5
     sub r8, r8, r7
     cmp r8, #1024
-    bhs Lvjson_parse_strict_armv7_88
+    bhs Lvjson_parse_strict_armv7_112
+    mov r7, r2
+    sub r7, r7, r12
+    cmp r7, #6
+    bhs Lvjson_parse_strict_armv7_113
+    mov r12, r2
+    b Lvjson_parse_strict_armv7_114
+Lvjson_parse_strict_armv7_113:
     add r12, r12, #2
     movw r5, #0
     ldrb r7, [r1, r12]
@@ -1111,27 +1207,40 @@ Lvjson_parse_strict_armv7_82:
     add r5, r5, r8
     movw r7, #9216
     add r5, r5, r7
-Lvjson_parse_strict_armv7_88:
-    b Lvjson_parse_strict_armv7_89
-Lvjson_parse_strict_armv7_87:
+Lvjson_parse_strict_armv7_114:
+Lvjson_parse_strict_armv7_112:
+Lvjson_parse_strict_armv7_111:
+    b Lvjson_parse_strict_armv7_115
+Lvjson_parse_strict_armv7_109:
     add r5, r5, #3136
     ldrb r5, [r10, r5]
-Lvjson_parse_strict_armv7_89:
-Lvjson_parse_strict_armv7_86:
-    b Lvjson_parse_strict_armv7_90
-Lvjson_parse_strict_armv7_85:
+Lvjson_parse_strict_armv7_115:
+Lvjson_parse_strict_armv7_108:
+Lvjson_parse_strict_armv7_107:
+    b Lvjson_parse_strict_armv7_116
+Lvjson_parse_strict_armv7_106:
     cmp r5, #224
-    bhs Lvjson_parse_strict_armv7_91
+    bhs Lvjson_parse_strict_armv7_117
+    cmp r12, r2
+    bhs Lvjson_parse_strict_armv7_118
     and r5, r5, #31
     ldrb r7, [r1, r12]
     and r7, r7, #63
     lsl r5, r5, #6
     add r5, r5, r7
     add r12, r12, #1
-    b Lvjson_parse_strict_armv7_92
-Lvjson_parse_strict_armv7_91:
+Lvjson_parse_strict_armv7_118:
+    b Lvjson_parse_strict_armv7_119
+Lvjson_parse_strict_armv7_117:
     cmp r5, #240
-    bhs Lvjson_parse_strict_armv7_93
+    bhs Lvjson_parse_strict_armv7_120
+    mov r8, r2
+    sub r8, r8, r12
+    cmp r8, #2
+    bhs Lvjson_parse_strict_armv7_121
+    mov r12, r2
+    b Lvjson_parse_strict_armv7_122
+Lvjson_parse_strict_armv7_121:
     and r5, r5, #15
     ldrb r7, [r1, r12]
     and r7, r7, #63
@@ -1143,8 +1252,16 @@ Lvjson_parse_strict_armv7_91:
     lsl r5, r5, #6
     add r5, r5, r7
     add r12, r12, #1
-    b Lvjson_parse_strict_armv7_94
-Lvjson_parse_strict_armv7_93:
+Lvjson_parse_strict_armv7_122:
+    b Lvjson_parse_strict_armv7_123
+Lvjson_parse_strict_armv7_120:
+    mov r8, r2
+    sub r8, r8, r12
+    cmp r8, #3
+    bhs Lvjson_parse_strict_armv7_124
+    mov r12, r2
+    b Lvjson_parse_strict_armv7_125
+Lvjson_parse_strict_armv7_124:
     and r5, r5, #7
     ldrb r7, [r1, r12]
     and r7, r7, #63
@@ -1161,19 +1278,29 @@ Lvjson_parse_strict_armv7_93:
     lsl r5, r5, #6
     add r5, r5, r7
     add r12, r12, #1
-Lvjson_parse_strict_armv7_94:
-Lvjson_parse_strict_armv7_92:
-Lvjson_parse_strict_armv7_90:
+Lvjson_parse_strict_armv7_125:
+Lvjson_parse_strict_armv7_123:
+Lvjson_parse_strict_armv7_119:
+Lvjson_parse_strict_armv7_116:
     ldrb r6, [r1, r4]
     add r4, r4, #1
     cmp r6, #128
-    bhs Lvjson_parse_strict_armv7_95
+    bhs Lvjson_parse_strict_armv7_126
     cmp r6, #92
-    bne Lvjson_parse_strict_armv7_96
+    bne Lvjson_parse_strict_armv7_127
+    cmp r4, r3
+    bhs Lvjson_parse_strict_armv7_128
     ldrb r6, [r1, r4]
     add r4, r4, #1
     cmp r6, #117
-    bne Lvjson_parse_strict_armv7_97
+    bne Lvjson_parse_strict_armv7_129
+    mov r8, r3
+    sub r8, r8, r4
+    cmp r8, #4
+    bhs Lvjson_parse_strict_armv7_130
+    mov r4, r3
+    b Lvjson_parse_strict_armv7_131
+Lvjson_parse_strict_armv7_130:
     movw r6, #0
     ldrb r7, [r1, r4]
     add r7, r7, #3392
@@ -1203,7 +1330,14 @@ Lvjson_parse_strict_armv7_90:
     mov r8, r6
     sub r8, r8, r7
     cmp r8, #1024
-    bhs Lvjson_parse_strict_armv7_98
+    bhs Lvjson_parse_strict_armv7_132
+    mov r7, r3
+    sub r7, r7, r4
+    cmp r7, #6
+    bhs Lvjson_parse_strict_armv7_133
+    mov r4, r3
+    b Lvjson_parse_strict_armv7_134
+Lvjson_parse_strict_armv7_133:
     add r4, r4, #2
     movw r6, #0
     ldrb r7, [r1, r4]
@@ -1234,27 +1368,40 @@ Lvjson_parse_strict_armv7_90:
     add r6, r6, r8
     movw r7, #9216
     add r6, r6, r7
-Lvjson_parse_strict_armv7_98:
-    b Lvjson_parse_strict_armv7_99
-Lvjson_parse_strict_armv7_97:
+Lvjson_parse_strict_armv7_134:
+Lvjson_parse_strict_armv7_132:
+Lvjson_parse_strict_armv7_131:
+    b Lvjson_parse_strict_armv7_135
+Lvjson_parse_strict_armv7_129:
     add r6, r6, #3136
     ldrb r6, [r10, r6]
-Lvjson_parse_strict_armv7_99:
-Lvjson_parse_strict_armv7_96:
-    b Lvjson_parse_strict_armv7_100
-Lvjson_parse_strict_armv7_95:
+Lvjson_parse_strict_armv7_135:
+Lvjson_parse_strict_armv7_128:
+Lvjson_parse_strict_armv7_127:
+    b Lvjson_parse_strict_armv7_136
+Lvjson_parse_strict_armv7_126:
     cmp r6, #224
-    bhs Lvjson_parse_strict_armv7_101
+    bhs Lvjson_parse_strict_armv7_137
+    cmp r4, r3
+    bhs Lvjson_parse_strict_armv7_138
     and r6, r6, #31
     ldrb r7, [r1, r4]
     and r7, r7, #63
     lsl r6, r6, #6
     add r6, r6, r7
     add r4, r4, #1
-    b Lvjson_parse_strict_armv7_102
-Lvjson_parse_strict_armv7_101:
+Lvjson_parse_strict_armv7_138:
+    b Lvjson_parse_strict_armv7_139
+Lvjson_parse_strict_armv7_137:
     cmp r6, #240
-    bhs Lvjson_parse_strict_armv7_103
+    bhs Lvjson_parse_strict_armv7_140
+    mov r8, r3
+    sub r8, r8, r4
+    cmp r8, #2
+    bhs Lvjson_parse_strict_armv7_141
+    mov r4, r3
+    b Lvjson_parse_strict_armv7_142
+Lvjson_parse_strict_armv7_141:
     and r6, r6, #15
     ldrb r7, [r1, r4]
     and r7, r7, #63
@@ -1266,8 +1413,16 @@ Lvjson_parse_strict_armv7_101:
     lsl r6, r6, #6
     add r6, r6, r7
     add r4, r4, #1
-    b Lvjson_parse_strict_armv7_104
-Lvjson_parse_strict_armv7_103:
+Lvjson_parse_strict_armv7_142:
+    b Lvjson_parse_strict_armv7_143
+Lvjson_parse_strict_armv7_140:
+    mov r8, r3
+    sub r8, r8, r4
+    cmp r8, #3
+    bhs Lvjson_parse_strict_armv7_144
+    mov r4, r3
+    b Lvjson_parse_strict_armv7_145
+Lvjson_parse_strict_armv7_144:
     and r6, r6, #7
     ldrb r7, [r1, r4]
     and r7, r7, #63
@@ -1284,85 +1439,86 @@ Lvjson_parse_strict_armv7_103:
     lsl r6, r6, #6
     add r6, r6, r7
     add r4, r4, #1
-Lvjson_parse_strict_armv7_104:
-Lvjson_parse_strict_armv7_102:
-Lvjson_parse_strict_armv7_100:
+Lvjson_parse_strict_armv7_145:
+Lvjson_parse_strict_armv7_143:
+Lvjson_parse_strict_armv7_139:
+Lvjson_parse_strict_armv7_136:
     mov r7, r5
     sub r7, r7, r6
     cmp r7, #0
-    bne Lvjson_parse_strict_armv7_105
-    b Lvjson_parse_strict_armv7_106
-Lvjson_parse_strict_armv7_105:
+    bne Lvjson_parse_strict_armv7_146
+    b Lvjson_parse_strict_armv7_147
+Lvjson_parse_strict_armv7_146:
     mov r12, r2
-Lvjson_parse_strict_armv7_106:
-    b Lvjson_parse_strict_armv7_107
-Lvjson_parse_strict_armv7_84:
+Lvjson_parse_strict_armv7_147:
+    b Lvjson_parse_strict_armv7_148
+Lvjson_parse_strict_armv7_105:
     movw r5, #1
     movw r6, #0
     mov r12, r2
-Lvjson_parse_strict_armv7_107:
-Lvjson_parse_strict_armv7_83:
+Lvjson_parse_strict_armv7_148:
+Lvjson_parse_strict_armv7_104:
     cmp r12, r2
-    blo Lvjson_parse_strict_armv7_82
+    blo Lvjson_parse_strict_armv7_103
     mov r7, r5
     sub r7, r7, r6
     cmp r7, #0
-    bne Lvjson_parse_strict_armv7_108
+    bne Lvjson_parse_strict_armv7_149
     cmp r4, r3
-    bhs Lvjson_parse_strict_armv7_109
+    bhs Lvjson_parse_strict_armv7_150
     movw r6, #1
     movw r5, #0
-Lvjson_parse_strict_armv7_109:
-Lvjson_parse_strict_armv7_108:
+Lvjson_parse_strict_armv7_150:
+Lvjson_parse_strict_armv7_149:
     mov r7, r5
     sub r7, r7, r6
     cmp r7, #0
-    bne Lvjson_parse_strict_armv7_110
+    bne Lvjson_parse_strict_armv7_151
     vmov r12, s13
     add r11, r0, r12, lsl #3
     ldr r12, [r11, #0]
     cmp r12, r9
-    bhs Lvjson_parse_strict_armv7_111
+    bhs Lvjson_parse_strict_armv7_152
     mov r9, r12
-Lvjson_parse_strict_armv7_111:
-Lvjson_parse_strict_armv7_110:
+Lvjson_parse_strict_armv7_152:
+Lvjson_parse_strict_armv7_151:
     vmov r12, s13
     add r12, r12, #1
     vmov r2, s15
-Lvjson_parse_strict_armv7_81:
+Lvjson_parse_strict_armv7_102:
     cmp r12, r2
-    blo Lvjson_parse_strict_armv7_80
+    blo Lvjson_parse_strict_armv7_101
     add r9, r9, #1
     cmp r9, #0
-    bne Lvjson_parse_strict_armv7_112
+    bne Lvjson_parse_strict_armv7_153
     vmov r12, s10
     add r12, r12, #1
     vmov r4, s8
-    b Lvjson_parse_strict_armv7_113
-Lvjson_parse_strict_armv7_112:
+    b Lvjson_parse_strict_armv7_154
+Lvjson_parse_strict_armv7_153:
     movw r4, #0
     sub r4, r4, r9
     mov r12, r4
-Lvjson_parse_strict_armv7_113:
-Lvjson_parse_strict_armv7_33:
-    b Lvjson_parse_strict_armv7_114
+Lvjson_parse_strict_armv7_154:
+Lvjson_parse_strict_armv7_34:
+    b Lvjson_parse_strict_armv7_155
 Lvjson_parse_strict_armv7_25:
     add r12, r12, #1
-Lvjson_parse_strict_armv7_114:
+Lvjson_parse_strict_armv7_155:
 Lvjson_parse_strict_armv7_24:
     cmp r12, r4
     blo Lvjson_parse_strict_armv7_23
-    b Lvjson_parse_strict_armv7_115
+    b Lvjson_parse_strict_armv7_156
 Lvjson_parse_strict_armv7_22:
     cmp r5, #50
-    bne Lvjson_parse_strict_armv7_116
+    bne Lvjson_parse_strict_armv7_157
     movw r4, #0
     sub r4, r4, r12
-    b Lvjson_parse_strict_armv7_117
-Lvjson_parse_strict_armv7_116:
+    b Lvjson_parse_strict_armv7_158
+Lvjson_parse_strict_armv7_157:
     movw r4, #0
-Lvjson_parse_strict_armv7_117:
-Lvjson_parse_strict_armv7_115:
+Lvjson_parse_strict_armv7_158:
+Lvjson_parse_strict_armv7_156:
     mov r0, r4
     vmov r4, r5, d0
     vmov r6, r7, d1
