@@ -41,8 +41,8 @@ def i686 : List String := header "i386" ++ [".intel_syntax noprefix"] ++
   X86_32.printFunction "vjson_parse_i686" X86_32.parse parseTable ++
   X86_32.printFunction "vjson_parse_strict_i686" X86_32.strict strictTable ++
   X86_32.printFunction "vjson_unescape_i686" X86_32.unescape unescapeTable ++ footer
-/-- One after another, so that Shipped.lean needs to compute the tables only once. -/
-def native : List String := aarch64 ++ x86_64 ++ armv7 ++ i686
+/-- Every file after its name, in one list so that Shipped.lean needs to compute the tables only once. -/
+def native : List String := "aarch64.S" :: aarch64 ++ "x86_64.S" :: x86_64 ++ "armv7.S" :: armv7 ++ "i686.S" :: i686
 def wasm : List UInt8 := Wasm.encodeModule Wasm.funcs
 
 /-- The TypeScript wrapper puts its buffers from this address on (`HEAP` in `index.ts`). -/
