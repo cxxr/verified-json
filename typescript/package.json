@@ -15,9 +15,9 @@
   "engines": { "node": ">=20" },
   "scripts": {
     "build": "tsc",
-    "test": "node --test 'test/*.test.ts'",
+    "test": "node --test \"test/*.test.ts\"",
     "bench": "node bench/bench.ts",
-    "prepack": "cp ../LICENSE . && npm run build"
+    "prepack": "make -C .. check-ts && rm -rf dist && cp ../LICENSE . && npm run build"
   },
   "devDependencies": {
     "typescript": "^5.8.0"

@@ -12,8 +12,9 @@ export type JsonValue = null | boolean | number | string | JsonValue[] | { [key:
 
 export interface ParseOptions {
   /**
-   * Converts the exact text of each number. The default is `Number`, which
-   * rounds to a double. Use this for `BigInt` or decimal types.
+   * Converts the exact text of each number. Use this for `BigInt` or decimal
+   * types. Without it, numbers are rounded to doubles, and ones too large for a
+   * double are errors.
    */
   number?: (text: string) => unknown;
 }
@@ -22,10 +23,10 @@ export interface ParseOptions {
 export class VJsonError extends SyntaxError {
   /** Where the problem is: a string index for string input, a byte offset for bytes. */
   readonly offset: number;
+  override readonly name = "VJsonError";
 
   constructor(message: string, offset: number) {
     super(`${message} at ${offset}`);
-    this.name = "VJsonError";
     this.offset = offset;
   }
 }
@@ -43,10 +44,13 @@ const PAGE = 65536;
 const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 const MAX_INPUT = 0x7ffffffe;
 /**
- * V8 makes a slice of this many characters a pointer into the original string.
- * One short value kept from each request would then keep every request in memory.
+ * V8 gives an object with a name such as "999" room for all smaller ones too, 12 KB
+ * for 10 bytes of input. A name this far out makes it use a table instead.
  */
-const SLICE = 13;
+const FAR = 0xfffffffe;
+const INDEX = /^[1-9][0-9]{1,3}$/;
+/** Below this length, adding up characters is faster than calling the decoder. */
+const SHORT = 16;
 /** WebAssembly memory cannot shrink, so an instance that grew past this is dropped. */
 const KEEP = 1 << 26;
 
@@ -157,7 +161,7 @@ function toDouble(text: string): number {
  */
 export function parse(input: string | Uint8Array): JsonValue;
 export function parse(input: string | Uint8Array, options: ParseOptions): unknown;
-export function parse(input: string | Uint8Array, options: ParseOptions = {}): unknown {
+export function parse(input: string | Uint8Array, options?: ParseOptions): unknown {
   if (typeof input === "string") {
     // The encoder would silently replace these with U+FFFD.
     if (!input.isWellFormed()) throw new VJsonError("Unpaired surrogate", input.search(/\p{Surrogate}/u));
@@ -166,7 +170,7 @@ export function parse(input: string | Uint8Array, options: ParseOptions = {}): u
   }
   try {
     const { bytes, tape } = run(input);
-    return build(input, bytes, tape, options.number ?? toDouble);
+    return build(input, bytes, tape, options?.number ?? toDouble);
   } finally {
     release();
   }
@@ -189,16 +193,26 @@ function build(input: string | Uint8Array, bytes: Uint8Array, tape: Uint32Array,
     }
     return unit;
   };
+  /**
+   * A slice can keep the whole document in memory. So this is only for keys and
+   * numbers, which engines copy or convert. Other strings are built from the bytes.
+   */
   const text = (start: number, stop: number): string => all.slice(index(start), index(stop));
 
   let backslash = -1;
-  const string = (start: number, stop: number): string => {
+  const string = (start: number, stop: number, key: boolean): string => {
     if (backslash < start) {
       backslash = bytes.indexOf(0x5c, start);
       if (backslash === -1) backslash = Infinity;
     }
     if (backslash < stop) return decoder.decode(unescape(bytes.subarray(start + 1, stop - 1)));
-    return stop - start < SLICE + 2 ? text(start + 1, stop - 1) : decoder.decode(bytes.subarray(start + 1, stop - 1));
+    if (key) return text(start + 1, stop - 1);
+    if (ascii && stop - start < SHORT) {
+      let copy = "";
+      for (let i = start + 1; i < stop - 1; i++) copy += String.fromCharCode(bytes[i]!);
+      return copy;
+    }
+    return decoder.decode(bytes.subarray(start + 1, stop - 1));
   };
   const fail = (message: string, start: number): never => {
     throw new VJsonError(message, position(input, bytes, start));
@@ -217,7 +231,7 @@ function build(input: string | Uint8Array, bytes: Uint8Array, tape: Uint32Array,
     }
     let key: string | undefined;
     if (box !== undefined && !Array.isArray(box)) {
-      key = string(tape[i]!, tape[i + 1]!);
+      key = string(tape[i]!, tape[i + 1]!, true);
       i += 2;
     }
     const start = tape[i]!;
@@ -232,7 +246,7 @@ function build(input: string | Uint8Array, bytes: Uint8Array, tape: Uint32Array,
         value = opened = [];
         break;
       case 0x22: // "
-        value = string(start, stop);
+        value = string(start, stop, false);
         break;
       case 0x74: // t
         value = true;
@@ -244,7 +258,7 @@ function build(input: string | Uint8Array, bytes: Uint8Array, tape: Uint32Array,
         value = null;
         break;
       default:
-        value = number(number === toDouble || stop - start < SLICE ? text(start, stop) : decoder.decode(bytes.subarray(start, stop)));
+        value = number(number === toDouble ? text(start, stop) : decoder.decode(bytes.subarray(start, stop)));
         if (number === toDouble && !Number.isFinite(value)) fail("Number is out of range", start);
     }
     if (box === undefined) root = value;
@@ -253,8 +267,14 @@ function build(input: string | Uint8Array, bytes: Uint8Array, tape: Uint32Array,
       // The name is inherited, since the parser rejects repeated keys. Plain
       // assignment to "__proto__" would replace the prototype, and to others
       // could fail or call a setter.
-      Object.defineProperty(box, key!, { value, writable: true, enumerable: true, configurable: true });
-    } else box[key!] = value;
+      Object.defineProperty(box, key!, { __proto__: null, value, writable: true, enumerable: true, configurable: true } as PropertyDescriptor);
+    } else {
+      if (INDEX.test(key!) && !(FAR in box)) {
+        box[FAR] = null;
+        delete box[FAR];
+      }
+      box[key!] = value;
+    }
     if (opened !== undefined) {
       boxes.push(box);
       ends.push(end);

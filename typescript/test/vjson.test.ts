@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { parse, VJsonError } from "../src/index.ts";
 import { run } from "./fuzz.ts";
 
@@ -70,13 +72,13 @@ test("defines inherited names instead of assigning them", () => {
   let leaked: unknown;
   Object.defineProperty(Object.prototype, "secret", { set: (v) => { leaked = v; }, configurable: true });
   Object.defineProperty(Object.prototype, "fixed", { value: 0, writable: false, configurable: true });
+  for (const name of ["number", "get"]) Object.defineProperty(Object.prototype, name, { value: "x", writable: true, configurable: true });
   try {
     const value = parse('{"secret":42,"fixed":1,"toString":2}') as object;
     assert.deepEqual(Object.entries(value), [["secret", 42], ["fixed", 1], ["toString", 2]]);
     assert.equal(leaked, undefined);
   } finally {
-    delete (Object.prototype as Record<string, unknown>)["secret"];
-    delete (Object.prototype as Record<string, unknown>)["fixed"];
+    for (const name of ["secret", "fixed", "number", "get"]) delete (Object.prototype as Record<string, unknown>)[name];
   }
 });
 
@@ -195,10 +197,69 @@ test("takes linear time on many strings before one escape", () => {
   const text = `[${'"a",'.repeat(1_000_000)}"\\n"]`;
   assert.equal((parse(text) as unknown[]).length, 1_000_001);
   assert.equal((parse(text.replace('"a"', '"é"')) as unknown[]).length, 1_000_001);
+  // Nor may it search again after there was none.
+  const { indexOf } = Uint8Array.prototype;
+  let calls = 0;
+  Uint8Array.prototype.indexOf = function (...args) { calls++; return indexOf.apply(this, args); };
+  try {
+    parse('["a","b","c","d","e"]');
+  } finally {
+    Uint8Array.prototype.indexOf = indexOf;
+  }
+  assert.equal(calls, 1);
 });
 
 test("recovers after a large document", () => {
-  const big = JSON.stringify("é".repeat(20_000_000));
+  const big = JSON.stringify("€".repeat(20_000_000));
   assert.equal((parse(big) as string).length, 20_000_000);
   assert.deepEqual(parse("[1]"), [1]);
+});
+
+test("gives memory back after a large document, valid or not", () => {
+  parse("[1]");
+  const { Instance } = WebAssembly;
+  let made = 0;
+  WebAssembly.Instance = new Proxy(Instance, { construct: (target, args) => (made++, Reflect.construct(target, args)) });
+  try {
+    const big = " ".repeat(30_000_000);
+    parse(`${big}1`);
+    parse("[1]");
+    failure(big);
+    parse("[1]");
+    assert.equal(made, 2);
+    // The callback's own large document leaves a new instance to decode the escapes with.
+    const escapes = "\\n".repeat(50_000);
+    assert.deepEqual(parse(`[1,"${escapes}"]`, { number: () => parse(`${big}2`) }), [2, "\n".repeat(50_000)]);
+  } finally {
+    WebAssembly.Instance = Instance;
+  }
+});
+
+setFlagsFromString("--expose-gc");
+const gc = runInNewContext("gc") as () => void;
+function heapUsed(): number {
+  gc();
+  return process.memoryUsage().heapUsed;
+}
+
+test("a name like an array index does not reserve room for all smaller ones", () => {
+  for (const name of ["9", "10", "999", "1000", "9999", "10000", "4294967294"]) {
+    const before = heapUsed();
+    const values = parse(`[${Array(2000).fill(`{"${name}":[]}`).join()}]`) as unknown[];
+    const used = (heapUsed() - before) / values.length;
+    assert.ok(used < 1000, `${used} bytes for each object with the name ${name}`);
+    assert.deepEqual(values[1999], { [name]: [] });
+  }
+});
+
+test("a value that is kept does not keep the document", () => {
+  const kept: unknown[] = [];
+  const before = heapUsed();
+  for (let i = 0; i < 100; i++) {
+    const text = `{"name":"${"n".repeat(20)}${i}","number":${"1".repeat(20)}${i},"rest":"${"x".repeat(1_000_000)}"}`;
+    const { name } = parse(text, { number: (n) => kept.push(n) }) as { name: string };
+    kept.push(name);
+  }
+  assert.ok(heapUsed() - before < 20_000_000);
+  assert.equal(kept.length, 200);
 });
