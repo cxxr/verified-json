@@ -28,9 +28,9 @@ SYM(vjson_parse_i686):
     mov dword ptr [esp + 8], edi
     mov dword ptr [esp + 12], ebp
     call Ltable_vjson_parse_i686_here
-Ltable_vjson_parse_i686_here:
+    Ltable_vjson_parse_i686_here:
     pop ebx
-.set Ltable_vjson_parse_i686_offset, Ltable_vjson_parse_i686 - Ltable_vjson_parse_i686_here
+    .set Ltable_vjson_parse_i686_offset, Ltable_vjson_parse_i686 - Ltable_vjson_parse_i686_here
     add ebx, offset Ltable_vjson_parse_i686_offset
     mov edx, dword ptr [esp + 80]
     mov dword ptr [esp + 16], edx
@@ -497,9 +497,9 @@ SYM(vjson_parse_strict_i686):
     mov dword ptr [esp + 8], edi
     mov dword ptr [esp + 12], ebp
     call Ltable_vjson_parse_strict_i686_here
-Ltable_vjson_parse_strict_i686_here:
+    Ltable_vjson_parse_strict_i686_here:
     pop ebx
-.set Ltable_vjson_parse_strict_i686_offset, Ltable_vjson_parse_strict_i686 - Ltable_vjson_parse_strict_i686_here
+    .set Ltable_vjson_parse_strict_i686_offset, Ltable_vjson_parse_strict_i686 - Ltable_vjson_parse_strict_i686_here
     add ebx, offset Ltable_vjson_parse_strict_i686_offset
     mov edx, dword ptr [esp + 80]
     mov dword ptr [esp + 16], edx
@@ -3381,9 +3381,9 @@ SYM(vjson_unescape_i686):
     mov dword ptr [esp + 8], edi
     mov dword ptr [esp + 12], ebp
     call Ltable_vjson_unescape_i686_here
-Ltable_vjson_unescape_i686_here:
+    Ltable_vjson_unescape_i686_here:
     pop ebx
-.set Ltable_vjson_unescape_i686_offset, Ltable_vjson_unescape_i686 - Ltable_vjson_unescape_i686_here
+    .set Ltable_vjson_unescape_i686_offset, Ltable_vjson_unescape_i686 - Ltable_vjson_unescape_i686_here
     add ebx, offset Ltable_vjson_unescape_i686_offset
     mov edx, dword ptr [esp + 80]
     mov dword ptr [esp + 16], edx

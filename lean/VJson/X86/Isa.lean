@@ -203,11 +203,12 @@ def compare : Cond → String
   | .lti a imm | .eqi a imm => s!"cmp {r32 a}, {imm}"
 
 def printer (table : String) : Print.Printer Instr Cond where
+  jump := "jmp"
   instr := printInstr table
   branchIf c l := [compare c, match c with | .eqi .. => s!"je {l}" | _ => s!"jb {l}"]
   branchUnless c l := [compare c, match c with | .eqi .. => s!"jne {l}" | _ => s!"jae {l}"]
 
-def printFunction (name : String) (p : P) (tab : List Byte) : String :=
-  Print.function (printer s!"Ltable_{name}") name "jmp" "ret" p tab ["endbr64"]
+def printFunction (name : String) (p : P) (tab : List Byte) : List String :=
+  Print.function (printer s!"Ltable_{name}") name "ret" p tab ["endbr64"]
 
 end VJson.X86

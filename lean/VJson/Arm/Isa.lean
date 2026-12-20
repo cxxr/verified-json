@@ -226,11 +226,12 @@ def compare : Cond → String
   | .lti n imm | .eqi n imm => s!"cmp {w n}, #{imm}"
 
 def printer (table : String) : Print.Printer Instr Cond where
+  jump := "b"
   instr := printInstr table
   branchIf c l := [compare c, match c with | .eqi .. => s!"b.eq {l}" | _ => s!"b.lo {l}"]
   branchUnless c l := [compare c, match c with | .eqi .. => s!"b.ne {l}" | _ => s!"b.hs {l}"]
 
-def printFunction (name : String) (p : P) (tab : List Byte) : String :=
-  Print.function (printer s!"Ltable_{name}") name "b" "ret" p tab ["hint #34"] -- bti c, for assemblers that do not know it
+def printFunction (name : String) (p : P) (tab : List Byte) : List String :=
+  Print.function (printer s!"Ltable_{name}") name "ret" p tab ["hint #34"] -- bti c, for assemblers that do not know it
 
 end VJson.Arm

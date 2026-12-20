@@ -33,7 +33,7 @@ SYM(vjson_parse_armv7):
     vmov d3, r10, r11
     movw r10, #:lower16:(Ltable_vjson_parse_armv7 - (Ltable_vjson_parse_armv7_pc + 8))
     movt r10, #:upper16:(Ltable_vjson_parse_armv7 - (Ltable_vjson_parse_armv7_pc + 8))
-Ltable_vjson_parse_armv7_pc:
+    Ltable_vjson_parse_armv7_pc:
     add r10, pc, r10
     movw r12, #0
     movw r4, #0
@@ -383,7 +383,7 @@ SYM(vjson_parse_strict_armv7):
     vmov d3, r10, r11
     movw r10, #:lower16:(Ltable_vjson_parse_strict_armv7 - (Ltable_vjson_parse_strict_armv7_pc + 8))
     movt r10, #:upper16:(Ltable_vjson_parse_strict_armv7 - (Ltable_vjson_parse_strict_armv7_pc + 8))
-Ltable_vjson_parse_strict_armv7_pc:
+    Ltable_vjson_parse_strict_armv7_pc:
     add r10, pc, r10
     movw r12, #0
     movw r4, #0
@@ -1783,7 +1783,7 @@ SYM(vjson_unescape_armv7):
     vmov d3, r10, r11
     movw r10, #:lower16:(Ltable_vjson_unescape_armv7 - (Ltable_vjson_unescape_armv7_pc + 8))
     movt r10, #:upper16:(Ltable_vjson_unescape_armv7 - (Ltable_vjson_unescape_armv7_pc + 8))
-Ltable_vjson_unescape_armv7_pc:
+    Ltable_vjson_unescape_armv7_pc:
     add r10, pc, r10
     movw r12, #0
     movw r4, #0

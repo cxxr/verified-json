@@ -49,9 +49,11 @@ else
 endif
 
 # One object without the note turns branch protection off for the whole program.
+# GCC knows the option from version 8 on x86-64 and 9 on AArch64.
 PROTECT_aarch64 := -mbranch-protection=standard
 PROTECT_x86_64 := -fcf-protection=full
 PROTECT := $(if $(filter Linux,$(shell uname)),$(if $(WINDOWS),,$(PROTECT_$(ARCH))))
+PROTECT := $(if $(PROTECT),$(shell $(CC) $(PROTECT) -E -x c /dev/null >/dev/null 2>&1 && echo $(PROTECT)))
 
 LIB_OBJS := $(BUILD)/asm.o $(BUILD)/dispatch.o
 
@@ -222,14 +224,15 @@ proofs:
 asm:
 	cd lean && lake build && lake exe emit ../asm
 	$(MAKE) sync-go sync-ts
-# Fails if the checked-in code is not what the proven Lean programs print, or a
-# second run of Lean's kernel does not accept the finished proofs. Lake would use
-# a build product that someone checked in instead of the source.
+# Fails if the checked-in code is not what the proven Lean programs print, both
+# compiled and as computed by Lean's kernel, or a second run of the kernel does not
+# accept the finished proofs. Lake would use a build product that someone checked in
+# instead of the source.
 check-asm:
 	@! git ls-files -ci --exclude-standard | grep .
 	rm -rf build/asm-check
 	cd lean && lake build && lake exe emit ../build/asm-check
 	diff -r asm build/asm-check
-	cd lean && lake env leanchecker VJson Axioms
+	cd lean && lake env lean Shipped.lean && lake env leanchecker VJson Axioms
 clean:
 	rm -rf build
