@@ -287,7 +287,9 @@ none of them is true only because its assumptions contradict each other.
 
 ### Steps
 
-A step is one modeled instruction or branch.
+A step is one modeled instruction, or a comparison with its branch. Unconditional
+jumps are not counted. A step takes up to three machine instructions, or seven on
+WebAssembly.
 
 | Target | `vjson_parse`, at most | Allowing duplicates | String decoder |
 | --- | --- | --- | --- |
@@ -364,16 +366,22 @@ with `siglongjmp`, but not with a C++ exception.
 | --- | --- |
 | Specification | [Spec.lean](lean/VJson/Spec.lean), [Keys.lean](lean/VJson/Keys.lean) and [Contract.lean](lean/VJson/Contract.lean) say what you want from a JSON parser, and `WellFormed` in [Tape.lean](lean/VJson/Tape.lean) what you want from its tape. `parseSteps`, `strictSteps` and `changingSteps` are the [bounds](#steps) on time, and `IsUtf8` in [Utf8.lean](lean/VJson/Utf8.lean) is what `Document.utf8` speaks of. [Plain.lean](lean/VJson/Plain.lean) is a second opinion on structure and repeated keys. It shares the rules for characters, numbers and white space with Spec.lean. |
 | Machine model | `Exec` and `disturbed` in [Machine.lean](lean/VJson/Machine.lean), memory and permissions in [Mem.lean](lean/VJson/Mem.lean), vector registers in [Vec.lean](lean/VJson/Vec.lean), `step`, `test` and `ok` in each `Isa.lean`, `confined` in each native one, and `onMem` in each `Changing.lean` match the hardware or the WebAssembly standard. [Tests](#checking-the-instruction-models) support this for `step`, `test` and the printers. |
-| Translation | [Emit.lean](lean/Emit.lean), [Print.lean](lean/VJson/Print.lean), the printer in each `Isa.lean`, `funcs` and the encoder for WebAssembly, the assembler and the linker preserve instruction meaning, labels and tables. `make check-asm` checks source equality only. |
+| Translation | [Emit.lean](lean/Emit.lean), [Print.lean](lean/VJson/Print.lean), the printer in each `Isa.lean`, `funcs` and the encoder for WebAssembly, the assembler and the linker preserve instruction meaning, labels and tables. |
 | Environment | `Call` and `Saved` in each `Proof.lean` describe the platform's calling convention, and the caller provides the mapped buffers, stack and return address that `Call` asks for. In a browser or Node, the WebAssembly engine is trusted too. |
 | Bindings | [dispatch.c](src/dispatch.c) and the code that turns a tape into objects. A bug there can still corrupt memory in C or return wrong values. It only ever sees accepted documents, whose tapes satisfy `WellFormed`. |
 
 Every definition and theorem uses only `propext`, `Classical.choice` and
 `Quot.sound`. [Axioms.lean](lean/Axioms.lean) checks all of them from outside the
-library and fails the build if that changes. It also fails if a definition tells
-Lean to run other code than what the kernel checked, because compiled code prints
-the assembly. `make check-asm` has `leanchecker` check the finished proofs of
-every module again. It is a separate program, but uses the same kernel.
+library and fails the build if that changes. `make check-asm` has `leanchecker`
+check the finished proofs of every module again. It is a separate program, but uses
+the same kernel.
+
+Compiled code writes the files in `asm/`, and a definition can be compiled as
+something other than what the kernel checked. So `make check-asm` also runs
+[Shipped.lean](lean/Shipped.lean), in which the kernel itself computes every byte of
+the assembly and of `vjson.wasm` from the programs in the theorems. That takes the
+Lean compiler out of what you have to trust. For the model tests, which run compiled
+definitions, Axioms.lean refuses the known ways to replace one.
 
 These definitions were reviewed in December 2026 by five AI agents, and the
 vector instructions by a sixth. Each was told to find where the definitions are
@@ -399,6 +407,14 @@ would not be. [tests/registers.c](tests/registers.c) looks for that. It fills
 every register a routine has to preserve with random values, calls it directly
 and compares.
 
+In December 2026 an AI agent also compared the models with the official
+descriptions, one instruction at a time, and found no difference. For AArch64 and
+ARMv7 it proved in Lean that all but one of the shipped instructions do in every
+state what Arm's machine-readable specification says. The other, `adr`, and the
+instructions of the other targets were compared on chosen states: x86-64 and i686
+on a processor, WebAssembly in the reference interpreter of the standard. Those
+proofs and scripts are not part of this repository.
+
 ## Building and testing
 
 Run `make` targets from the repository root. Native builds need a C compiler,
@@ -410,7 +426,7 @@ build uses `elan` and the [repository's pinned Lean version](lean/lean-toolchain
 | `make` | Build `build/<arch>/libvjson.a` from the checked-in assembly and C entry points. |
 | `make shared` | Build `libvjson.dylib` on macOS, `libvjson.so` on Linux or `vjson.dll` on Windows in the same directory. |
 | `make proofs` | Run `lake build` under `lean/`, including the regressions. |
-| `make check-asm` | Build the proofs, emit to a separate directory, compare all outputs and replay the proofs with `leanchecker`. |
+| `make check-asm` | Build the proofs, emit to a separate directory and compare. Then have the kernel compute the same files, and replay the proofs with `leanchecker`. |
 | `make asm` | Regenerate the checked-in code after editing Lean, then run `make sync-go sync-ts`. |
 | `make sync-go`, `make sync-ts` | Refresh the copies in `go/` and `typescript/`. |
 | `make check-go`, `make check-ts` | Fail if those copies differ from the originals. |
