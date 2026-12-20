@@ -4,9 +4,9 @@
 //
 // The proofs cover the machine code that validates the input and records
 // where each value is. This package builds Go values from that record, and
-// only after the whole input has been accepted. The wrapper is trusted. Keep
-// src stable during each call. The package needs cgo and, on 32-bit Arm,
-// GOARM=7.
+// only after the whole input has been accepted. The wrapper is trusted. The
+// input must not change during a call. If someone else can write to it, copy it
+// first. The package needs cgo and, on 32-bit Arm, GOARM=7.
 //
 // The C and assembly files in this directory are copies, because Go compiles
 // only what is inside the package. Edit the originals in the repository root,

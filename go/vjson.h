@@ -57,13 +57,13 @@ typedef struct {
    the object with the most keys. It takes O(n log n) time whatever src holds.
    src and tape must not overlap. No other thread may write to tape until the
    call returns: while an array or object is open, its entry holds a link that
-   the parser follows. src should not change either. If it does, say because
-   it is memory shared with another process, the result means nothing, but the
-   call still returns, stays inside both buffers, and leaves only entries with
-   start < n and 0 < stop <= n, or an error offset of at most n. It may return
-   very late. Changes made at the right moments cost up to about n^3 steps, which
-   is a minute for 8 KB. So copy src first and use only the copy, unless you can
-   do without the result and trust whoever writes to src not to stall you. */
+   the parser follows.
+   src must not change until the call returns either. If someone else can write
+   to it, say because it is memory shared with another process, copy it first and
+   use only the copy. A change makes the result meaningless and can delay it for
+   minutes, even for 8 KB. But the call still returns, stays inside both buffers,
+   and leaves only entries with start < n and 0 < stop <= n, or an error offset
+   of at most n. */
 VJSON_CHECK_RESULT int32_t vjson_parse(vjson_entry *tape, size_t capacity, const uint8_t *src, size_t n);
 
 /* The same, but accepts an object that repeats a key, as the RFC allows. The

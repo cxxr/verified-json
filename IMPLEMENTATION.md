@@ -110,15 +110,17 @@ space. Until the call returns, no other thread may write to the destination. The
 open entries of a tape hold links that the parser follows without checking them
 again.
 
-The source should not change either. If it does, the result means nothing, but
-the call still finishes and stays in bounds, and `ParseInRange` and
+The source must not change until the call returns either. If someone else can
+write to it, copy it first and use only the copy. The library does not do this for
+you.
+
+A change makes the result meaningless, and the bound of `n log n` on the time no
+longer holds. Someone who changes the input at the right moments can [keep the
+call busy](#steps) for minutes with a few kilobytes. What is still proven is that
+the call finishes and stays in bounds, and that `ParseInRange` and
 `UnescapeInRange` in [Contract.lean](lean/VJson/Contract.lean) hold: no more
-entries than there is room for, each with `start < n` and `0 < stop ≤ n`. That is
-enough to keep a parser of shared memory from corrupting its own. It is not
-enough to trust what it says, or what the source says afterwards. Nor does the
-bound of `n log n` on the time hold then. Someone who changes the input at the
-right moments can [keep the call busy](#steps) for minutes with a few kilobytes.
-Copy the input first if anyone you don't trust can write to it.
+entries than there is room for, each with `start < n` and `0 < stop ≤ n`. So the
+call itself cannot corrupt memory.
 
 A load of 16 bytes may see some of another thread's changes and not others. That is
 covered too. The proof holds for any change just before any instruction, and what
