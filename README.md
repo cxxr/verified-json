@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/octopus.png" width="148" alt="A teal octopus holding a golden cube marked with JSON braces beside a green checkmark">
+</p>
+
 <h1 align="center">verified-json</h1>
 
 <p align="center">
