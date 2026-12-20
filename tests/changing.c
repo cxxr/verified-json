@@ -61,6 +61,7 @@ int main(void) {
     for (int i = 0; i < rounds; i++) {
       size_t capacity = i % 4 ? length : (size_t)i % (length + 1);
       int32_t r = (i & 1 ? vjson_parse : vjson_parse_allow_duplicates)(tape, capacity, src, length);
+      if (r < 0 && vjson_error_offset(r) > length) { fprintf(stderr, "error at %zu of %zu bytes\n", vjson_error_offset(r), length); return 1; }
       if (r > (int32_t)capacity) { fprintf(stderr, "%d entries with room for %zu\n", r, capacity); return 1; }
       for (int32_t k = 0; k < r; k++)
         if (tape[k].start >= length || tape[k].stop < 1 || tape[k].stop > length) { fprintf(stderr, "entry %d points outside\n", k); return 1; }

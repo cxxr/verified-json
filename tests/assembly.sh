@@ -45,7 +45,7 @@ if [ "$linux" != none ]; then
     [ "$(grep -c '^SYM(.*):$' "$file")" = "$(grep -A1 '^SYM(.*):$' "$file" | grep -c "^    $pad")" ] ||
       { echo "a routine in $file has no landing pad" >&2; exit 1; }
     "$@" -c "$file" -o "$object"
-    od -An -v -tx1 "$object" | tr -d ' \n' | grep -q "040000001000000005000000474e5500$note" ||
+    grep -q '\.note\.gnu\.property' "$object" && od -An -v -tx1 "$object" | tr -d ' \n' | grep -q "040000001000000005000000474e5500$note" ||
       { echo "$file does not say which protections it supports" >&2; exit 1; }
   }
   machine=$(${CC:-cc} $linux -dumpmachine)

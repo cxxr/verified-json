@@ -90,7 +90,8 @@ class LoadsTest(unittest.TestCase):
         with self.assertRaisesRegex(vjson.Error, "surrogate"):
             vjson.loads('"\ud800"')
 
-    @unittest.skipIf(sys.maxsize < 2**32, "does not fit in the address space")
+    # The debug allocator writes to all of what it frees.
+    @unittest.skipIf(sys.maxsize < 2**32 or hasattr(sys, "gettotalrefcount") or sys.flags.dev_mode, "needs 2 GB of memory")
     def test_longest_input(self):
         with self.assertRaisesRegex(vjson.Error, "^input is too large$"):
             vjson.loads(bytes(2**31 - 1))  # never touched
@@ -197,18 +198,24 @@ class LifetimeTest(unittest.TestCase):
     def test_out_of_memory(self):
         code, out, err = run('''
             import _testcapi, gc, sys, vjson
-            docs = ["[" * 40 + "]" * 40, '{"a":' * 40 + "1" + "}" * 40, '[1,-2.5,"x\\\\n",{"b":[null]}]', "[1,]", "1e999"]
-            def attempt(text, k):
-                _testcapi.set_nomemory(k)
-                try: vjson.loads(text.encode())
-                except vjson.Error: pass
-                except MemoryError: return False
+            docs = [b"[" * 40 + b"]" * 40, b'{"a":' * 40 + b"1" + b"}" * 40, b'[1,-2.5,"x\\\\n",{"b":[null]}]', b"[1,]", b"1e999",
+                    b"9" * 100, bytearray(b"[1]")]
+            def attempt(data, first, last):
+                """Allocations from the first up to the last fail, or all from the first if that is 0."""
+                _testcapi.set_nomemory(first, last)
+                try: result = vjson.loads(data)
+                except vjson.Error as error: result = error
+                except MemoryError: return "no memory"
                 finally: _testcapi.remove_mem_hooks()
-                return True
+                return repr(result)
             def sweep():
-                for text in docs:
-                    k = 0
-                    while not attempt(text, k): k += 1
+                for data in docs:
+                    k, right = 0, attempt(data, 1 << 30, 0)
+                    while (result := attempt(data, k, 0)) != right:
+                        assert result == "no memory", (data, k, result)
+                        # Only this one fails, which a mistake in reporting it does not survive.
+                        assert attempt(data, k, k + 1) in (right, "no memory"), (data, k)
+                        k += 1
                     assert k > 1
             sweep(); gc.collect(); before = sys.getallocatedblocks()
             for _ in range(20): sweep()

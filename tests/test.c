@@ -427,13 +427,11 @@ static void limits(void) {
   CHECK(vjson_parse((vjson_entry *)bad, SIZE_MAX, bad, SIZE_MAX) == VJSON_TOO_LARGE, "parse SIZE_MAX");
   CHECK(vjson_parse_allow_duplicates((vjson_entry *)bad, SIZE_MAX, bad, VJSON_MAX_INPUT + 1) == VJSON_TOO_LARGE, "allow_duplicates limit");
   CHECK(vjson_unescape(bad, bad, VJSON_MAX_INPUT + 1) == VJSON_TOO_LARGE, "unescape limit");
-  if (sizeof(void *) == 4) { /* a buffer this large cannot exist, so it is really much smaller */
-    size_t n = SIZE_MAX / sizeof(vjson_entry) + 1;
-    CHECK(vjson_parse((vjson_entry *)bad, n, bad, n) == VJSON_TOO_LARGE, "impossible tape");
-    CHECK(vjson_parse_allow_duplicates((vjson_entry *)bad, n, bad, n) == VJSON_TOO_LARGE, "impossible tape");
-    CHECK(vjson_parse((vjson_entry *)bad, n, bad, 1) == VJSON_TOO_LARGE, "impossible tape, short input");
-    CHECK(vjson_parse_allow_duplicates((vjson_entry *)bad, n, bad, 1) == VJSON_TOO_LARGE, "impossible tape, short input");
-  }
+  size_t n = SIZE_MAX / sizeof(vjson_entry) + 1; /* a buffer this large cannot exist, so it is really much smaller */
+  CHECK(vjson_parse((vjson_entry *)bad, n, bad, n) == VJSON_TOO_LARGE, "impossible tape");
+  CHECK(vjson_parse_allow_duplicates((vjson_entry *)bad, n, bad, n) == VJSON_TOO_LARGE, "impossible tape");
+  CHECK(vjson_parse((vjson_entry *)bad, n, bad, 1) == VJSON_TOO_LARGE, "impossible tape, short input");
+  CHECK(vjson_parse_allow_duplicates((vjson_entry *)bad, n, bad, 1) == VJSON_TOO_LARGE, "impossible tape, short input");
   CHECK(vjson_parse(NULL, 0, NULL, 0) == -1 && vjson_parse_allow_duplicates(NULL, 0, NULL, 0) == -1, "empty input");
   CHECK(vjson_unescape(NULL, NULL, 0) == 0, "empty string");
   vjson_entry e;
