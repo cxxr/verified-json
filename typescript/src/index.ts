@@ -49,7 +49,7 @@ const MAX_INPUT = 0x7ffffffe;
  */
 const FAR = 0xfffffffe;
 const INDEX = /^[1-9][0-9]{1,3}$/;
-/** Below this length, adding up characters is faster than calling the decoder. */
+/** Below this length, converting single characters is faster than calling the decoder. */
 const SHORT = 16;
 /** WebAssembly memory cannot shrink, so an instance that grew past this is dropped. */
 const KEEP = 1 << 26;
@@ -140,12 +140,13 @@ function position(input: string | Uint8Array, bytes: Uint8Array, offset: number)
   return typeof input === "string" ? lenient.decode(bytes.subarray(0, offset)).length : offset;
 }
 
+/** The result is in WebAssembly memory, so use it before calling anything else here. */
 function unescape(bytes: Uint8Array): Uint8Array {
   const { memory, unescape } = load();
   const heap = reserve(memory, HEAP + 2 * bytes.length);
   heap.set(bytes, HEAP);
   const dst = HEAP + bytes.length;
-  return heap.slice(dst, dst + unescape(dst, HEAP, bytes.length));
+  return heap.subarray(dst, dst + unescape(dst, HEAP, bytes.length));
 }
 
 function toDouble(text: string): number {
@@ -208,9 +209,9 @@ function build(input: string | Uint8Array, bytes: Uint8Array, tape: Uint32Array,
     if (backslash < stop) return decoder.decode(unescape(bytes.subarray(start + 1, stop - 1)));
     if (key) return text(start + 1, stop - 1);
     if (ascii && stop - start < SHORT) {
-      let copy = "";
-      for (let i = start + 1; i < stop - 1; i++) copy += String.fromCharCode(bytes[i]!);
-      return copy;
+      const codes: number[] = [];
+      for (let i = start + 1; i < stop - 1; i++) codes.push(bytes[i]!);
+      return String.fromCharCode(...codes);
     }
     return decoder.decode(bytes.subarray(start + 1, stop - 1));
   };

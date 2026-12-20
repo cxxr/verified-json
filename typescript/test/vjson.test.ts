@@ -243,7 +243,7 @@ function heapUsed(): number {
 }
 
 test("a name like an array index does not reserve room for all smaller ones", () => {
-  for (const name of ["9", "10", "999", "1000", "9999", "10000", "4294967294"]) {
+  for (const name of ["9", "10", "99", "999", "1000", "9999", "10000", "4294967294"]) {
     const before = heapUsed();
     const values = parse(`[${Array(2000).fill(`{"${name}":[]}`).join()}]`) as unknown[];
     const used = (heapUsed() - before) / values.length;
