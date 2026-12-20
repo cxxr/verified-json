@@ -49,8 +49,9 @@ type entry struct{ start, stop uint32 }
 // 2,147,483,646 bytes return an *Error.
 //
 // Parse allocates 2 to 10 bytes per byte of input before it builds any values.
-// Go cannot recover from running out of memory, so limit the length of input
-// that you don't trust.
+// With them it can need about 80, for example for many tiny objects, as
+// encoding/json does. Go cannot recover from running out of memory, so limit the
+// length of input that you don't trust.
 //
 // Keys that differ in case or Unicode normalization are different keys. When
 // encoding/json fills a struct it ignores case, so {"admin":false,"Admin":true}

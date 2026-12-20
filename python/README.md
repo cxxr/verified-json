@@ -34,6 +34,9 @@ Nesting has no limit. Comparing, printing or serializing a value nested thousand
 of levels deep raises `RecursionError`, or crashes Python in a thread with a small
 stack, such as the default one on Alpine with Python 3.12 and 3.13.
 
+A call can need about 80 bytes of memory for each byte of input, for example for
+deeply nested lists. Limit the size of input you don't trust.
+
 At 64 KiB and above the extension releases the GIL while it validates.
 Building objects needs it. Inputs that could change during the call, such as
 `bytearray`, are copied first. The extension requires the GIL.

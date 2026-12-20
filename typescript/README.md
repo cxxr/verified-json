@@ -38,14 +38,17 @@ A call copies the input into WebAssembly memory and adds 2 to 8 bytes there for
 each byte of input. It throws a `RangeError` if that comes to more than 4 GiB or
 the engine has no more to give. The text must also fit in one string, even if you
 pass bytes. V8 stops at about 537 million characters, with an error of its own.
-Limit the size of what you accept before parsing it.
 
-It is slower than the engine's built-in `JSON.parse`, by about 3 to 12 times on
-Node 26 and up to about 20 times on Node 24 in
-[our measurements](../IMPLEMENTATION.md#performance). Input chosen to be slow,
-such as many short strings with escapes, can take 20 to 70 times as long. The
-time still grows in line with the size. The package is meant for input you do not
-trust. In browsers, a Content Security Policy must allow
+The values can take much more. For the worst documents we found, nested objects
+with a digit as their only name, a call needed about 120 bytes for each byte of
+input. Node ends the process when its heap is full, and `try` cannot prevent that.
+So limit the size of what you accept before parsing it.
+
+It is slower than the engine's built-in `JSON.parse`, by about 3 to 17 times in
+[our measurements](../IMPLEMENTATION.md#performance). In Bun, an object whose names
+share a long beginning can take 100 times as long, because looking for repeated
+names means sorting them. The package is meant for input you do not trust. In
+browsers, a Content Security Policy must allow
 `'wasm-unsafe-eval'`. Cloudflare Workers only compile WebAssembly while they
 start, so call `parse` once at the top level there, and use a compatibility date
 of 2025-06-01 or later.

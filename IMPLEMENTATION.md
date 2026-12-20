@@ -175,8 +175,9 @@ Go package refuses more than 10,000 levels, as `encoding/json` does.
   so a number callback can call `parse` again. String values are built from the
   bytes. Engines make a slice of the input a pointer into it, V8 from 13
   characters and JavaScriptCore from 3, and one string that you keep would then
-  keep the whole document. An instance that grew past 64 MiB is dropped, because
-  WebAssembly memory cannot shrink.
+  keep the whole document. Arrays are built when they close, at their exact size,
+  since one that grows keeps room for 17 elements. An instance that grew past 64
+  MiB is dropped, because WebAssembly memory cannot shrink.
 
 All three use `vjson_parse`, so they never see an object that repeats a key and
 don't check again. Keys are compared as text, without folding case or normalizing
@@ -621,10 +622,10 @@ parser](tests/ref.h) from the tests, compiled with `-O2`.
 An Apple M5 Pro is about twice as fast, with 7.1 GB/s for the prose and 0.7 GB/s for
 the records. The C reference gains more there, and is about twice as fast as
 `vjson_parse` on records and multilingual text. It allows duplicates. Looking for
-them costs the most on one large object whose keys are in random order. With keys of seven digits, the
-Xeon read 1 MB of that at 0.031 GB/s and 16 MB at 0.021, against 0.52 when
-duplicates are allowed. Long keys that begin alike were as slow. Keep that in
-mind when you choose a size limit for input you don't trust.
+them costs the most on one large object whose keys are in random order. With keys
+of seven digits, the Xeon read 1 MB of that at 0.031 GB/s and 16 MB at 0.021,
+against 0.52 when duplicates are allowed. Long keys that begin alike were as slow.
+Keep that in mind when you choose a size limit for input you don't trust.
 
 Taking 16 bytes at a time made the prose 7 times as fast and the records 14 to 19
 percent faster. Text without any ASCII letters lost 3 percent, because every
@@ -638,9 +639,15 @@ The packages also build objects. These runs parse about 100 KB on an Apple M5 Pr
 | --- | ---: | ---: | ---: | ---: |
 | Go, `encoding/json` 1.27 | 213 | 89 | | |
 | Python 3.15, `json` | 203 | 257 | 2,345 | 1,469 |
-| TypeScript on Node 26, `JSON.parse` | 170 | 664 | 772 | 2,721 |
+| TypeScript on Node 26, `JSON.parse` | 163 | 658 | 723 | 2,773 |
 
 None of these three built-in parsers rejects repeated keys, but Go 1.27's
 `encoding/json/v2` does. The machine had other work to do, so take these as
-ratios. On multilingual and escape-heavy documents, TypeScript was 9 to 12 times
-slower than `JSON.parse` on Node 26, and up to about 20 times on Node 24.
+ratios. On multilingual and escape-heavy documents, TypeScript was 7 to 13 times
+slower than `JSON.parse`, and up to 17 times on Linux.
+
+In December 2026 about 160,000 kinds of small documents were searched for ones that
+cost far more memory or time than their size suggests. The most a call needed for
+each byte of input was 8 bytes in C, 81 in Go, 78 in Python and about 120 in
+TypeScript on Node. Go needs the same for `encoding/json`. No time grew faster than
+`n log n`.
