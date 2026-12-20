@@ -45,10 +45,10 @@ input. Node ends the process when its heap is full, and `try` cannot prevent tha
 So limit the size of what you accept before parsing it.
 
 It is slower than the engine's built-in `JSON.parse`, by about 3 to 17 times in
-[our measurements](../IMPLEMENTATION.md#performance). In Bun, an object whose names
-share a long beginning can take 100 times as long, because looking for repeated
-names means sorting them. The package is meant for input you do not trust. In
-browsers, a Content Security Policy must allow
+[our measurements](../IMPLEMENTATION.md#performance). Some documents take longer:
+up to about 45 times for long strings without ASCII letters, and 30 times, or 100
+in Bun, for an object whose names share a long beginning. The package is meant for
+input you do not trust. In browsers, a Content Security Policy must allow
 `'wasm-unsafe-eval'`. Cloudflare Workers only compile WebAssembly while they
 start, so call `parse` once at the top level there, and use a compatibility date
 of 2025-06-01 or later.

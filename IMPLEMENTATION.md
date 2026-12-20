@@ -444,6 +444,8 @@ build uses `elan` and the [repository's pinned Lean version](lean/lean-toolchain
 | `make fuzz-packages` | Fuzz the Go, Python and TypeScript packages for `FUZZ_SECONDS`, 60 unless you set it. See [below](#fuzzing-the-packages). |
 | `make bench` | Measure native throughput. |
 
+`make check-asm` needs about 12 GB of memory.
+
 `npm run build` in `typescript/` compiles the package and needs the TypeScript
 compiler. `npm run bench` there compares with `JSON.parse`.
 
@@ -644,7 +646,8 @@ The packages also build objects. These runs parse about 100 KB on an Apple M5 Pr
 None of these three built-in parsers rejects repeated keys, but Go 1.27's
 `encoding/json/v2` does. The machine had other work to do, so take these as
 ratios. On multilingual and escape-heavy documents, TypeScript was 7 to 13 times
-slower than `JSON.parse`, and up to 17 times on Linux.
+slower than `JSON.parse`, and up to 17 times on Linux. Long strings without ASCII
+letters took up to 45 times as long.
 
 In December 2026 about 160,000 kinds of small documents were searched for ones that
 cost far more memory or time than their size suggests. The most a call needed for
