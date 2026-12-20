@@ -116,14 +116,15 @@ structure Code where
   text : String
   bytes : List UInt8
 
-partial def uleb (n : Nat) : List UInt8 :=
+def uleb (n : Nat) : List UInt8 :=
   if n < 128 then [n.toUInt8] else (n % 128 + 128).toUInt8 :: uleb (n / 128)
 
 /-- Signed encoding of the 32-bit value `n`. -/
-partial def sleb (n : Int) : List UInt8 :=
+def sleb (n : Int) : List UInt8 :=
   let low := (n % 128).toNat
   let rest := n / 128
   if (rest = 0 ∧ low < 64) ∨ (rest = -1 ∧ low ≥ 64) then [low.toUInt8] else (low + 128).toUInt8 :: sleb rest
+termination_by n.natAbs
 
 def signed (n : Nat) : Int := (BitVec.ofNat 32 n).toInt
 

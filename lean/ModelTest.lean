@@ -87,6 +87,8 @@ structure Target (I C S : Type) where
   cond : Gen C
   /-- change the registers so that a memory operand falls in the window -/
   aim : I → Array UInt64 → Gen (Array UInt64)
+  /-- the register a comparison looks at, and what it is compared with -/
+  sides : C → Array UInt64 → Nat × UInt64
   /-- a loop of `n` turns around a body, using a register the body leaves alone -/
   loop : Nat → Prog I C → Prog I C
   /-- instructions the random programs may use -/
@@ -157,6 +159,11 @@ def Target.vectors (t : Target I C S) (cases : Array (Case I C)) (trials : Nat) 
       let mut mem := #[]
       for _ in [0 : size] do mem := mem.push (← bits).toUInt8
       if let .instr i := cases[k] then regs ← t.aim i regs
+      if let .cond c := cases[k] then
+        -- random numbers are rarely equal or one apart
+        if (← below 2) == 0 then
+          let (n, v) := t.sides c regs
+          regs := regs.set! n (v + (← below 3).toUInt64 - 1)
       let s := t.make regs mem
       let before := t.regs s
       let done (u : S) (taken : Nat) : Sample :=
@@ -203,8 +210,9 @@ def caseText (p : String → Print.Printer I C) (jump : String) (k : Nat) (c : C
   let here := if body.contains s!"{table}_here:" then s!"{table}_here" else "0"
   [".p2align 4", s!"case_{k}:", "ENTER"] ++ body ++ ["LEAVE", ".p2align 2", s!"{table}:", ".byte 0", s!"ENTRY case_{k}, {table}, {here}"]
 
-def Target.write (t : Target I C S) (dir : String) (p : String → Print.Printer I C) (jump : String) (showC : C → String) : IO Unit := do
+def Target.write (t : Target I C S) (dir : String) (p : String → Print.Printer I C) (jump : String) : IO Unit := do
   let showI (i : I) := " ; ".intercalate ((p "T").instr i)
+  let showC (c : C) := " ; ".intercalate ((p "T").branchIf c "L")
   let ((cases, vectors, missing), _) := (do
     let cases ← t.cases showI showC
     let vectors ← t.vectors cases 40
@@ -300,6 +308,9 @@ def target : Target Instr Cond State where
   instr := instr
   cond := cond
   aim := aim
+  sides
+    | .lt n m, r => (n.val, at' r m.val)
+    | .lti n imm, _ | .eqi n imm, _ => (n.val, imm.toUInt64)
   loop n b := .seq (.block [.movi 17 0]) (.while (.lti 17 n) (.seq b (.block [.addi 17 17 1])))
   plain i := match i with
     | .adr _ | .ldrb .. | .ldr .. | .str .. | .strb .. | .ldrq .. => false
@@ -372,6 +383,9 @@ def target : Target Instr Cond State where
   instr := instr
   cond := cond
   aim := aim
+  sides
+    | .lt n m, r => (n.val, at' r m.val)
+    | .lti n imm, _ | .eqi n imm, _ => (n.val, imm.toUInt64)
   loop n b := .seq (.block [.movi 12 0]) (.while (.lti 12 n) (.seq b (.block [.addi 12 1])))
   plain i := match i with
     | .lea _ | .loadb .. | .load .. | .store .. | .storeb .. | .movdqu .. | .bsf .. => false
@@ -443,6 +457,9 @@ def target : Target Instr Cond State where
   instr := instr
   cond := cond
   aim := aim
+  sides
+    | .lt n m, r => (n.val, at' r m.val)
+    | .lti n imm, _ | .eqi n imm, _ => (n.val, imm.toUInt64)
   loop n b := .seq (.block [.movi 12 0]) (.while (.lti 12 n) (.seq b (.block [.addi 12 12 1])))
   plain i := match i with
     | .adr _ | .ldrb .. | .ldr .. | .str .. | .strb .. => false
@@ -507,6 +524,9 @@ def target : Target Instr Cond State where
   instr := instr
   cond := cond
   aim := aim
+  sides
+    | .lt n m, r => (n.val, at' r m.val)
+    | .lti n imm, _ | .eqi n imm, _ => (n.val, imm.toUInt64)
   loop n b := .seq (.block [.movi 7 0]) (.while (.lti 7 n) (.seq b (.block [.addi 7 1])))
   plain i := match i with
     | .getTable _ | .loadb .. | .load .. | .store .. | .storeb .. => false
@@ -569,6 +589,9 @@ def target : Target Instr Cond State where
   instr := instr
   cond := cond
   aim := aim
+  sides
+    | .lt n m, r => (n.val, at' r m.val)
+    | .lti n imm, _ | .eqi n imm, _ => (n.val, imm.toUInt64)
   loop n b := .seq (.block [.const 11 0]) (.while (.lti 11 n) (.seq b (.block [.opi .add 11 11 1])))
   plain i := match i with
     | .tableAt _ | .loadb .. | .load .. | .store .. | .storeb .. | .vload .. => false
@@ -610,8 +633,8 @@ end WasmT
 def main (args : List String) : IO Unit := do
   let dir := args.headD "../build/model"
   IO.FS.createDirAll dir
-  ArmT.target.write dir Arm.printer "b" Arm.compare
-  X86T.target.write dir X86.printer "jmp" X86.compare
-  Arm32T.target.write dir Arm32.printer "b" Arm32.compare
-  X86_32T.target.write dir X86_32.printer "jmp" X86_32.compare
+  ArmT.target.write dir Arm.printer "b"
+  X86T.target.write dir X86.printer "jmp"
+  Arm32T.target.write dir Arm32.printer "b"
+  X86_32T.target.write dir X86_32.printer "jmp"
   WasmT.write dir

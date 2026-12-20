@@ -79,8 +79,10 @@ returns. If it does not, the answer means nothing, but this much still holds. -/
 
 /-- `r` is what either parser returned for `n` bytes that may have changed under it. -/
 def ParseInRange (n cap : Nat) (m : Mem w) (a : BitVec w) (r : BitVec 32) : Prop :=
-  -- a tape that fits, on which every entry is a place in the input, or no tape
-  r.toInt ≤ 0 ∨ ∃ t, t.length ≤ cap ∧ r = .ofNat 32 t.length ∧ TapeIn m a t ∧ ∀ e ∈ t, e.start < n ∧ 1 ≤ e.stop ∧ e.stop ≤ n
+  -- no tape, and if there is an error offset, it is not past the end of the input
+  (r = 0 ∨ ∃ off ≤ n, r.toInt = -((off : Int) + 1)) ∨
+  -- or a tape that fits, on which every entry is a place in the input
+  ∃ t, t.length ≤ cap ∧ r = .ofNat 32 t.length ∧ TapeIn m a t ∧ ∀ e ∈ t, e.start < n ∧ 1 ≤ e.stop ∧ e.stop ≤ n
 
 /-- The same for the string decoder: no more bytes than the input has, and none written after them. -/
 def UnescapeInRange (n : Nat) (m₀ m : Mem w) (a : BitVec w) (r : BitVec 32) : Prop := r.toNat ≤ n ∧ Untouched m₀ m a r.toNat n

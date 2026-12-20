@@ -57,13 +57,17 @@ theorem not_document_of_result {s : String} (h : (result s).1 = .reject) (t : Li
     have := a.unique r (by rw [b]; rfl) (by rw [hs]; rfl)
     rw [this, hs] at b; cases b
 
-example : Document (bytes "[1,{\"a\":null}]") [⟨0, 5⟩, ⟨1, 2⟩, ⟨3, 5⟩, ⟨4, 7⟩, ⟨8, 12⟩] := document_of_result (by decide +kernel)
-example : Document (bytes " -1.5e+3 ") [⟨1, 8⟩] := document_of_result (by decide +kernel)
-example : Document (bytes "\"\\ud83d\\ude00é\"") [⟨0, 16⟩] := document_of_result (by decide +kernel)
--- `Document` says nothing about repeated keys
-example : Document (bytes "{\"a\":1,\"a\":2}") [⟨0, 5⟩, ⟨1, 4⟩, ⟨5, 6⟩, ⟨7, 10⟩, ⟨11, 12⟩] := document_of_result (by decide +kernel)
+theorem accepts_nested : Document (bytes "[1,{\"a\":null}]") [⟨0, 5⟩, ⟨1, 2⟩, ⟨3, 5⟩, ⟨4, 7⟩, ⟨8, 12⟩] := document_of_result (by decide +kernel)
+theorem accepts_number : Document (bytes " -1.5e+3 ") [⟨1, 8⟩] := document_of_result (by decide +kernel)
+theorem accepts_escapes : Document (bytes "\"\\ud83d\\ude00é\"") [⟨0, 16⟩] := document_of_result (by decide +kernel)
+/-- The eight short escapes, as numbers from RFC 8259 section 7. The program's tables are computed from `simpleEscape`, so no proof would notice a slip in it. -/
+theorem short_escapes : ∀ b : Byte, simpleEscape b =
+    ([(0x22, 0x22), (0x5C, 0x5C), (0x2F, 0x2F), (0x62, 0x08), (0x66, 0x0C), (0x6E, 0x0A), (0x72, 0x0D), (0x74, 0x09)].lookup b.toNat).map (.ofNat 8) := by decide
 
-example : ∀ s ∈ ["", "[", "[1,]", "[1}", "01", "1.", "nul", "{\"a\"}", "\"\\ud800\"", "\"\\udc00\"", "\"\t\"", "[]]", "[[[[[[[[[[[[[[[[[", "\uFEFF1"],
+-- `Document` says nothing about repeated keys
+theorem accepts_repeated_keys : Document (bytes "{\"a\":1,\"a\":2}") [⟨0, 5⟩, ⟨1, 4⟩, ⟨5, 6⟩, ⟨7, 10⟩, ⟨11, 12⟩] := document_of_result (by decide +kernel)
+
+theorem rejects_invalid : ∀ s ∈ ["", "[", "[1,]", "[1}", "01", "1.", "nul", "{\"a\"}", "\"\\ud800\"", "\"\\udc00\"", "\"\t\"", "[]]", "[[[[[[[[[[[[[[[[[", "\uFEFF1"],
     ∀ t, ¬ Document (bytes s) t := by
   have key : ∀ s ∈ ["", "[", "[1,]", "[1}", "01", "1.", "nul", "{\"a\"}", "\"\\ud800\"", "\"\\udc00\"", "\"\t\"", "[]]", "[[[[[[[[[[[[[[[[[", "\uFEFF1"],
     (result s).1 = .reject := by decide +kernel
@@ -125,13 +129,13 @@ theorem alone_sound {src : List Byte} {t : List Entry} (h : alone src t = true) 
     · omega
 
 -- keys may recur in different objects, as values, and in another case
-example : ∀ s ∈ ["{\"a\":{\"a\":1},\"b\":[{\"a\":1},{\"a\":2}]}", "{\"\":0,\"a\":\"a\",\"A\":1,\"aa\":2}", "{}", "[\"a\",\"a\"]"], ∃ t, StrictDocument (bytes s) t := by
+theorem strict_accepts : ∀ s ∈ ["{\"a\":{\"a\":1},\"b\":[{\"a\":1},{\"a\":2}]}", "{\"\":0,\"a\":\"a\",\"A\":1,\"aa\":2}", "{}", "[\"a\",\"a\"]"], ∃ t, StrictDocument (bytes s) t := by
   have key : ∀ s ∈ ["{\"a\":{\"a\":1},\"b\":[{\"a\":1},{\"a\":2}]}", "{\"\":0,\"a\":\"a\",\"A\":1,\"aa\":2}", "{}", "[\"a\",\"a\"]"],
     (result s).1 = .accept ∧ alone (bytes s) (result s).2 = true := by decide +kernel
   exact fun s hs => ⟨_, document_of_result (Prod.ext (key s hs).1 rfl), alone_sound (key s hs).2⟩
 
 /-- The same text in another spelling is a repeat. -/
-example : Repeats (bytes "{\"a\":1,\"\\u0061\":2}") [⟨0, 5⟩, ⟨1, 4⟩, ⟨5, 6⟩, ⟨7, 15⟩, ⟨16, 17⟩] 0 3 := by
+theorem repeats_escaped : Repeats (bytes "{\"a\":1,\"\\u0061\":2}") [⟨0, 5⟩, ⟨1, 4⟩, ⟨5, 6⟩, ⟨7, 15⟩, ⟨16, 17⟩] 0 3 := by
   have h1 : hex4 (ch '0') (ch '0') (ch '6') (ch '1') = some 0x61 := by decide
   refine ⟨[1, 3], 1, _, _, ⟨_, rfl, by simp only [IsObject]; decide +kernel, ?_⟩, by simp, by simp, by decide, rfl, rfl, [0x61], ?_, ?_⟩
   · refine .cons (m := 3) ⟨_, rfl, fun h => ?_, fun _ => rfl⟩ (by decide) (.cons (m := 5) ⟨_, rfl, fun h => ?_, fun _ => rfl⟩ (by decide) .nil)
@@ -494,6 +498,34 @@ theorem registers_rejected {L : Layout 64} {L' : Layout 32} {t1 : Arm.State} {t2
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hi
     rcases hi with rfl | rfl | rfl | rfl <;> decide
 
+/-- The bounds that IMPLEMENTATION.md prints as S(n), T(n) and for the parser that allows duplicates. -/
+theorem printed_bounds (n : Nat) : strictSteps true n = (62 * (Nat.log2 n + 2) + 89) * n + 84 ∧ strictSteps false n = (62 * (Nat.log2 n + 2) + 67) * n + 62 ∧
+    parseSteps true n = 70 * n + 82 ∧ parseSteps false n = 48 * n + 60 := by
+  unfold strictSteps parseSteps Core.loopSteps Core.turnSteps; simp only [ite_true, Bool.false_eq_true, ite_false, Nat.add_mul]; omega
+
+/-- In the theorems about changing input the environment really acts. -/
+theorem input_changes : (∀ env k t, (Arm.onMem env k t).mem = env k t.mem) ∧ (∀ env k t, (Arm32.onMem env k t).mem = env k t.mem) ∧ (∀ env k t, (X86.onMem env k t).mem = env k t.mem) ∧
+    (∀ env k t, (X86_32.onMem env k t).mem = env k t.mem) ∧ ∀ env k t, (Wasm.onMem env k t).mem = env k t.mem := ⟨fun _ _ _ => rfl, fun _ _ _ => rfl, fun _ _ _ => rfl, fun _ _ _ => rfl, fun _ _ _ => rfl⟩
+
+/-- Exactly these registers may be read, written and compared. -/
+theorem registers_exact :
+    (∀ r : Arm.Reg, let ok := decide (r.val < 18)
+      Arm.confined (.mov 9 r) = ok ∧ Arm.confined (.mov r 9) = ok ∧ Arm.confined (.str r 0 0) = ok ∧ Arm.confinedCond (.lt r 9) = ok ∧ Arm.confinedCond (.lt 9 r) = ok ∧ Arm.confinedCond (.eqi r 0) = ok) ∧
+    (∀ r : X86.Reg, let ok := decide (r.val < 13) && r != 4
+      X86.confined (.mov 0 r) = ok ∧ X86.confined (.mov r 0) = ok ∧ X86.confined (.store 7 0 0 r) = ok ∧ X86.confinedCond (.lt r 0) = ok ∧ X86.confinedCond (.lt 0 r) = ok ∧ X86.confinedCond (.eqi r 0) = ok) ∧
+    (∀ r : Arm32.Reg, let ok := decide (r.val < 13)
+      Arm32.confined (.mov 0 r) = ok ∧ Arm32.confined (.mov r 0) = ok ∧ Arm32.confined (.add 0 r 0) = ok ∧ Arm32.confined (.str r 0 0) = ok ∧ Arm32.confinedCond (.lt r 0) = ok ∧ Arm32.confinedCond (.lt 0 r) = ok ∧ Arm32.confinedCond (.eqi r 0) = ok) ∧
+    ∀ r : X86_32.Reg, let ok := r != 4
+      X86_32.confined (.mov 0 r) = ok ∧ X86_32.confined (.mov r 0) = ok ∧ X86_32.confined (.store 7 0 r) = ok ∧ X86_32.confinedCond (.lt r 0) = ok ∧ X86_32.confinedCond (.lt 0 r) = ok ∧ X86_32.confinedCond (.eqi r 0) = ok := by decide
+
+/-- No store at an address outside the output, on the targets that `store_past_rejected` leaves out. -/
+theorem stores_rejected {L : Layout 64} {L' : Layout 32} {s : Arm.State} {t : Arm32.State} {u : X86_32.State} (h : ∀ k, ¬ (L.out.Has (s.x 9).toNat k ∨ L.frame.Has (s.x 9).toNat k))
+    (h' : ∀ k, ¬ (L'.out.Has (t.r 9).toNat k ∨ L'.frame.Has (t.r 9).toNat k)) (h'' : ∀ k, ¬ (L'.out.Has (u.r 7).toNat k ∨ L'.frame.Has (u.r 7).toNat k)) :
+    ¬ Arm.ok L (.str 8 9 0) s ∧ ¬ Arm.ok L (.strb 8 9 0) s ∧ ¬ Arm32.ok L' (.str 8 9 0) t ∧ ¬ Arm32.ok L' (.strb 8 9 0) t ∧ ¬ X86_32.ok L' (.store 7 0 0) u ∧ ¬ X86_32.ok L' (.storeb 7 0 0) u := by
+  have e : ∀ {w} (a : BitVec w), a + BitVec.ofNat w 0 = a := BitVec.add_zero
+  simp only [Arm.ok, Arm32.ok, X86_32.ok, e]
+  exact ⟨fun x => h 4 x.2, fun x => h 1 x.2, fun x => h' 4 x.2, fun x => h' 1 x.2, fun x => h'' 4 x.1.2, fun x => h'' 1 x.1.2⟩
+
 /-- Moving esp above the return address and back, say to the address of the input. -/
 theorem esp_away_rejected {L : Layout 32} {src tab : List Byte} {t : X86_32.State} {args : Nat} (h : X86_32.Call L args src tab t) (k : Nat) (h0 : 0 < k)
     (hk : (t.r 4).toNat + k < 2 ^ 32) (p : X86_32.P) (n : Nat) (Q : X86_32.State → Prop) :
@@ -510,13 +542,13 @@ theorem below_esp_rejected {L : Layout 32} (t : X86_32.State) (x b : X86_32.Reg)
     (hb : (t.r b + .ofNat 32 off).toNat < (t.r 4).toNat) : ¬ X86_32.ok L (.load x b off) t := fun ⟨_, h⟩ => by have := h hf; omega
 
 /-- Saving the caller's registers, closing the frame and opening it again. `safe` accepts this and `framed` does not. -/
-example : X86_32.framed (.seq (.block ((X86_32.enter 92).take 5 ++ [.addi 4 76, .subi 4 76] ++ (X86_32.enter 92).drop 5))
+theorem reopened_frame_rejected : X86_32.framed (.seq (.block ((X86_32.enter 92).take 5 ++ [.addi 4 76, .subi 4 76] ++ (X86_32.enter 92).drop 5))
     (.seq (X86_32.lower.prog (Core.parseStrict false)) (.block X86_32.leave))) = false := by decide
 
 /-! ## The contract rejects wrong answers -/
 
 /-- Only one offset is right. For `[1,]` it is 3. -/
-example : ¬ StopsAt (bytes "[1,]") 2 := by
+theorem stops_at_only_one : ¬ StopsAt (bytes "[1,]") 2 := by
   have h : StopsAt (bytes "[1,]") 3 := by
     obtain ⟨off, e, hs, _⟩ := reject_exact (src := bytes "[1,]") (cap := 4) (run_reach 4 10 _) (by decide +kernel)
     have : (run 4 10 (.init (bytes "[1,]"))).pos = 4 := by decide +kernel

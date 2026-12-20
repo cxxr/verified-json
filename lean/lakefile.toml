@@ -9,6 +9,7 @@ name = "VJson"
 
 [[lean_lib]]
 name = "Axioms"
+roots = ["Axioms", "Emit"]
 
 [[lean_exe]]
 name = "emit"

@@ -156,4 +156,22 @@ theorem StrictOK.same_tape (h : StrictOK src cap m a r) (h' : StrictOK src cap m
   · rw [z] at hr; simp at hr
   · omega
 
+/-- When the strict parser rejects, the other one accepts exactly if the input is a document, so exactly if a key was repeated. -/
+theorem StrictOK.tells {m : Mem w} {a : BitVec w} {m₀' m' : Mem w'} {a' : BitVec w'} {r r' : BitVec 32} (h : StrictOK src cap m a r) (h' : ParseOK src cap m₀' m' a' r')
+    (hr : r.toInt < 0) : 0 < r'.toInt ↔ ∃ t, Document src t := by
+  refine ⟨fun hp => ?_, fun ⟨t, d⟩ => ?_⟩
+  · rcases h' with ⟨_, t, d, _⟩ | ⟨e, _⟩ | ⟨_, e, _⟩
+    · exact ⟨t, d⟩
+    · rw [e] at hp; simp at hp
+    · omega
+  · rcases h' with ⟨h', _⟩ | ⟨_, _, hi⟩ | ⟨_, _, hs, _⟩
+    · exact h'
+    · rcases h with ⟨h, _⟩ | ⟨e, _⟩ | ⟨_, _, ⟨h, _⟩ | ⟨u, j, _, _, d', f, sp, _⟩⟩
+      · omega
+      · rw [e] at hr; simp at hr
+      · exact absurd d (h.2.2.2 t)
+      · obtain ⟨ks, _, _, _, hk, _⟩ := id f.1
+        have := sp j (Nat.le_refl _) ks hk; have := hi.too_long d'; omega
+    · exact absurd d (hs.2.2.2 t)
+
 end VJson

@@ -10,9 +10,12 @@ namespace VJson
 /-- Tape entry `k` is a place in an input of `n` bytes. -/
 def EntryIn (n : Nat) (e : Entry) : Prop := e.start < n ∧ 1 ≤ e.stop ∧ e.stop ≤ n
 
+/-- A result without a tape: 0, or an error offset that is not past the end. -/
+def Stopped (n : Nat) (r : BitVec 32) : Prop := r = 0 ∨ ∃ off ≤ n, r.toInt = -((off : Int) + 1)
+
 /-- What the parsers still promise, for the portable program's memory. -/
 def InRange (n cap : Nat) (m : Nat → Byte) (r : BitVec 32) : Prop :=
-  r.toInt ≤ 0 ∨ ∃ t, t.length ≤ cap ∧ r = .ofNat 32 t.length ∧ TapeAt m t ∧ ∀ e ∈ t, EntryIn n e
+  Stopped n r ∨ ∃ t, t.length ≤ cap ∧ r = .ofNat 32 t.length ∧ TapeAt m t ∧ ∀ e ∈ t, EntryIn n e
 
 /-! ## The automaton on input that changes -/
 
@@ -407,7 +410,7 @@ theorem inRange_blind : Blind (fun u => InRange n cap u.out (u.r K)) := fun _ _ 
 theorem parse_then_always {wide : Bool} (hn : n < 2 ^ 31 - 1) (hcap : cap < 2 ^ 32) (hs : s.src.length = n) (h : ParsePre o₀ s.src cap s) {q : P} {m : Nat} {Q : State → Prop}
     (accepted : ∀ (t : List Entry) (u : State), t.length ≤ cap → t.length ≤ n → (∀ e ∈ t, EntryIn n e) → u.src.length = n → u.tab = s.tab → u.size = 8 * cap →
       u.r K = .ofNat 32 t.length → u.r CAP = .ofNat 32 cap → TapeAt u.out t → Always q u m Q)
-    (stopped : ∀ u : State, (u.r K).toInt ≤ 0 → Q u) :
+    (stopped : ∀ u : State, Stopped n (u.r K) → Q u) :
     Always (seqs [.block parseInit, parseLoop wide, .ite (.eqi ST St.accept.enc) q <| .ite (.eqi ST St.reject.enc) (.block [.li K 0, .sub K I]) (.block [.li K 0])]) s
       (loopSteps wide n + 9 + m) Q := by
   refine Isa.Always.mono (n := 5 + ((turnSteps wide - 1 + 1) * (2 * n + 2) + 1 + (m + 4))) ?_ (by unfold loopSteps turnSteps; split <;> omega) (fun _ h => h)
@@ -427,14 +430,15 @@ theorem parse_then_always {wide : Bool} (hn : n < 2 ^ 31 - 1) (hcap : cap < 2 ^ 
     · rw [st_test (a := x.st) hrel.st, hst] at hc; cases hc
   · refine (Isa.Always.ite (fun hc => ?_) (fun _ => .ite (fun _ => ?_) (fun hc => ?_) (n := 2)) (n := 3)).mono (by omega) fun _ h => h
     · rw [st_test (a := x.st) hrel.st, hst] at hc; cases hc
-    · refine (Always.quiet (p := .block [.li K 0, .sub K I]) (Q := fun u => (u.r K).toInt ≤ 0) (.block ⟨trivial, trivial, ?_⟩) (by decide) (fun _ _ _ h => h)).mono (Nat.le_refl _) stopped
+    · refine (Always.quiet (p := .block [.li K 0, .sub K I]) (Q := fun u => Stopped src.length (u.r K)) (.block ⟨trivial, trivial, ?_⟩) (by decide) (fun _ _ _ h => h)).mono (Nat.le_refl _) stopped
       simp +decide only [Isa.Block, step, State.set, ite_true, ite_false, hrel.i]
-      rw [toInt_neg (g.rejected hst) (by omega)]; omega
+      have hp := g.rejected hst
+      exact .inr ⟨x.pos - 1, by omega, by rw [toInt_neg hp (by omega)]; omega⟩
     · rw [st_test (a := x.st) hrel.st, hst] at hc; cases hc
   · refine (Isa.Always.ite (fun hc => ?_) (fun _ => .ite (fun hc => ?_) (fun _ => ?_) (n := 1)) (n := 2)).mono (by omega) fun _ h => h
     · rw [st_test (a := x.st) hrel.st, hst] at hc; cases hc
     · rw [st_test (a := x.st) hrel.st, hst] at hc; cases hc
-    · exact (Always.quiet (p := .block [.li K 0]) (Q := fun u => (u.r K).toInt ≤ 0) (.block ⟨trivial, by show (BitVec.ofNat 32 0).toInt ≤ 0; decide⟩) (by decide) (fun _ _ _ h => h)).mono (Nat.le_refl _) stopped
+    · exact (Always.quiet (p := .block [.li K 0]) (Q := fun u => Stopped src.length (u.r K)) (.block ⟨trivial, .inl rfl⟩) (by decide) (fun _ _ _ h => h)).mono (Nat.le_refl _) stopped
 
 /-- **The permissive parser, whatever happens to the input.** -/
 theorem parse_always {wide : Bool} (hn : n < 2 ^ 31 - 1) (hcap : cap < 2 ^ 32) (hs : s.src.length = n) (h : ParsePre o₀ s.src cap s) :

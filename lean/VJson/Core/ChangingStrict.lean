@@ -395,13 +395,13 @@ theorem sort_always (hn : n < 2 ^ 31) (hcap : cap < 2 ^ 31) {k m : Nat} (htop : 
 
 /-! ### The scan -/
 
-/-- `BEST` holds no position, or one that fits in 31 bits. -/
-def BestOK (x : BitVec 32) : Prop := x = .ofNat 32 0 - .ofNat 32 1 ∨ ∃ b < 2 ^ 31, x = .ofNat 32 b
+/-- `BEST` holds no position, or one inside the input. -/
+def BestOK (n : Nat) (x : BitVec 32) : Prop := x = .ofNat 32 0 - .ofNat 32 1 ∨ ∃ b < n, x = .ofNat 32 b
 
 theorem scanLoop_always (hn : n < 2 ^ 31) (hcap : cap < 2 ^ 31) {e : Nat} (he : e ≤ cap) :
     ∀ (l : List Entry) {a : Entry} {i : Nat} {s : State}, EnvN n cap s → i + 1 + l.length = e → EntryAt s.out i a → ListAt s.out (i + 1) l →
-    s.r 0 = .ofNat 32 (i + 1) → s.r 1 = .ofNat 32 e → s.v vPEND = .ofNat 32 e → BestOK (s.r BEST) → EntryIn n a → (∀ x ∈ l, EntryIn n x) →
-    Always (.while (.lt 0 1) scanStep) s ((166 * n + 60) * l.length + 1) (fun u => BestOK (u.r BEST)) := by
+    s.r 0 = .ofNat 32 (i + 1) → s.r 1 = .ofNat 32 e → s.v vPEND = .ofNat 32 e → BestOK n (s.r BEST) → EntryIn n a → (∀ x ∈ l, EntryIn n x) →
+    Always (.while (.lt 0 1) scanStep) s ((166 * n + 60) * l.length + 1) (fun u => BestOK n (u.r BEST)) := by
   intro l
   induction l with
   | nil =>
@@ -417,7 +417,7 @@ theorem scanLoop_always (hn : n < 2 ^ 31) (hcap : cap < 2 ^ 31) {e : Nat} (he : 
     have i1 := toNat_ofNat (show i + 1 < 2 ^ 32 by omega)
     obtain ⟨o, ho⟩ : ∃ o, o = s.out := ⟨_, rfl⟩
     -- between the two halves of a turn
-    let P := fun (w : State) => EnvN n cap w ∧ (w.v vPR = .ofNat 32 (i + 1) ∧ w.v vPEND = .ofNat 32 e ∧ BestOK (w.r BEST) ∧ w.out = o)
+    let P := fun (w : State) => EnvN n cap w ∧ (w.v vPR = .ofNat 32 (i + 1) ∧ w.v vPEND = .ofNat 32 e ∧ BestOK n (w.r BEST) ∧ w.out = o)
     have pb : Blind P := AndBlind envN_blind fun _ _ _ h => h
     refine Isa.Always.mono (n := (4 + ((166 * n + 17) + (2 + (5 + 3)))) + ((166 * n + 60) * l.length + 1) + 1) ?_ (by rw [List.length_cons, Nat.mul_add]; omega) fun _ h => h
     refine .whileT (by rw [test_lt r0 r1 (by omega) (by omega), decide_eq_true_eq]; omega) (.seq (Isa.Always.mono (quiet_always [stv vPR 0, mov 4 0, mov 6 0, subi 6 1]
@@ -445,10 +445,10 @@ theorem scanLoop_always (hn : n < 2 ^ 31) (hcap : cap < 2 ^ 31) {e : Nat} (he : 
         simp +decide only [Fin.isValue, Fin.reduceEq, reduceIte]; exact a4
       · rintro w ⟨w1, w2⟩
         refine .ite (fun _ => ?_) (fun _ => .nil w1) (n := 1)
-        refine quiet_always [mov BEST 0] (Q := P) ⟨trivial, ⟨w1.1.len, w1.1.tab, w1.1.size⟩, w1.2.1, w1.2.2.1, .inr ⟨b.start, hbs, ?_⟩, w1.2.2.2.2⟩ rfl pb (Nat.le_refl _)
+        refine quiet_always [mov BEST 0] (Q := P) ⟨trivial, ⟨w1.1.len, w1.1.tab, w1.1.size⟩, w1.2.1, w1.2.2.1, .inr ⟨b.start, kb.1, ?_⟩, w1.2.2.2.2⟩ rfl pb (Nat.le_refl _)
         simp +decide only [step, State.set, Fin.isValue, Fin.reduceEq, reduceIte, w2]
     · rintro w ⟨w1, w2, w3, w4, w5⟩
-      refine Isa.Always.mono (quiet_always [ldv 0 vPR, addi 0 1, ldv 1 vPEND] (Q := fun x => EnvN n cap x ∧ (x.r 0 = .ofNat 32 (i + 1 + 1) ∧ x.r 1 = .ofNat 32 e ∧ x.v vPEND = .ofNat 32 e ∧ BestOK (x.r BEST) ∧ x.out = o))
+      refine Isa.Always.mono (quiet_always [ldv 0 vPR, addi 0 1, ldv 1 vPEND] (Q := fun x => EnvN n cap x ∧ (x.r 0 = .ofNat 32 (i + 1 + 1) ∧ x.r 1 = .ofNat 32 e ∧ x.v vPEND = .ofNat 32 e ∧ BestOK n (x.r BEST) ∧ x.out = o))
         ⟨trivial, trivial, trivial, ⟨w1.len, w1.tab, w1.size⟩, ?_, ?_, w3, ?_, w5⟩ rfl (AndBlind envN_blind fun _ _ _ h => h) (Nat.le_refl _)) (Nat.le_refl _) ?_
       · simp +decide only [step, State.set, Fin.isValue, Fin.reduceEq, reduceIte, w2, ← BitVec.ofNat_add]
       · simp +decide only [step, State.set, Fin.isValue, Fin.reduceEq, reduceIte, w3]
@@ -457,13 +457,13 @@ theorem scanLoop_always (hn : n < 2 ^ 31) (hcap : cap < 2 ^ 31) {e : Nat} (he : 
         exact ih x1 (by omega) (by rw [x6, ho]; exact lb) (by rw [x6, ho]; exact ll) x2 x3 x4 x5 kb (fun y hy => kl y (List.mem_cons_of_mem _ hy))
 
 theorem scan_always (hn : n < 2 ^ 31) (hcap : cap < 2 ^ 31) {k m w p q : Nat} {l : List Entry} (h : SortingC n cap k m w p q l s) (htop : k + 2 * m ≤ cap) :
-    Always scan s ((166 * n + 60) * m + 6) (fun u => BestOK (u.r BEST)) := by
+    Always scan s ((166 * n + 60) * m + 6) (fun u => BestOK n (u.r BEST)) := by
   obtain ⟨hs, hlen, hin⟩ := h
   have hp := hs.place; have hl := hs.len
   obtain ⟨o, ho⟩ : ∃ o, o = s.out := ⟨_, rfl⟩
   refine Isa.Always.mono (n := 5 + ((166 * n + 60) * m + 1)) ?_ (by omega) fun _ h => h
   refine .seq (Isa.Always.mono (quiet_always [ldv 0 vPI, ldv 1 vPEND, li BEST 0, subi BEST 1, addi 0 1]
-    (Q := fun u => EnvN n cap u ∧ (u.r 0 = .ofNat 32 (p + 1) ∧ u.r 1 = .ofNat 32 (p + m) ∧ u.v vPEND = .ofNat 32 (p + m) ∧ BestOK (u.r BEST) ∧ u.out = o))
+    (Q := fun u => EnvN n cap u ∧ (u.r 0 = .ofNat 32 (p + 1) ∧ u.r 1 = .ofNat 32 (p + m) ∧ u.v vPEND = .ofNat 32 (p + m) ∧ BestOK n (u.r BEST) ∧ u.out = o))
     ⟨trivial, trivial, trivial, trivial, trivial, ⟨hlen, hs.env.tab, hs.env.size⟩, ?_, ?_, hs.vpend, .inl ?_, ho.symm⟩ rfl (AndBlind envN_blind fun _ _ _ h => h) (Nat.le_refl _)) (Nat.le_refl _) ?_)
   · simp +decide only [step, State.set, Fin.isValue, Fin.reduceEq, reduceIte, hs.vpi, ← BitVec.ofNat_add]
   · simp +decide only [step, State.set, Fin.isValue, Fin.reduceEq, reduceIte, hs.vpend]
@@ -489,12 +489,12 @@ def CheckingC (n cap : Nat) (t : List Entry) (j : Nat) (s : State) : Prop := Che
 theorem checkingC_blind {t : List Entry} {j : Nat} : Blind (CheckingC n cap t j) := fun _ _ hb ⟨h, h1⟩ => ⟨⟨⟨rfl, h.env.tab, h.env.size⟩, h.r0, h.r2, h.vk, h.vcap, h.tape⟩, hb.trans h1⟩
 
 /-- The check has stopped, and not with a positive result. -/
-def Ended (u : State) : Prop := u.r 0 = u.r 2 ∧ (u.r 2).toInt ≤ 0
+def Ended (n : Nat) (u : State) : Prop := u.r 0 = u.r 2 ∧ Stopped n (u.r 2)
 
-theorem verdict_always {j K : Nat} (h : BestOK (s.r BEST)) (hj : s.v vJ = .ofNat 32 j) (hK : s.v vK = .ofNat 32 K) :
-    Always verdict s 5 (fun u => (u.r 0 = .ofNat 32 (j + 1) ∧ u.r 2 = .ofNat 32 K) ∨ Ended u) := by
-  have b : Blind (fun u : State => (u.r 0 = .ofNat 32 (j + 1) ∧ u.r 2 = .ofNat 32 K) ∨ Ended u) := fun _ _ _ h => h
-  refine .seq (n := 1) (m := 4) (Isa.Always.mono (quiet_always [addi BEST 1] (Q := fun u => (u.r BEST = .ofNat 32 0 ∨ ∃ b < 2 ^ 31, u.r BEST = .ofNat 32 (b + 1)) ∧ (u.v vJ = .ofNat 32 j ∧ u.v vK = .ofNat 32 K))
+theorem verdict_always (hn : n < 2 ^ 31) {j K : Nat} (h : BestOK n (s.r BEST)) (hj : s.v vJ = .ofNat 32 j) (hK : s.v vK = .ofNat 32 K) :
+    Always verdict s 5 (fun u => (u.r 0 = .ofNat 32 (j + 1) ∧ u.r 2 = .ofNat 32 K) ∨ Ended n u) := by
+  have b : Blind (fun u : State => (u.r 0 = .ofNat 32 (j + 1) ∧ u.r 2 = .ofNat 32 K) ∨ Ended n u) := fun _ _ _ h => h
+  refine .seq (n := 1) (m := 4) (Isa.Always.mono (quiet_always [addi BEST 1] (Q := fun u => (u.r BEST = .ofNat 32 0 ∨ ∃ b < n, u.r BEST = .ofNat 32 (b + 1)) ∧ (u.v vJ = .ofNat 32 j ∧ u.v vK = .ofNat 32 K))
     ⟨trivial, ?_, hj, hK⟩ rfl (fun _ _ _ h => h) (Nat.le_refl _)) (Nat.le_refl _) ?_)
   · rcases h with h | ⟨b, hb, h⟩
     · left; simp only [step, set_same, h]; decide
@@ -507,10 +507,7 @@ theorem verdict_always {j K : Nat} (h : BestOK (s.r BEST)) (hj : s.v vJ = .ofNat
       · simp [test, h8] at hc
       · refine quiet_always [li 2 0, sub 2 BEST, mov 0 2] ⟨trivial, trivial, trivial, .inr ⟨?_, ?_⟩⟩ rfl b (Nat.le_refl _) <;>
           simp +decide only [step, State.set, Fin.isValue, Fin.reduceEq, reduceIte, h8]
-        rcases Nat.lt_or_ge (b' + 1) (2 ^ 31) with h | h
-        · rw [toInt_neg (by omega) h]; omega
-        · obtain rfl : b' = 2 ^ 31 - 1 := by omega
-          decide
+        exact .inr ⟨b', by omega, by rw [toInt_neg (by omega) (by omega)]; omega⟩
 
 /-- While keys are collected: `d` is where the next copy goes, or one past the end if there was no room. -/
 structure CollectC (n cap : Nat) (t : List Entry) (k : Nat) (s : State) : Prop where
@@ -601,7 +598,7 @@ theorem collect_always (hn : n < 2 ^ 31) (hcap : cap < 2 ^ 31) {t : List Entry} 
 def objectSteps (n cap I : Nat) : Nat := (I + 1) * ((166 * n + 82) * cap + 17) + 13 * cap + 50
 
 theorem object_always (hn : n < 2 ^ 31) (hcap : cap < 2 ^ 31) {t : List Entry} (htc : t.length ≤ cap) (htn : t.length ≤ n) (ht : ∀ e ∈ t, EntryIn n e) {j I : Nat} (hj : j < t.length)
-    (hI : cap < 2 ^ I) (h : CheckingC n cap t j s) : Always object s (objectSteps n cap I) (fun u => CheckingC n cap t (j + 1) u ∨ Ended u) := by
+    (hI : cap < 2 ^ I) (h : CheckingC n cap t j s) : Always object s (objectSteps n cap I) (fun u => CheckingC n cap t (j + 1) u ∨ Ended n u) := by
   obtain ⟨h, hlen⟩ := h
   have a1 := toNat_ofNat (show j < 2 ^ 32 by omega)
   have ho := h.tape _ _ (ent_get hj)
@@ -650,7 +647,7 @@ theorem object_always (hn : n < 2 ^ 31) (hcap : cap < 2 ^ 31) {t : List Entry} (
   have hscan : (166 * n + 60) * M ≤ (166 * n + 82) * M := Nat.mul_le_mul_right _ (by omega)
   refine Isa.Always.mono (n := (7 + ((I * ((166 * n + 82) * M + 17) + 1) + (((166 * n + 60) * M + 6) + 5))) + 1) ?_ (by omega) fun _ h => h
   refine .ite (fun _ => ?_) (fun hroom => ?_)
-  · refine quiet_always [li 2 0, mov 0 2] ⟨trivial, trivial, .inr ⟨?_, ?_⟩⟩ rfl (fun u b hb h => h.imp (checkingC_blind u b hb) fun h => h) (by simp; omega) <;>
+  · refine quiet_always [li 2 0, mov 0 2] ⟨trivial, trivial, .inr ⟨?_, .inl ?_⟩⟩ rfl (fun u b hb h => h.imp (checkingC_blind u b hb) fun h => h) (by simp; omega) <;>
       simp +decide only [step, State.set, Fin.isValue, Fin.reduceEq, reduceIte]
   · rw [test_lt v7 v6 (by omega) (by omega), decide_eq_false_iff_not, Nat.not_lt] at hroom
     have hdc : d ≤ cap := by omega
@@ -679,7 +676,7 @@ theorem object_always (hn : n < 2 ^ 31) (hcap : cap < 2 ^ 31) {t : List Entry} (
     have aj : a.v vJ = .ofNat 32 j := (ka.v _ rfl).trans ((kz.v _ rfl).trans y5)
     have ak : a.v vK = .ofNat 32 t.length := (ka.v _ rfl).trans z1.1.vk
     have ac : a.v vCAP = .ofNat 32 cap := (ka.v _ rfl).trans ((kz.v _ rfl).trans y6)
-    refine (Always.same [0, 2, 8] [] false (verdict_always a1 aj ak) (by decide)).mono (Nat.le_refl _) ?_
+    refine (Always.same [0, 2, 8] [] false (verdict_always hn a1 aj ak) (by decide)).mono (Nat.le_refl _) ?_
     rintro b ⟨b1, kb⟩
     rcases b1 with ⟨b1, b2⟩ | b1
     · refine .inl ⟨⟨⟨rfl, kb.tab.trans (ka.tab.trans z1.1.env.tab), kb.size.trans (ka.size.trans z1.1.env.size)⟩, b1, b2, (kb.v _ rfl).trans ak, (kb.v _ rfl).trans ac, ?_⟩, kb.len.trans (ka.len.trans z1.2.1)⟩
@@ -691,19 +688,19 @@ theorem object_always (hn : n < 2 ^ 31) (hcap : cap < 2 ^ 31) {t : List Entry} (
 theorem check_always (hn : n < 2 ^ 31) (hcap : cap < 2 ^ 31) {t : List Entry} (htc : t.length ≤ cap) (htn : t.length ≤ n) (ht : ∀ e ∈ t, EntryIn n e) {I : Nat} (hI : cap < 2 ^ I)
     (hlen : s.src.length = n) (htab : s.tab = strictTable) (hsize : s.size = 8 * cap) (r2 : s.r 2 = .ofNat 32 t.length) (r3 : s.r 3 = .ofNat 32 cap) (lt : ListAt s.out 0 t) :
     Always check s ((objectSteps n cap I + 4) * n + 4) (fun u => InRange n cap u.out (u.r 2)) := by
-  let Inv := fun (k : Nat) (u : State) => (∃ j, j ≤ t.length ∧ t.length - j ≤ k ∧ CheckingC n cap t j u) ∨ Ended u
+  let Inv := fun (k : Nat) (u : State) => (∃ j, j ≤ t.length ∧ t.length - j ≤ k ∧ CheckingC n cap t j u) ∨ Ended n u
   have ib : ∀ k, Blind (Inv k) := fun k u b hb h => h.imp (fun ⟨j, h0, h1, h2⟩ => ⟨j, h0, h1, checkingC_blind u b hb h2⟩) fun h => h
   refine Isa.Always.mono (n := 3 + ((objectSteps n cap I + 4) * t.length + 1)) ?_ (by have := Nat.mul_le_mul_left (objectSteps n cap I + 4) htn; omega) fun _ h => h
   refine .seq (Isa.Always.mono (quiet_always [stv vK 2, stv vCAP 3, li 0 0] (Q := CheckingC n cap t 0) ?_ rfl checkingC_blind (Nat.le_refl _)) (Nat.le_refl _) fun u hu => ?_)
   · refine ⟨trivial, trivial, trivial, ⟨⟨rfl, htab, hsize⟩, ?_, ?_, ?_, ?_, lt⟩, hlen⟩ <;> simp +decide only [step, State.set, State.setV, Fin.isValue, Fin.reduceEq, reduceIte] <;> assumption
-  have over : ∀ {u : State}, Ended u → isa.test (.lt 0 2) u = false := fun h => by simp only [test, h.1, BitVec.lt_irrefl, decide_false]
+  have over : ∀ {u : State}, Ended n u → isa.test (.lt 0 2) u = false := fun h => by simp only [test, h.1, BitVec.lt_irrefl, decide_false]
   refine Isa.Always.mono (Isa.Always.loop (M := isa) Inv ?_ ?_ (.inl ⟨0, Nat.zero_le _, by omega, hu⟩)) (Nat.le_refl _) ?_
   · rintro k u (⟨j, h0, h1, h, _⟩ | h) hc
     · rw [test_lt h.r0 h.r2 (by omega) (by omega), decide_eq_true_eq] at hc; omega
     · rw [over h] at hc; cases hc
   · rintro k u (⟨j, h0, h1, h⟩ | h) hc
     · rw [test_lt h.1.r0 h.1.r2 (by omega) (by omega), decide_eq_true_eq] at hc
-      have next : ∀ {v : State}, CheckingC n cap t (j + 1) v ∨ Ended v → ∃ k' < k, Inv k' v := fun h => ⟨k - 1, by omega, h.imp (fun h => ⟨j + 1, by omega, by omega, h⟩) fun h => h⟩
+      have next : ∀ {v : State}, CheckingC n cap t (j + 1) v ∨ Ended n v → ∃ k' < k, Inv k' v := fun h => ⟨k - 1, by omega, h.imp (fun h => ⟨j + 1, by omega, by omega, h⟩) fun h => h⟩
       have nb : Blind (fun v => ∃ k' < k, Inv k' v) := fun u b hb ⟨k', h1, h2⟩ => ⟨k', h1, ib k' u b hb h2⟩
       -- the byte that begins entry `j`
       refine Isa.Always.mono (n := 2 + (objectSteps n cap I + 1)) (.seq ((Always.once (p := .block [ldw 4 0 0, ldsrc 4 4]) (Q := CheckingC n cap t j) (fun l hl => .block ?_) rfl checkingC_blind).mono (Nat.le_refl _) fun v hv => ?_)) (by omega) fun _ h => h
