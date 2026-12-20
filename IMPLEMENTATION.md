@@ -467,10 +467,10 @@ build uses `elan` and the [repository's pinned Lean version](lean/lean-toolchain
 | `make fuzz-packages` | Fuzz the Go, Python and TypeScript packages for `FUZZ_SECONDS`, 60 unless you set it. See [below](#fuzzing-the-packages). |
 | `make bench` | Measure native throughput. |
 
-`make check-asm` needs about 12 GB of memory.
+`make check-asm` needs about 7 GB of memory, and more if there are many cores.
 
-`npm run build` in `typescript/` compiles the package and needs the TypeScript
-compiler. `npm run bench` there compares with `JSON.parse`.
+`npm ci && npm run build` in `typescript/` compiles the package. `npm run bench`
+there compares with `JSON.parse`.
 
 ### Selecting a target
 
@@ -487,7 +487,8 @@ make go-test ARCH=i686
 [The CI workflow](.github/workflows/ci.yml) checks the proofs and generated
 code, tests Linux, macOS and Windows on both 64-bit architectures, runs the
 32-bit targets under QEMU, checks the instruction models everywhere but on
-Windows and Intel Macs, and tests the TypeScript package on Linux and Windows.
+Windows and Intel Macs, and tests the TypeScript package on Linux and Windows. It
+uses GitHub-hosted runners and no secrets.
 
 ### Windows
 

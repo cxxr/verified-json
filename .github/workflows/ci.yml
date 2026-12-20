@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -95,6 +96,7 @@ jobs:
           python-version: "3.13"
       - run: make test
       - run: make test-asan
+      - run: make fuzz-regress FUZZ_ROUNDS=100
       - run: make go-test
       - run: make py-test
       - name: Build, install and test the Python package
@@ -123,6 +125,26 @@ jobs:
       - name: Assemble the readable module and compare
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y wabt && make check-wat
+      - name: Build the package
+        if: runner.os == 'Linux'
+        run: |
+          cd typescript
+          npm ci
+          npm pack --pack-destination "$RUNNER_TEMP"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: runner.os == 'Linux'
+        with:
+          node-version: 20
+      - name: Use the package on the oldest supported Node
+        if: runner.os == 'Linux'
+        run: |
+          mkdir "$RUNNER_TEMP/consumer" && cd "$RUNNER_TEMP/consumer"
+          npm install --no-package-lock "$RUNNER_TEMP"/vjson-*.tgz
+          node --input-type=module -e '
+            import assert from "node:assert";
+            import { parse, VJsonError } from "vjson";
+            assert.deepEqual(parse("{\"a\":[1,\"\\u00e9\"]}"), { a: [1, "é"] });
+            assert.throws(() => parse("[1,]"), VJsonError);'
 
   windows:
     strategy:
@@ -189,4 +211,5 @@ jobs:
           cache: false
       - run: sudo apt-get update && sudo apt-get install -y qemu-user ${{ matrix.packages }}
       - run: make test ARCH=${{ matrix.arch }}
+      - run: make fuzz-regress FUZZ_ROUNDS=30 ARCH=${{ matrix.arch }}
       - run: make go-test ARCH=${{ matrix.arch }}
