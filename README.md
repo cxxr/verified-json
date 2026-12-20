@@ -5,13 +5,13 @@
 </p>
 
 Every input is either a valid JSON document or an error, on every path. The
-parser accepts exactly RFC 8259 in well-formed UTF-8. It rejects trailing
-commas, `NaN`, leading zeros, comments, a byte order mark, half of a surrogate
-pair and anything after the value. It also rejects objects that repeat a key,
-such as `{"admin":false,"admin":true}`, which other parsers silently resolve in
+parser accepts RFC 8259 in well-formed UTF-8, with two exceptions: it rejects
+half of a surrogate pair, such as `"\ud800"`, and objects that repeat a key, such
+as `{"admin":false,"admin":true}`, which other parsers silently resolve in
 different ways. `"a"` and `"\u0061"` count as the same key, but `"a"` and `"A"`
-do not. The language packages also refuse [numbers they cannot
-hold](IMPLEMENTATION.md#numbers).
+do not. Trailing commas, `NaN`, leading zeros, comments, a byte order mark and
+anything after the value are errors too. The language packages also refuse
+[numbers they cannot hold](IMPLEMENTATION.md#numbers).
 
 The idea came from [CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability).
 V8 built objects while it parsed, and some errors in nested input returned
@@ -25,7 +25,7 @@ that code.
 
 Run the examples from the repository root on AArch64 or x86-64 Linux or macOS.
 The generated code ships with the source, so you can build without Lean.
-The TypeScript package runs anywhere WebAssembly does. For other systems, see
+The TypeScript package runs in Node and browsers on any system. For other systems, see
 [Windows](IMPLEMENTATION.md#windows) and
 [ARMv7 and i686](IMPLEMENTATION.md#selecting-a-target).
 
@@ -145,6 +145,7 @@ checks that the parser
   bytes, even if someone chose the keys to be slow to compare
 - stays in bounds and finishes even if something else changes the input while it
   runs, as can happen with shared memory, though its answer then means nothing
+  and may take [very long](IMPLEMENTATION.md#steps)
 - never reads or writes the stack pointer, return address or other reserved
   registers, except for a stack frame on i686, and returns with every register
   the calling convention protects unchanged
@@ -158,7 +159,7 @@ Lean also checks what the language packages rely on: that a tape's entries
 nest properly, that object keys are strings, and that every offset is in range.
 
 The proofs stop at the instruction model. That model is [compared with the
-real thing](IMPLEMENTATION.md#checking-the-instruction-models) on 120,000 random
+real thing](IMPLEMENTATION.md#checking-the-instruction-models) on 130,000 random
 machine states: with processors for AArch64 and x86-64, QEMU for ARMv7 and i686,
 and Node for WebAssembly. The printers, toolchain, C entry points and the code
 that builds objects in each language are tested, not proven. Unlike
