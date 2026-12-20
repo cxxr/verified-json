@@ -151,7 +151,7 @@ def Target.vectors (t : Target I C S) (cases : Array (Case I C)) (trials : Nat) 
   let mut out := #[]
   let mut missing := #[]
   for h : k in [0 : cases.size] do
-    let mut found := 0
+    let mut found : Nat := 0
     for _ in [0 : trials * 4] do
       if found == trials then break
       let mut regs := #[]
@@ -160,10 +160,10 @@ def Target.vectors (t : Target I C S) (cases : Array (Case I C)) (trials : Nat) 
       for _ in [0 : size] do mem := mem.push (← bits).toUInt8
       if let .instr i := cases[k] then regs ← t.aim i regs
       if let .cond c := cases[k] then
-        -- random numbers are rarely equal or one apart
-        if (← below 2) == 0 then
+        -- random numbers are rarely equal or one apart, so every other sample is one below, equal or one above
+        if found % 2 == 0 then
           let (n, v) := t.sides c regs
-          regs := regs.set! n (v + (← below 3).toUInt64 - 1)
+          regs := regs.set! n (v + (found / 2 % 3).toUInt64 - 1)
       let s := t.make regs mem
       let before := t.regs s
       let done (u : S) (taken : Nat) : Sample :=
@@ -199,18 +199,18 @@ def checkCovered (name : String) (used : Nat) (missing : Array Nat) : IO Unit :=
   else IO.println s!"{name}: all {used} shipped instructions covered"
 
 /-- Assembly for one case, between the harness's `ENTER` and `LEAVE`. -/
-def caseText (p : String → Print.Printer I C) (jump : String) (k : Nat) (c : Case I C) : List String :=
+def caseText (p : String → Print.Printer I C) (k : Nat) (c : Case I C) : List String :=
   let table := s!"Ltable_c{k}"
   let q := p table
   let body := match c with
     | .instr i => q.instr i
-    | .prog r => (((Print.prog q s!"p{k}" r).run {}).2.text.reverse).map (·.replace "JUMP" jump)
-    | .cond c => q.branchIf c s!"Lif{k}" ++ [s!"NOT_TAKEN_IF", s!"{jump} Ljoin{k}", s!"Lif{k}:", "TAKEN_IF", s!"Ljoin{k}:"] ++
-        q.branchUnless c s!"Lun{k}" ++ [s!"NOT_TAKEN_UNLESS", s!"{jump} Lend{k}", s!"Lun{k}:", "TAKEN_UNLESS", s!"Lend{k}:"]
+    | .prog r => ((Print.prog q s!"p{k}" r).run {}).2.text.reverse
+    | .cond c => q.branchIf c s!"Lif{k}" ++ [s!"NOT_TAKEN_IF", s!"{q.jump} Ljoin{k}", s!"Lif{k}:", "TAKEN_IF", s!"Ljoin{k}:"] ++
+        q.branchUnless c s!"Lun{k}" ++ [s!"NOT_TAKEN_UNLESS", s!"{q.jump} Lend{k}", s!"Lun{k}:", "TAKEN_UNLESS", s!"Lend{k}:"]
   let here := if body.contains s!"{table}_here:" then s!"{table}_here" else "0"
   [".p2align 4", s!"case_{k}:", "ENTER"] ++ body ++ ["LEAVE", ".p2align 2", s!"{table}:", ".byte 0", s!"ENTRY case_{k}, {table}, {here}"]
 
-def Target.write (t : Target I C S) (dir : String) (p : String → Print.Printer I C) (jump : String) : IO Unit := do
+def Target.write (t : Target I C S) (dir : String) (p : String → Print.Printer I C) : IO Unit := do
   let showI (i : I) := " ; ".intercalate ((p "T").instr i)
   let showC (c : C) := " ; ".intercalate ((p "T").branchIf c "L")
   let ((cases, vectors, missing), _) := (do
@@ -218,7 +218,7 @@ def Target.write (t : Target I C S) (dir : String) (p : String → Print.Printer
     let vectors ← t.vectors cases 40
     pure (cases, vectors) : Gen _).run 0x9E3779B97F4A7C15
   checkCovered t.name (dedupe showI t.used).size missing
-  let text := (cases.mapIdx fun k c => caseText p jump k c).toList.flatten
+  let text := (cases.mapIdx fun k c => caseText p k c).toList.flatten
   IO.FS.writeFile s!"{dir}/{t.name}_cases.inc" ("\n".intercalate text ++ "\n")
   IO.FS.writeBinFile s!"{dir}/{t.name}.vec" (vectors.foldl (fun b v => b ++ v.bytes) (u32 cases.size ++ u32 vectors.size))
   let label : Case I C → String
@@ -633,8 +633,8 @@ end WasmT
 def main (args : List String) : IO Unit := do
   let dir := args.headD "../build/model"
   IO.FS.createDirAll dir
-  ArmT.target.write dir Arm.printer "b"
-  X86T.target.write dir X86.printer "jmp"
-  Arm32T.target.write dir Arm32.printer "b"
-  X86_32T.target.write dir X86_32.printer "jmp"
+  ArmT.target.write dir Arm.printer
+  X86T.target.write dir X86.printer
+  Arm32T.target.write dir Arm32.printer
+  X86_32T.target.write dir X86_32.printer
   WasmT.write dir

@@ -518,13 +518,17 @@ theorem registers_exact :
     ∀ r : X86_32.Reg, let ok := r != 4
       X86_32.confined (.mov 0 r) = ok ∧ X86_32.confined (.mov r 0) = ok ∧ X86_32.confined (.store 7 0 r) = ok ∧ X86_32.confinedCond (.lt r 0) = ok ∧ X86_32.confinedCond (.lt 0 r) = ok ∧ X86_32.confinedCond (.eqi r 0) = ok := by decide
 
-/-- No store at an address outside the output, on the targets that `store_past_rejected` leaves out. -/
-theorem stores_rejected {L : Layout 64} {L' : Layout 32} {s : Arm.State} {t : Arm32.State} {u : X86_32.State} (h : ∀ k, ¬ (L.out.Has (s.x 9).toNat k ∨ L.frame.Has (s.x 9).toNat k))
-    (h' : ∀ k, ¬ (L'.out.Has (t.r 9).toNat k ∨ L'.frame.Has (t.r 9).toNat k)) (h'' : ∀ k, ¬ (L'.out.Has (u.r 7).toNat k ∨ L'.frame.Has (u.r 7).toNat k)) :
-    ¬ Arm.ok L (.str 8 9 0) s ∧ ¬ Arm.ok L (.strb 8 9 0) s ∧ ¬ Arm32.ok L' (.str 8 9 0) t ∧ ¬ Arm32.ok L' (.strb 8 9 0) t ∧ ¬ X86_32.ok L' (.store 7 0 0) u ∧ ¬ X86_32.ok L' (.storeb 7 0 0) u := by
+/-- A store is rejected if any byte of it is outside the output, on the targets that `store_past_rejected` leaves out. -/
+theorem stores_rejected {L : Layout 64} {L' : Layout 32} {s : Arm.State} {t : Arm32.State} {u : X86_32.State} :
+    (Arm.ok L (.str 8 9 0) s → L.out.Has (s.x 9).toNat 4 ∨ L.frame.Has (s.x 9).toNat 4) ∧ (Arm.ok L (.strb 8 9 0) s → L.out.Has (s.x 9).toNat 1 ∨ L.frame.Has (s.x 9).toNat 1) ∧
+    (Arm32.ok L' (.str 8 9 0) t → L'.out.Has (t.r 9).toNat 4 ∨ L'.frame.Has (t.r 9).toNat 4) ∧ (Arm32.ok L' (.strb 8 9 0) t → L'.out.Has (t.r 9).toNat 1 ∨ L'.frame.Has (t.r 9).toNat 1) ∧
+    (X86_32.ok L' (.store 7 0 0) u → L'.out.Has (u.r 7).toNat 4 ∨ L'.frame.Has (u.r 7).toNat 4) ∧ (X86_32.ok L' (.storeb 7 0 0) u → L'.out.Has (u.r 7).toNat 1 ∨ L'.frame.Has (u.r 7).toNat 1) := by
   have e : ∀ {w} (a : BitVec w), a + BitVec.ofNat w 0 = a := BitVec.add_zero
   simp only [Arm.ok, Arm32.ok, X86_32.ok, e]
-  exact ⟨fun x => h 4 x.2, fun x => h 1 x.2, fun x => h' 4 x.2, fun x => h' 1 x.2, fun x => h'' 4 x.1.2, fun x => h'' 1 x.1.2⟩
+  exact ⟨fun x => x.2, fun x => x.2, fun x => x.2, fun x => x.2, fun x => x.1.2, fun x => x.1.2⟩
+
+/-- A byte that is inside a region is not past its end. -/
+theorem past_end_outside {r : Region w} : ¬ r.Has (r.base.toNat + r.size) 1 := fun h => by have := h.2; omega
 
 /-- Moving esp above the return address and back, say to the address of the input. -/
 theorem esp_away_rejected {L : Layout 32} {src tab : List Byte} {t : X86_32.State} {args : Nat} (h : X86_32.Call L args src tab t) (k : Nat) (h0 : 0 < k)
