@@ -70,7 +70,12 @@ static PyObject *make_number(builder *b, vjson_entry e) {
     return value;
   }
   double value = PyOS_string_to_double(text, NULL, NULL);
-  if (value == -1.0 && PyErr_Occurred()) return NULL;
+  if (value == -1.0 && PyErr_Occurred()) {
+    /* CPython cannot convert more than about a billion digits. */
+    if (!PyErr_ExceptionMatches(PyExc_ValueError)) return NULL;
+    PyErr_Clear();
+    return fail(b->error, "number has too many digits", e.start);
+  }
   if (isinf(value)) return fail(b->error, "number is out of range", e.start);
   return PyFloat_FromDouble(value);
 }
@@ -98,7 +103,7 @@ static int attach(builder *b, PyObject *value) {
 static int push(builder *b, PyObject *box, uint32_t end) {
   if (b->depth == b->room) {
     size_t room = b->room ? 2 * b->room : 16;
-    frame *stack = PyMem_Resize(b->stack, frame, room);
+    frame *stack = PyMem_Realloc(b->stack, room * sizeof(frame));
     if (stack == NULL) { PyErr_NoMemory(); return -1; }
     b->stack = stack;
     b->room = room;
@@ -162,23 +167,27 @@ static PyObject *vjson_py_loads(PyObject *module, PyObject *args, PyObject *kwar
   vjson_entry *tape = NULL;
   Py_ssize_t n;
   if (!PyArg_ParseTupleAndKeywords(args, kwargs, "O|$OO:loads", names, &data, &b.parse_int, &b.parse_float)) return NULL;
+  /* The caller may still change the dict that holds these. */
+  Py_INCREF(b.parse_int);
+  Py_INCREF(b.parse_float);
 
   /* Parsing and building both read the input, so it must not change between
      them. str and bytes cannot. Anything else is copied. */
   if (PyUnicode_Check(data)) {
     b.src = (const uint8_t *)PyUnicode_AsUTF8AndSize(data, &n);
     if (b.src == NULL) {
-      if (!PyErr_ExceptionMatches(PyExc_UnicodeEncodeError)) return NULL;
-      PyErr_Clear();
-      PyErr_SetString(b.error, "string contains an unpaired surrogate");
-      return NULL;
+      if (PyErr_ExceptionMatches(PyExc_UnicodeEncodeError)) {
+        PyErr_Clear();
+        PyErr_SetString(b.error, "string contains a surrogate");
+      }
+      goto done;
     }
     owner = Py_NewRef(data);
   } else {
     if (PyBytes_CheckExact(data)) owner = Py_NewRef(data);
     else if (PyObject_CheckBuffer(data)) owner = PyBytes_FromObject(data);
     else PyErr_Format(PyExc_TypeError, "expected str or a bytes-like object, not %.200s", Py_TYPE(data)->tp_name);
-    if (owner == NULL) return NULL;
+    if (owner == NULL) goto done;
     b.src = (const uint8_t *)PyBytes_AS_STRING(owner);
     n = PyBytes_GET_SIZE(owner);
   }
@@ -214,7 +223,9 @@ done:
   PyMem_Free(b.scratch);
   PyMem_Free(b.stack);
   PyMem_Free(tape);
-  Py_DECREF(owner);
+  Py_XDECREF(owner);
+  Py_DECREF(b.parse_int);
+  Py_DECREF(b.parse_float);
   return result;
 }
 
@@ -253,6 +264,8 @@ static int vjson_clear(PyObject *module) {
   return 0;
 }
 
+static void vjson_free(void *module) { vjson_clear((PyObject *)module); }
+
 static PyModuleDef_Slot vjson_slots[] = {
     {Py_mod_exec, vjson_exec},
 #ifdef Py_mod_multiple_interpreters
@@ -269,6 +282,7 @@ static struct PyModuleDef vjson_module = {
     .m_slots = vjson_slots,
     .m_traverse = vjson_traverse,
     .m_clear = vjson_clear,
+    .m_free = vjson_free,
 };
 
 PyMODINIT_FUNC PyInit__vjson(void) { return PyModuleDef_Init(&vjson_module); }

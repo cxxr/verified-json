@@ -1,12 +1,20 @@
 import gc
 import json
 import random
+import subprocess
 import sys
+import textwrap
+import threading
 import tracemalloc
 import unittest
 
 import fuzz
 import vjson
+
+try:
+    import _testcapi
+except ImportError:
+    _testcapi = None
 
 REJECTED = [
     b"", b" ", b"nul", b"NaN", b"Infinity", b"-Infinity", b"01", b"1.", b".5", b"+1", b"[1,]", b"[,1]", b'{"a":1,}', b"{a:1}",
@@ -61,6 +69,7 @@ class LoadsTest(unittest.TestCase):
     def test_numbers(self):
         self.assertEqual(vjson.loads("123456789012345678901234567890"), 123456789012345678901234567890)
         self.assertEqual(vjson.loads("1e-999"), 0.0)
+        self.assertEqual(vjson.loads("-1.0"), -1.0)  # also what CPython's converter returns for an error
         for text in ["1e999", "-1e999", "[1, 1e400]"]:
             with self.subTest(text=text), self.assertRaisesRegex(vjson.Error, "out of range"):
                 vjson.loads(text)
@@ -76,8 +85,44 @@ class LoadsTest(unittest.TestCase):
         for data in [None, 1, ["[1]"]]:
             with self.assertRaises(TypeError):
                 vjson.loads(data)
-        with self.assertRaises(vjson.Error):
+        with self.assertRaises(TypeError):
+            vjson.loads()
+        with self.assertRaisesRegex(vjson.Error, "surrogate"):
             vjson.loads('"\ud800"')
+
+    @unittest.skipIf(sys.maxsize < 2**32, "does not fit in the address space")
+    def test_longest_input(self):
+        with self.assertRaisesRegex(vjson.Error, "^input is too large$"):
+            vjson.loads(bytes(2**31 - 1))  # never touched
+
+    def test_releases_the_gil(self):
+        data = b'"' + b"\\n" * 5_000_000 + b'"'
+
+        def other_thread_runs():
+            ready, go, ran = threading.Event(), threading.Lock(), []
+            go.acquire()
+
+            def other():
+                ready.set()
+                go.acquire()
+                ran.append(True)
+
+            thread = threading.Thread(target=other)
+            thread.start()
+            ready.wait()
+            go.release()
+            vjson.loads(data)
+            seen = bool(ran)
+            thread.join()
+            return seen
+
+        # No thread is asked to give way, so the other one only runs if loads lets it.
+        interval = sys.getswitchinterval()
+        sys.setswitchinterval(1000)
+        try:
+            self.assertTrue(any(other_thread_runs() for _ in range(100)))
+        finally:
+            sys.setswitchinterval(interval)
 
     def test_hook_cannot_change_input(self):
         data = bytearray(b'[1, "abc", "def"]')
@@ -139,6 +184,65 @@ class LoadsTest(unittest.TestCase):
 
     def test_impl(self):
         self.assertIn(vjson.impl(), {"aarch64", "x86_64", "armv7", "i686"})
+
+
+def run(code):
+    """Run in a child, because a mistake here would end the process."""
+    child = subprocess.run([sys.executable, "-c", textwrap.dedent(code)], capture_output=True, text=True)
+    return child.returncode, child.stdout.strip(), child.stderr[-500:]
+
+
+class LifetimeTest(unittest.TestCase):
+    @unittest.skipIf(_testcapi is None, "needs CPython's own test module")
+    def test_out_of_memory(self):
+        code, out, err = run('''
+            import _testcapi, gc, sys, vjson
+            docs = ["[" * 40 + "]" * 40, '{"a":' * 40 + "1" + "}" * 40, '[1,-2.5,"x\\\\n",{"b":[null]}]', "[1,]", "1e999"]
+            def attempt(text, k):
+                _testcapi.set_nomemory(k)
+                try: vjson.loads(text.encode())
+                except vjson.Error: pass
+                except MemoryError: return False
+                finally: _testcapi.remove_mem_hooks()
+                return True
+            def sweep():
+                for text in docs:
+                    k = 0
+                    while not attempt(text, k): k += 1
+                    assert k > 1
+            sweep(); gc.collect(); before = sys.getallocatedblocks()
+            for _ in range(20): sweep()
+            gc.collect(); assert sys.getallocatedblocks() - before < 20
+            print("done")
+        ''')
+        self.assertEqual((code, out), (0, "done"), err)
+
+    def test_module_is_freed(self):
+        code, out, err = run('''
+            import gc, sys
+            for i in range(6):
+                import vjson
+                if i % 2: vjson.Error.cycle = vjson  # through the state of the C module
+                del vjson, sys.modules["vjson"], sys.modules["vjson._vjson"]
+                gc.collect()
+            print(sum(type(o) is type and o.__module__ == "vjson" for o in gc.get_objects()))
+        ''')
+        self.assertEqual((code, out), (0, "0"), err)
+
+    def test_hook_outlives_its_dict(self):
+        code, out, err = run('''
+            import _thread, vjson
+            finished = _thread.allocate_lock(); finished.acquire()
+            class Hook:
+                def __call__(self, text): kwargs.clear(); return int(text)
+            class Text(str):
+                def __del__(self): finished.release()
+            kwargs = {"parse_int": Hook()}
+            _thread.start_new_thread(vjson.loads, (Text("[" + "1," * 1000 + "1]"),), kwargs)
+            assert finished.acquire(timeout=60)
+            print("done")
+        ''')
+        self.assertEqual((code, out), (0, "done"), err)
 
 
 if __name__ == "__main__":

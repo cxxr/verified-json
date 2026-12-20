@@ -22,11 +22,17 @@ subclass of `ValueError`, on
 - duplicate keys in an object
 - numbers too large for a `float`, and integers with more digits than
   [CPython converts](https://docs.python.org/3/library/stdtypes.html#int-max-str-digits)
+- more than 2,147,483,646 bytes of UTF-8
 
 The error's `offset` attribute is a byte offset into the UTF-8 input. It is
-`None` for a `str` with an unpaired surrogate, which has no UTF-8 form.
+`None` for input that is too large and for a `str` with a surrogate in it, which
+has no UTF-8 form.
 `parse_int` and `parse_float` receive the exact text of each number. An error they
 raise reaches you as it is.
+
+Nesting has no limit. Comparing, printing or serializing a value nested thousands
+of levels deep raises `RecursionError`, or crashes Python in a thread with a small
+stack, such as the default one on Alpine with Python 3.12 and 3.13.
 
 At 64 KiB and above the extension releases the GIL while it validates.
 Building objects needs it. Inputs that could change during the call, such as
