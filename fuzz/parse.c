@@ -81,7 +81,8 @@ int LLVMFuzzerTestOneInput(const uint8_t *in, size_t n) {
   ask_reference(n);
   check_both(n, n);
   /* wrong if a size_t is cut to 32 bits */
-  check_both(SIZE_MAX - (size_t)(rnd() % 2 ? 0 : UINT32_MAX - rnd() % (n + 1)), n);
+  size_t most = SIZE_MAX / sizeof(vjson_entry);
+  check_both(sizeof most == 4 || rnd() % 2 ? most : most - (size_t)(UINT32_MAX - rnd() % (n + 1)), n);
   check_both(permissive.least, n);
   check_both(strict.least, n);
   if (permissive.least) check_both(permissive.least - 1, n);

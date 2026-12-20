@@ -24,7 +24,7 @@ def footer : String :=
   "#endif\n#if defined(__linux__) && defined(__ELF__)\n.section .note.GNU-stack,\"\",%progbits\n" ++
   "#if defined(__x86_64__) || defined(__aarch64__)\n.section .note.gnu.property,\"a\"\n.p2align 3\n.long 4, 16, 5\n.asciz \"GNU\"\n" ++
   "#ifdef __x86_64__\n.long 0xc0000002, 4, 3, 0 // indirect branch tracking, shadow stack\n" ++
-  "#else\n.long 0xc0000000, 4, 3, 0 // branch target identification, pointer authentication\n#endif\n#endif\n#endif\n"
+  "#else\n.long 0xc0000000, 4, 7, 0 // branch target identification, pointer authentication, shadow stack\n#endif\n#endif\n#endif\n"
 
 /-- The TypeScript wrapper puts its buffers from this address on (`HEAP` in `index.ts`). -/
 def wasmHeap : Nat := 8192

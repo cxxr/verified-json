@@ -37,6 +37,24 @@ if [ "$linux" != none ]; then
     ${CC:-cc} $linux -c "$file" -o "$object"
     grep -q GNU-stack "$object" || { echo "$file does not say that it needs no executable stack" >&2; exit 1; }
   done
+
+  # One object without this note turns branch protection and shadow stacks off for
+  # the whole program, and with the note but no landing pads the program crashes.
+  check_protection() {
+    file=$1; pad=$2; note=$3; shift 3
+    [ "$(grep -c '^SYM(.*):$' "$file")" = "$(grep -A1 '^SYM(.*):$' "$file" | grep -c "^    $pad")" ] ||
+      { echo "a routine in $file has no landing pad" >&2; exit 1; }
+    "$@" -c "$file" -o "$object"
+    od -An -v -tx1 "$object" | tr -d ' \n' | grep -q "040000001000000005000000474e5500$note" ||
+      { echo "$file does not say which protections it supports" >&2; exit 1; }
+  }
+  machine=$(${CC:-cc} $linux -dumpmachine)
+  case $linux$machine in
+    -target*) check_protection asm/aarch64.S 'hint #34' 000000c00400000007000000 ${CC:-cc} -target aarch64-linux-gnu
+      check_protection asm/x86_64.S endbr64 020000c00400000003000000 ${CC:-cc} -target x86_64-linux-gnu ;;
+    aarch64*) check_protection asm/aarch64.S 'hint #34' 000000c00400000007000000 ${CC:-cc} ;;
+    x86_64*) check_protection asm/x86_64.S endbr64 020000c00400000003000000 ${CC:-cc} ;;
+  esac
 fi
 
 # Use the host preprocessor so the negative tests need no cross toolchain.

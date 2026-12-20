@@ -2087,7 +2087,7 @@ Ltable_vjson_unescape_armv7:
 #ifdef __x86_64__
 .long 0xc0000002, 4, 3, 0 // indirect branch tracking, shadow stack
 #else
-.long 0xc0000000, 4, 3, 0 // branch target identification, pointer authentication
+.long 0xc0000000, 4, 7, 0 // branch target identification, pointer authentication, shadow stack
 #endif
 #endif
 #endif

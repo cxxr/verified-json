@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math/rand"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -138,12 +139,34 @@ func TestNesting(t *testing.T) {
 	if _, err := ParseString(strings.Repeat("[", depth) + strings.Repeat("]", depth-1) + "}"); err == nil {
 		t.Fatal("accepted a mismatched bracket")
 	}
+	for _, n := range []int{MaxDepth - 1, MaxDepth, MaxDepth + 1} {
+		if found := problem([]byte(strings.Repeat("[", n) + "0" + strings.Repeat("]", n))); found != "" {
+			t.Fatalf("%d levels: %.200s", n, found)
+		}
+	}
 	// Printing a value this deep would overflow the stack, which nothing can catch.
 	for _, open := range []string{"[", `{"a":`} {
 		var e *Error
 		if _, err := ParseString(strings.Repeat(open, 1_000_000) + "0" + strings.Repeat(map[string]string{"[": "]"}[open]+map[string]string{`{"a":`: "}"}[open], 1_000_000)); !errors.As(err, &e) || e.Offset != MaxDepth*len(open) {
 			t.Fatalf("a million levels of %s: %v", open, err)
 		}
+	}
+}
+
+func TestTooLarge(t *testing.T) {
+	if strconv.IntSize == 32 {
+		t.Skip("does not fit in the address space")
+	}
+	src := make([]byte, 1<<31-1) // never touched
+	if _, err := Parse(src); err == nil || err.Error() != "vjson: input is too large at byte 0" {
+		t.Error(err)
+	}
+}
+
+func TestTapeLength(t *testing.T) {
+	tape := make([]entry, 4)
+	if n := run(tape[:3], []byte("[1,2,3]"), false); n != 0 || tape[3] != (entry{}) {
+		t.Fatalf("filled %d entries of 3: %v", n, tape)
 	}
 }
 

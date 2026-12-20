@@ -22,6 +22,10 @@ else ifeq ($(ARCH),i686)
   RUN ?= $(if $(filter i686 i386,$(shell uname -m)),,qemu-i386 -L /usr/i686-linux-gnu)
 else
   TARGET := $(if $(filter Darwin,$(shell uname)),-arch arm64,)
+  ifdef CROSS
+    CC := aarch64-linux-gnu-gcc
+    RUN ?= qemu-aarch64 -L /usr/aarch64-linux-gnu
+  endif
 endif
 ASM := asm/$(ARCH).S
 
@@ -44,6 +48,11 @@ else
   SHARED_FLAGS := -shared -Wl,-soname,libvjson.so
 endif
 
+# One object without the note turns branch protection off for the whole program.
+PROTECT_aarch64 := -mbranch-protection=standard
+PROTECT_x86_64 := -fcf-protection=full
+PROTECT := $(if $(filter Linux,$(shell uname)),$(if $(WINDOWS),,$(PROTECT_$(ARCH))))
+
 LIB_OBJS := $(BUILD)/asm.o $(BUILD)/dispatch.o
 
 .PHONY: all shared test test-asan test-assembly bench fuzz fuzz-regress fuzz-packages fuzz-go fuzz-py fuzz-ts fuzz-compare fuzz-py-asan model-vectors test-model test-model-wasm go-test sync-go check-go py-test ts-test sync-ts check-ts check-wat proofs asm check-asm clean
@@ -53,7 +62,7 @@ shared: $(SHARED)
 $(BUILD)/asm.o: $(ASM) | $(BUILD)
 	$(CC) $(TARGET) -c $< -o $@
 $(BUILD)/dispatch.o: src/dispatch.c include/vjson.h | $(BUILD)
-	$(CC) $(TARGET) $(CFLAGS) $(PIC) -Iinclude -c $< -o $@
+	$(CC) $(TARGET) $(PROTECT) $(CFLAGS) $(PIC) -Iinclude -c $< -o $@
 $(BUILD)/libvjson.a: $(LIB_OBJS)
 	$(AR) rcs $@ $^
 $(SHARED): $(LIB_OBJS)
@@ -77,10 +86,11 @@ test: $(BUILD)/test$(EXE) $(POSIX_TESTS) test-assembly
 test-assembly:
 	CC="$(CC)" sh tests/assembly.sh
 # Instrument the C code. The assembly is checked by guard pages either way.
+# GCC 13.3 on AArch64 never frees the frames that this option allocates, which takes minutes.
 test-asan: $(BUILD)/asm.o
 	$(CC) $(TARGET) -g -O1 -Wall -Wextra -fsanitize=address,undefined -fno-sanitize-recover=all \
 	  -Iinclude -o $(BUILD)/test-asan tests/test.c src/dispatch.c $<
-	VJSON_TEST_QUICK=1 $(RUN) $(BUILD)/test-asan
+	VJSON_TEST_QUICK=1 ASAN_OPTIONS=detect_stack_use_after_return=0:$$ASAN_OPTIONS $(RUN) $(BUILD)/test-asan
 bench: $(BUILD)/bench$(EXE)
 	$(RUN) $(BUILD)/bench$(EXE)
 
@@ -213,8 +223,10 @@ asm:
 	cd lean && lake build && lake exe emit ../asm
 	$(MAKE) sync-go sync-ts
 # Fails if the checked-in code is not what the proven Lean programs print, or a
-# second checker does not accept the proofs.
+# second run of Lean's kernel does not accept the finished proofs. Lake would use
+# a build product that someone checked in instead of the source.
 check-asm:
+	@! git ls-files -ci --exclude-standard | grep .
 	rm -rf build/asm-check
 	cd lean && lake build && lake exe emit ../build/asm-check
 	diff -r asm build/asm-check

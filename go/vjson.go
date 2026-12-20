@@ -5,7 +5,8 @@
 // The proofs cover the machine code that validates the input and records
 // where each value is. This package builds Go values from that record, and
 // only after the whole input has been accepted. The wrapper is trusted. Keep
-// src stable during each call.
+// src stable during each call. The package needs cgo and, on 32-bit Arm,
+// GOARM=7.
 //
 // The C and assembly files in this directory are copies, because Go compiles
 // only what is inside the package. Edit the originals in the repository root,
@@ -44,7 +45,12 @@ type entry struct{ start, stop uint32 }
 // Parse returns the value of a JSON document: nil, bool, string, json.Number,
 // []any or map[string]any. Numbers keep their exact text, so converting one
 // can fail, for example when it does not fit a float64. Malformed input,
-// duplicate object keys and nesting deeper than MaxDepth return an *Error.
+// duplicate object keys, nesting deeper than MaxDepth and more than
+// 2,147,483,646 bytes return an *Error.
+//
+// Parse allocates 2 to 10 bytes per byte of input before it builds any values.
+// Go cannot recover from running out of memory, so limit the length of input
+// that you don't trust.
 //
 // Keys that differ in case or Unicode normalization are different keys. When
 // encoding/json fills a struct it ignores case, so {"admin":false,"Admin":true}

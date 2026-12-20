@@ -28,8 +28,8 @@ typedef struct {
 /* Longest supported input in bytes. */
 #define VJSON_MAX_INPUT ((size_t)0x7ffffffe)
 
-/* Returned by every function for a longer input, without reading it, and on
-   32-bit targets for a tape larger than the address space. */
+/* Returned by every function for a longer input, without reading it, and by the
+   parsers for a capacity whose size in bytes does not fit in a size_t. */
 #define VJSON_TOO_LARGE INT32_MIN
 
 #if defined(__GNUC__)
@@ -60,8 +60,10 @@ typedef struct {
    the parser follows. src should not change either. If it does, say because
    it is memory shared with another process, the result means nothing, but the
    call still returns, stays inside both buffers, and leaves only entries with
-   start < n and 0 < stop <= n. To trust the result, copy src first and use only
-   the copy. */
+   start < n and 0 < stop <= n, or an error offset of at most n. It may return
+   very late. Changes made at the right moments cost up to about n^3 steps, which
+   is a minute for 8 KB. So copy src first and use only the copy, unless you can
+   do without the result and trust whoever writes to src not to stall you. */
 VJSON_CHECK_RESULT int32_t vjson_parse(vjson_entry *tape, size_t capacity, const uint8_t *src, size_t n);
 
 /* The same, but accepts an object that repeats a key, as the RFC allows. The

@@ -235,7 +235,8 @@ static void exhaustive(void) {
   }
 }
 
-/* Every way to write a character is the same key, and no two characters are. */
+/* Every way to write a character is the same key, and no two characters are.
+   The "a" after each one shows that both spellings end in the same place. */
 static size_t utf8(uint8_t *d, uint32_t c) {
   if (c < 0x80) { d[0] = (uint8_t)c; return 1; }
   size_t more = c < 0x800 ? 1 : c < 0x10000 ? 2 : 3;
@@ -255,17 +256,20 @@ static void spellings(int step) {
   for (uint32_t c = 0; c < 0x110000; c += (uint32_t)step) {
     if (c >= 0xD800 && c < 0xE000) continue;
     char escape[16];
-    uint8_t raw[4], next[16], doc[64];
-    size_t ne = (size_t)(c < 0x10000 ? snprintf(escape, sizeof escape, "\\u%04x", c)
-                                     : snprintf(escape, sizeof escape, "\\u%04X\\u%04x", 0xD7C0 + (c >> 10), 0xDC00 + (c & 0x3FF)));
+    uint8_t raw[8], next[16], doc[64];
+    size_t ne = (size_t)(c < 0x10000 ? snprintf(escape, sizeof escape, "\\u%04xa", c)
+                                     : snprintf(escape, sizeof escape, "\\u%04X\\u%04xa", 0xD7C0 + (c >> 10), 0xDC00 + (c & 0x3FF)));
     size_t nr = utf8(raw, c), n;
+    raw[nr++] = 'a';
     if (c >= 0x20 && c != '"' && c != '\\') {
       n = two_keys(doc, (uint8_t *)escape, ne, raw, nr);
       CHECK(vjson_parse(t, 24, doc, n) == -(int32_t)(ne + 6) - 1, "U+%04X and its escape differ", c);
     }
     uint32_t other = c ^ (1u << (rnd() % 17));
     if (other >= 0x110000 || (other >= 0xD800 && other < 0xE000) || other < 0x20 || other == '"' || other == '\\') continue;
-    n = two_keys(doc, (uint8_t *)escape, ne, next, utf8(next, other));
+    size_t no = utf8(next, other);
+    next[no++] = 'a';
+    n = two_keys(doc, (uint8_t *)escape, ne, next, no);
     CHECK(vjson_parse(t, 24, doc, n) == 5, "U+%04X and U+%04X are the same key", c, other);
   }
   /* every three of these as the keys of one object */
@@ -427,11 +431,18 @@ static void limits(void) {
     size_t n = SIZE_MAX / sizeof(vjson_entry) + 1;
     CHECK(vjson_parse((vjson_entry *)bad, n, bad, n) == VJSON_TOO_LARGE, "impossible tape");
     CHECK(vjson_parse_allow_duplicates((vjson_entry *)bad, n, bad, n) == VJSON_TOO_LARGE, "impossible tape");
+    CHECK(vjson_parse((vjson_entry *)bad, n, bad, 1) == VJSON_TOO_LARGE, "impossible tape, short input");
+    CHECK(vjson_parse_allow_duplicates((vjson_entry *)bad, n, bad, 1) == VJSON_TOO_LARGE, "impossible tape, short input");
   }
   CHECK(vjson_parse(NULL, 0, NULL, 0) == -1 && vjson_parse_allow_duplicates(NULL, 0, NULL, 0) == -1, "empty input");
   CHECK(vjson_unescape(NULL, NULL, 0) == 0, "empty string");
   vjson_entry e;
-  CHECK(vjson_parse(&e, SIZE_MAX, (const uint8_t *)"1", 1) == 1, "huge capacity");
+  CHECK(vjson_parse(&e, SIZE_MAX / sizeof e, (const uint8_t *)"1", 1) == 1, "huge capacity");
+  CHECK(vjson_parse_allow_duplicates(&e, SIZE_MAX / sizeof e, (const uint8_t *)"1", 1) == 1, "huge capacity");
+  /* The proofs need this limit. Nothing after a wrong first byte is read, so the rest need not exist. */
+  CHECK(VJSON_MAX_INPUT == 2147483646, "longest input");
+  CHECK(vjson_parse(&e, 1, (const uint8_t *)"]", VJSON_MAX_INPUT) == -1, "parse longest input");
+  CHECK(vjson_parse_allow_duplicates(&e, 1, (const uint8_t *)"]", VJSON_MAX_INPUT) == -1, "allow_duplicates longest input");
 }
 
 #if defined(_WIN32) && defined(__x86_64__)
