@@ -239,16 +239,36 @@ setFlagsFromString("--expose-gc");
 const gc = runInNewContext("gc") as () => void;
 function heapUsed(): number {
   gc();
+  gc(); // what only weak references held
   return process.memoryUsage().heapUsed;
 }
 
-test("a name like an array index does not reserve room for all smaller ones", () => {
-  for (const name of ["9", "10", "99", "999", "1000", "9999", "10000", "4294967294"]) {
+/** Bytes that stay in use for each copy of `item` in an array. */
+function held(item: string): number {
+  const text = `[${Array(5000).fill(item).join()}]`;
+  const measure = () => {
     const before = heapUsed();
-    const values = parse(`[${Array(2000).fill(`{"${name}":[]}`).join()}]`) as unknown[];
-    const used = (heapUsed() - before) / values.length;
-    assert.ok(used < 1000, `${used} bytes for each object with the name ${name}`);
-    assert.deepEqual(values[1999], { [name]: [] });
+    const values = parse(text) as unknown[];
+    const used = heapUsed() - before;
+    assert.deepEqual(values[4999], JSON.parse(item));
+    return used / values.length;
+  };
+  measure();
+  return measure();
+}
+
+test("values take about as much memory as those of JSON.parse", () => {
+  // Engines make room for more elements than an array has if it grows, and for all
+  // smaller names if a name is an array index. Without care, these took up to fifty
+  // times as much.
+  const names = Array.from({ length: 100 }, (_, i) => `"${i}":0`).join();
+  for (const [item, limit] of [["[0]", 130], ["[[[[]]]]", 400], ["[1,2,3,4,5]", 150], ['{"a":[0]}', 190], [`{${names}}`, 3000]] as const) {
+    const used = held(item);
+    assert.ok(used < limit, `${used} bytes for ${item}`);
+  }
+  for (const name of ["9", "10", "99", "999", "1000", "9999", "10000", "4294967294"]) {
+    const used = held(`{"${name}":[]}`);
+    assert.ok(used < 1000, `${used} bytes for an object with the name ${name}`);
   }
 });
 

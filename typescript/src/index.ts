@@ -220,68 +220,83 @@ function build(input: string | Uint8Array, bytes: Uint8Array, tape: Uint32Array,
   };
 
   let root: unknown;
-  let box: unknown[] | Record<string, unknown> | undefined;
+  // Elements wait here until their array closes, which then gets exactly the room it
+  // needs. An array that grows keeps room for 17 elements in V8 and up to 25 in
+  // JavaScriptCore, about 100 bytes for each byte of "[[[[".
+  const values: unknown[] = [];
+  let top = 0;
+  /** The open object, or where in `values` the elements of the open array start. */
+  let box: Record<string, unknown> | number | undefined;
+  let key: string | undefined;
   let end = tape.length;
+  let began = 0;
   const boxes: (typeof box)[] = [];
+  const keys: (typeof key)[] = [];
   const ends: number[] = [];
 
-  for (let i = 0; i < tape.length; i += 2) {
-    while (i === end) {
-      box = boxes.pop();
-      end = ends.pop()!;
-    }
-    let key: string | undefined;
-    if (box !== undefined && !Array.isArray(box)) {
-      key = string(tape[i]!, tape[i + 1]!, true);
-      i += 2;
-    }
-    const start = tape[i]!;
-    const stop = tape[i + 1]!;
-    let value: unknown;
-    let opened: typeof box;
-    switch (bytes[start]) {
-      case 0x7b: // {
-        value = opened = {};
-        break;
-      case 0x5b: // [
-        value = opened = [];
-        break;
-      case 0x22: // "
-        value = string(start, stop, false);
-        break;
-      case 0x74: // t
-        value = true;
-        break;
-      case 0x66: // f
-        value = false;
-        break;
-      case 0x6e: // n
-        value = null;
-        break;
-      default:
-        value = number(number === toDouble ? text(start, stop) : decoder.decode(bytes.subarray(start, stop)));
-        if (number === toDouble && !Number.isFinite(value)) fail("Number is out of range", start);
-    }
+  const put = (value: unknown): void => {
     if (box === undefined) root = value;
-    else if (Array.isArray(box)) box.push(value);
+    else if (typeof box === "number") values[top++] = value;
     else if (key! in box) {
       // The name is inherited, since the parser rejects repeated keys. Plain
       // assignment to "__proto__" would replace the prototype, and to others
       // could fail or call a setter.
       Object.defineProperty(box, key!, { __proto__: null, value, writable: true, enumerable: true, configurable: true } as PropertyDescriptor);
-    } else {
-      if (INDEX.test(key!) && !(FAR in box)) {
+    } else box[key!] = value;
+  };
+
+  for (let i = 0; ; i += 2) {
+    while (box !== undefined && i === end) {
+      let value: unknown = box;
+      if (typeof box === "number") {
+        value = values.slice(box, top);
+        top = box;
+      }
+      box = boxes.pop();
+      key = keys.pop();
+      end = ends.pop()!;
+      began = i; // later than it really began, which only makes the check below stricter
+      put(value);
+    }
+    if (i === tape.length) return root;
+    if (typeof box === "object") {
+      key = string(tape[i]!, tape[i + 1]!, true);
+      // Room for as many names as there were entries so far is no waste.
+      if (INDEX.test(key) && Number(key) > i - began && !(FAR in box)) {
         box[FAR] = null;
         delete box[FAR];
       }
-      box[key!] = value;
+      i += 2;
     }
-    if (opened !== undefined) {
-      boxes.push(box);
-      ends.push(end);
-      box = opened;
-      end = 2 * stop;
+    const start = tape[i]!;
+    const stop = tape[i + 1]!;
+    switch (bytes[start]) {
+      case 0x7b: // {
+      case 0x5b: // [
+        boxes.push(box);
+        keys.push(key);
+        ends.push(end);
+        box = bytes[start] === 0x7b ? {} : top;
+        end = 2 * stop;
+        began = i;
+        break;
+      case 0x22: // "
+        put(string(start, stop, false));
+        break;
+      case 0x74: // t
+        put(true);
+        break;
+      case 0x66: // f
+        put(false);
+        break;
+      case 0x6e: // n
+        put(null);
+        break;
+      default: {
+        const value = number(number === toDouble ? text(start, stop) : decoder.decode(bytes.subarray(start, stop)));
+        if (number === toDouble && !Number.isFinite(value)) fail("Number is out of range", start);
+        put(value);
+      }
     }
   }
-  return root;
 }
