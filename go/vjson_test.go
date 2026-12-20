@@ -13,6 +13,23 @@ import (
 	"unicode/utf8"
 )
 
+func TestTapeFits32(t *testing.T) {
+	// Simulate a 32-bit address space without allocating a multi-GiB tape.
+	const maxBytes = 1<<32 - 1
+	const n = 512 << 20
+	for _, tc := range []struct {
+		entries int
+		want    bool
+	}{
+		{0, true}, {n/4 + 64, true}, {n - 1, true}, {n, false}, {n + 1, false},
+		{0x7ffffffe/4 + 64, false},
+	} {
+		if got := tapeFits(tc.entries, maxBytes); got != tc.want {
+			t.Errorf("tapeFits(%d) = %v, want %v", tc.entries, got, tc.want)
+		}
+	}
+}
+
 func reference(src []byte) (any, error) {
 	if !json.Valid(src) {
 		return nil, errors.New("invalid")

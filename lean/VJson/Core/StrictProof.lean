@@ -158,7 +158,7 @@ theorem box_bits {len j : Nat} {e : Entry} (h : EntryOK src len j e) :
       · exact ⟨_, a, by decide⟩
     obtain ⟨c, hc, h27⟩ := this
     exact ⟨(known c hc).1, by rw [(known c hc).2]; exact ⟨fun _ => a, fun _ => h27⟩⟩
-  | string a _ _ _ => exact no _ a (by decide) (by decide) (by decide)
+  | string a _ _ _ _ => exact no _ a (by decide) (by decide) (by decide)
   | literal a _ _ _ => rcases a with a | a | a <;> exact no _ a (by decide) (by decide) (by decide)
   | number a _ _ _ =>
     rcases a with a | ⟨b, a, hd⟩
@@ -295,7 +295,7 @@ theorem object_runs (hn : src.length < 2 ^ 31 - 1) (hcap : cap < 2 ^ 31) {t : Li
   have hstop : o.stop ≤ t.length := by
     cases w.entries _ _ h1 with
     | box _ _ c => exact c
-    | string a _ _ _ => exact absurd (.inr h2) (not_box a (by decide) (by decide))
+    | string a _ _ _ _ => exact absurd (.inr h2) (not_box a (by decide) (by decide))
     | literal a _ _ _ => simp only [IsObject] at h2; rw [h2] at a; simp at a
     | number a _ _ _ =>
       simp only [IsObject] at h2; rw [h2] at a
@@ -515,7 +515,7 @@ theorem checkLoop_runs (hn : src.length < 2 ^ 31 - 1) (hcap : cap < 2 ^ 31) {t :
       have h1 := hkeys.length
       cases w.entries _ _ he with
       | box _ _ c => omega
-      | string a _ _ _ => exact absurd (.inr hobj) (not_box a (by decide) (by decide))
+      | string a _ _ _ _ => exact absurd (.inr hobj) (not_box a (by decide) (by decide))
       | literal a _ _ _ => simp only [IsObject] at hobj; rw [hobj] at a; simp at a
       | number a _ _ _ =>
         simp only [IsObject] at hobj; rw [hobj] at a

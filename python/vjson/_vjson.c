@@ -135,7 +135,8 @@ static PyObject *build(builder *b, const vjson_entry *tape, uint32_t count) {
     int r = f != NULL ? attach(b, value) : 0;
     uint8_t kind = b->src[tape[i].start];
     if (r == 0 && (kind == '{' || kind == '[')) r = push(b, value, tape[i].stop);
-    if (f == NULL) root = value;
+    /* push can reallocate the stack and invalidate f. */
+    if (i == 0) root = value;
     else Py_DECREF(value);
     if (r < 0) goto error;
   }

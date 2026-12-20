@@ -56,12 +56,21 @@ def shiftsFit : Core.Instr → Bool
   | .shl _ k | .shr _ k => k < 32
   | _ => true
 
-/-- The caller's fourth argument is only read by the parser. -/
-def routine (p : Core.P) : P := .seq (.block [.tableAt 11]) (.seq (lower.prog p) (.block [.copy 0 (loc 2)]))
+/-- Reserve the entire module's table prefix, across all three exports. -/
+def heap : Nat := 8192
 
-def parse : P := routine (Core.parse true)
-def strict : P := routine (Core.parseStrict true)
-def unescape : P := routine Core.unescape
+/-- The caller's fourth argument is only read by the parser. -/
+def routine (tape : Bool) (p : Core.P) : P :=
+  let reject : P := .block [.const 0 0x80000000]
+  .ite (.lti 0 heap) reject <|
+  .ite (.lti 1 heap) reject <|
+  .ite (.pastEnd 1 2 false) reject <|
+  .ite (.pastEnd 0 (if tape then 3 else 2) tape) reject <|
+  .seq (.block [.tableAt 11]) (.seq (lower.prog p) (.block [.copy 0 (loc 2)]))
+
+def parse : P := routine true (Core.parse true)
+def strict : P := routine true (Core.parseStrict true)
+def unescape : P := routine false Core.unescape
 
 def funcs : List Func :=
   [⟨"parse", 4, parse, parseTable⟩, ⟨"parse_strict", 4, strict, strictTable⟩, ⟨"unescape", 3, unescape, unescapeTable⟩]

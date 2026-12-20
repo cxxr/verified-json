@@ -5,15 +5,15 @@
 <h1 align="center">verified-json</h1>
 
 <p align="center">
-  Strict JSON for C, Go, Python and TypeScript. The parser's machine code has proofs checked by Lean 4.
+  Strict JSON for C, Go, Python and TypeScript. Lean 4 checks parser proofs for five instruction models.
 </p>
 
-Every input is either a valid JSON document or an error, on every path. The
-parser accepts RFC 8259 in well-formed UTF-8, with two exceptions: it rejects
-half of a surrogate pair, such as `"\ud800"`, and objects that repeat a key, such
-as `{"admin":false,"admin":true}`, which other parsers silently resolve in
-different ways. `"a"` and `"\u0061"` count as the same key, but `"a"` and `"A"`
-do not. Trailing commas, `NaN`, leading zeros, comments, a byte order mark and
+With enough tape, the strict parser accepts RFC 8259 in well-formed UTF-8
+with two exceptions. It rejects unpaired surrogate escapes such as `"\ud800"`
+and objects that repeat a key, such as `{"admin":false,"admin":true}`.
+Other parsers can silently resolve these repeats in different ways.
+`"a"` and `"\u0061"` count as the same key, but `"a"` and `"A"` do not.
+Trailing commas, `NaN`, leading zeros, comments, a byte order mark and
 anything after the value are errors too. The language packages also refuse
 [numbers they cannot hold](IMPLEMENTATION.md#numbers).
 
@@ -133,40 +133,46 @@ C callers convert numbers themselves. If you must accept repeated keys, use
 
 ![One parser written in Lean is proven correct, translated to AArch64, ARMv7, x86-64, i686 and WebAssembly with a proof for each, and printed.](docs/verification.svg)
 
-For every input just under 2 GiB or shorter, on each of the five targets, Lean
-checks that the parser
+Each proof assumes a valid call, including mapped buffers, independently backed
+tape entries, intact tables and the target calling convention. For a stable input
+of up to 2,147,483,646 bytes, Lean checks that the modeled strict parser
 
 - accepts exactly the documents in the [specification](lean/VJson/Spec.lean) in
   which no object [repeats a key](lean/VJson/Keys.lean), and returns the tape
-  the specification gives them, or reports that the caller's tape is too short
-- rejects everything else, and says where: the first byte that no document could
-  have there, or the first repeated key in the first object that has one
+  the specification gives them when there is enough tape
+- can return zero when space runs out, even on invalid input. One entry per
+  input byte suffices, including scratch space for checking keys
+- reports syntax errors at the first impossible byte or at end of input.
+  Only complete grammatical documents reach duplicate checking, which reports
+  the first repeated key in the first object with a repeat, in tape order
 - has only one possible answer for each input and tape length, so nothing left
   over in memory can influence it
 - only makes memory accesses it is allowed to, on valid and invalid input, and
   leaves all other memory as it was
 - finishes within a number of instructions proportional to `n log n` for `n`
   bytes, even if someone chose the keys to be slow to compare
-- stays in bounds and finishes even if something else changes the input while it
-  runs, as can happen with shared memory, though its answer then means nothing
-  and may take [very long](IMPLEMENTATION.md#steps)
-- never reads or writes the stack pointer, return address or other reserved
-  registers, except for a stack frame on i686, and returns with every register
-  the calling convention protects unchanged
+- preserves the protected registers and keeps data accesses away from the
+  return address. The actual return instruction is outside the model
 
-The variant that accepts repeated keys takes linear time and leaves the tape
-after its last entry as it was. The decoder for string escapes has matching
-guarantees. Its text is right for every string the parser accepts, and it stays
-in bounds on anything else.
+Separate proofs for changing input guarantee termination and numeric bounds
+on counts and offsets. The answer can be meaningless and the call may take
+[very long](IMPLEMENTATION.md#steps). Never traverse a tape with changed input.
 
-Lean also checks what the language packages rely on: that a tape's entries
-nest properly, that object keys are strings, and that every offset is in range.
+With stable input, the variant that accepts repeated keys takes linear time
+and leaves the tape after its last entry untouched on success. The decoder
+for string escapes produces the right text for every accepted string and
+stays in bounds on arbitrary bytes.
 
-The proofs stop at the instruction model. That model is [compared with the
-real thing](IMPLEMENTATION.md#checking-the-instruction-models) on 130,000 random
-machine states: with processors for AArch64 and x86-64, QEMU for ARMv7 and i686,
-and Node for WebAssembly. The printers, toolchain, C entry points and the code
-that builds objects in each language are tested, not proven. Unlike
+For accepted input, Lean also checks that tape entries nest properly, object
+keys are strings and offsets are in range. These structural properties alone
+cannot validate arbitrary input or a caller-supplied tape.
+
+The kernel checks that the emitter produces the checked-in native assembly
+sources and Wasm binary. Correct execution also depends on the instruction
+models, printers, binary encoder, toolchain, ABI and runtime. We [test the
+models](IMPLEMENTATION.md#checking-the-instruction-models) on about 130,000
+machine states across processors, QEMU and Node. The C entry points and the
+code that builds objects in each language are outside the proofs. Unlike
 [verified-base64](https://github.com/plaid/verified-base64),
 the running time depends on the input's contents, so don't use this parser
 where timing must not reveal a secret.

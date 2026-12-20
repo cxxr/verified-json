@@ -55,15 +55,17 @@ typedef struct {
    whatever reads the data next is less exact, a repeat for it is not one here.
    Besides the entries themselves this needs two spare entries for each key of
    the object with the most keys. It takes O(n log n) time whatever src holds.
-   src and tape must not overlap. No other thread may write to tape until the
-   call returns: while an array or object is open, its entry holds a link that
-   the parser follows.
-   src must not change until the call returns either. If someone else can write
+   src and tape must not overlap, and no other thread may write to tape until the
+   call returns. While an array or object is open, its entry holds a link that the
+   parser follows. So every entry also needs memory of its own. If tape maps the
+   same memory twice, as a mirrored ring buffer does, the parser can follow a wrong
+   link and read or write outside it.
+   src must not change until you are done with the tape. If someone else can write
    to it, say because it is memory shared with another process, copy it first and
    use only the copy. A change makes the result meaningless and can delay it for
-   minutes, even for 8 KB. But the call still returns, stays inside both buffers,
-   and leaves only entries with start < n and 0 < stop <= n, or an error offset
-   of at most n. */
+   minutes, even for 8 KB. But the call still returns and stays inside both
+   buffers. A positive result is then at most n and its entries have start < n and
+   0 < stop <= n, and an error offset is at most n. */
 VJSON_CHECK_RESULT int32_t vjson_parse(vjson_entry *tape, size_t capacity, const uint8_t *src, size_t n);
 
 /* The same, but accepts an object that repeats a key, as the RFC allows. The

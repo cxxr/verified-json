@@ -27,6 +27,8 @@ structure State where
   mem : Mem 32
   /-- where the module placed this function's table -/
   table : BitVec 32
+  /-- Current extent of linear memory in 64 KiB pages. -/
+  pages : Nat
 
 inductive Op | add | sub | and | shl | shr
   deriving DecidableEq
@@ -64,6 +66,8 @@ inductive Cond where
   | lt (a b : Local)
   | lti (a : Local) (imm : Nat)
   | eqi (a : Local) (imm : Nat)
+  /-- Does a byte buffer or an eight-byte entry array exceed current linear memory? -/
+  | pastEnd (base count : Local) (tape : Bool)
 
 def State.set (s : State) (d : Local) (v : BitVec 32) : State := { s with l := fun x => if x = d then v else s.l x }
 def State.setQ (s : State) (d : VLocal) (v : Vec) : State := { s with q := fun x => if x = d then v else s.q x }
@@ -96,6 +100,8 @@ def test : Cond → State → Bool
   | .lt a b, s => decide (s.l a < s.l b)
   | .lti a imm, s => decide (s.l a < .ofNat 32 imm)
   | .eqi a imm, s => s.l a == .ofNat 32 imm
+  | .pastEnd base count tape, s =>
+    decide (s.pages * 65536 < (s.l base).toNat + (if tape then 8 else 1) * (s.l count).toNat)
 
 abbrev isa : Isa := ⟨State, Instr, Cond, step, test⟩
 
@@ -166,10 +172,18 @@ def instr (table : Nat) : Instr → List Code
   | .bitmask d v => [getV v, simd "i8x16.bitmask" 100, set d]
   | .ctz d a => [get a, ⟨"i32.ctz", [0x68]⟩, set d]
 
+def widen : Code := ⟨"i64.extend_i32_u", [0xAD]⟩
+
 def cond : Cond → List Code
   | .lt a b => [get a, get b, ⟨"i32.lt_u", [0x49]⟩]
   | .lti a imm => [get a, const imm, ⟨"i32.lt_u", [0x49]⟩]
   | .eqi a imm => [get a, const imm, ⟨"i32.eq", [0x46]⟩]
+  | .pastEnd base count tape =>
+    -- Widen before scaling or adding. The exclusive end can legitimately be 2^32.
+    [get base, widen, get count, widen] ++
+    (if tape then [⟨"i64.const 3", [0x42, 3]⟩, ⟨"i64.shl", [0x86]⟩] else []) ++
+    [⟨"i64.add", [0x7C]⟩, ⟨"memory.size", [0x3F, 0]⟩, widen, ⟨"i64.const 16", [0x42, 16]⟩,
+     ⟨"i64.shl", [0x86]⟩, ⟨"i64.gt_u", [0x56]⟩]
 
 def endCode : Code := ⟨"end", [0x0B]⟩
 

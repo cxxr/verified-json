@@ -64,7 +64,7 @@ def Layout.CanWrite (L : Layout w) (a k : Nat) : Prop :=
   (L.aligned = true → k ∣ a) ∧ (L.out.Has a k ∨ L.frame.Has a k)
 
 /-- No region wraps past the end of the address space, and nothing overlaps
-    the writable ones. -/
+    the writable ones or the return address. -/
 structure Layout.Valid (L : Layout w) : Prop where
   src_fits : L.src.base.toNat + L.src.size ≤ 2 ^ w
   out_fits : L.out.base.toNat + L.out.size ≤ 2 ^ w
@@ -79,10 +79,24 @@ structure Layout.Valid (L : Layout w) : Prop where
   frame_tab : L.frame.Disjoint L.tab
   frame_args : L.frame.Disjoint L.args
   ret_fits : L.ret.base.toNat + L.ret.size ≤ 2 ^ w
+  src_ret : L.src.Disjoint L.ret
+  tab_ret : L.tab.Disjoint L.ret
+  args_ret : L.args.Disjoint L.ret
   out_ret : L.out.Disjoint L.ret
   frame_ret : L.frame.Disjoint L.ret
   /-- aligned accesses can only be promised for memory that starts aligned -/
   starts_aligned : L.aligned = true → 4 ∣ L.out.base.toNat ∧ 4 ∣ L.args.base.toNat ∧ 4 ∣ L.frame.base.toNat
+
+/-- No part of a permitted read, including a multi-byte read, touches the return slot. -/
+theorem Layout.Valid.read_avoids_ret {L : Layout w} (h : L.Valid) {a k i : Nat}
+    (hr : L.Readable a k) (lo : a ≤ i) (hi : i < a + k) : ¬ L.ret.Has i 1 := by
+  have sub (r : Region w) (hr : r.Has a k) : r.Has i 1 := by unfold Region.Has at *; omega
+  rcases hr with hr | ⟨_, hr⟩ | hr | hr | hr
+  · exact h.src_ret i (sub _ hr)
+  · exact h.out_ret i (sub _ hr)
+  · exact h.tab_ret i (sub _ hr)
+  · exact h.args_ret i (sub _ hr)
+  · exact h.frame_ret i (sub _ hr)
 
 /-- The bytes of `l` are in memory from `a` up. -/
 def Mem.Holds (m : Mem w) (a : BitVec w) (l : List Byte) : Prop := ∀ i b, l[i]? = some b → m (a + .ofNat w i) = b

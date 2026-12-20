@@ -2,7 +2,7 @@
  * Strict RFC 8259 JSON with a parser verified in Lean.
  *
  * The proofs cover the WebAssembly code that validates the input and records
- * where each value is. This wrapper (trusted, not proven) builds JavaScript
+ * where each value is, up to a model of its instructions. This wrapper (trusted, not proven) builds JavaScript
  * values from that record, and only after the whole input has been accepted.
  */
 
@@ -17,9 +17,19 @@ export interface ParseOptions {
    * double are errors.
    */
   number?: (text: string) => unknown;
+  /** The most bytes of UTF-8 that the input may have. Never more than 2,147,483,646. */
+  maxInputBytes?: number;
+  /**
+   * The most bytes of UTF-8 that an object key may have, after its escapes are
+   * decoded. No limit by default. V8 can be very slow with keys of more than
+   * 16,383 characters.
+   */
+  maxKeyBytes?: number;
+  /** The same for all keys of the document together. */
+  maxTotalKeyBytes?: number;
 }
 
-/** Thrown when the input is not strict JSON. */
+/** Thrown when the input is not strict JSON, or when its keys exceed a limit that you set. */
 export class VJsonError extends SyntaxError {
   /** Where the problem is: a string index for string input, a byte offset for bytes. */
   readonly offset: number;
@@ -95,15 +105,29 @@ interface Parsed {
   tape: Uint32Array;
 }
 
-function run(input: string | Uint8Array): Parsed {
+function limit(name: string, value: number | undefined, fallback: number): number {
+  if (value === undefined) return fallback;
+  if (value === Infinity || (Number.isSafeInteger(value) && value >= 0)) return value;
+  throw new RangeError(`vjson: ${name} must be a nonnegative safe integer or Infinity`);
+}
+
+function run(input: string | Uint8Array, maxInputBytes: number): Parsed {
+  // One UTF-16 unit needs at most three UTF-8 bytes. Bound the reservation too.
+  const length = typeof input === "string" ? input.length : (lengthOf.call(input) as number);
+  if (length > maxInputBytes) throw new RangeError("vjson: input is too large");
+  if (typeof input === "string") {
+    // The encoder would silently replace these with U+FFFD.
+    if (!input.isWellFormed()) throw new VJsonError("Unpaired surrogate", input.search(/\p{Surrogate}/u));
+  }
   const { memory, parse, parse_strict } = load();
-  // One UTF-16 unit is at most three UTF-8 bytes.
-  const room = typeof input === "string" ? 3 * input.length : (lengthOf.call(input) as number);
+  const room = typeof input === "string" ? Math.min(3 * length, maxInputBytes) : length;
   let heap = reserve(memory, HEAP + room);
   let n = room;
-  if (typeof input === "string") n = encoder.encodeInto(input, heap.subarray(HEAP)).written;
-  else heap.set(input, HEAP);
-  if (n > MAX_INPUT) throw new RangeError("vjson: input is too large");
+  if (typeof input === "string") {
+    const { read, written } = encoder.encodeInto(input, heap.subarray(HEAP, HEAP + room));
+    if (read !== length) throw new RangeError("vjson: input is too large");
+    n = written;
+  } else heap.set(input, HEAP);
 
   // Most documents need far fewer entries than bytes.
   const tape = (HEAP + n + 7) & ~7;
@@ -156,33 +180,37 @@ function toDouble(text: string): number {
 /**
  * Parse a JSON document from a string or from UTF-8 bytes.
  *
- * Throws `VJsonError` on anything malformed, on duplicate object keys, and on
- * numbers too large for a double. As with `JSON.parse`, a `"__proto__"` key
- * becomes an ordinary property.
+ * Throws `VJsonError` on anything malformed, on duplicate object keys, on numbers
+ * too large for a double, and on keys over a limit in `options`. Throws
+ * `RangeError` if the input is too large. As with `JSON.parse`, a `"__proto__"`
+ * key becomes an ordinary property.
  */
-export function parse(input: string | Uint8Array): JsonValue;
+export function parse(input: string | Uint8Array, options?: ParseOptions & { number?: undefined }): JsonValue;
 export function parse(input: string | Uint8Array, options: ParseOptions): unknown;
 export function parse(input: string | Uint8Array, options?: ParseOptions): unknown {
-  if (typeof input === "string") {
-    // The encoder would silently replace these with U+FFFD.
-    if (!input.isWellFormed()) throw new VJsonError("Unpaired surrogate", input.search(/\p{Surrogate}/u));
-  } else if (tagOf.call(input) !== "Uint8Array") {
+  if (typeof input !== "string" && tagOf.call(input) !== "Uint8Array") {
     throw new TypeError("vjson: expected a string or a Uint8Array");
   }
   try {
-    const { bytes, tape } = run(input);
-    return build(input, bytes, tape, options?.number ?? toDouble);
+    const maxInput = Math.min(MAX_INPUT, limit("maxInputBytes", options?.maxInputBytes, MAX_INPUT));
+    const maxKey = limit("maxKeyBytes", options?.maxKeyBytes, Infinity);
+    const total = limit("maxTotalKeyBytes", options?.maxTotalKeyBytes, Infinity);
+    const { bytes, tape } = run(input, maxInput);
+    return build(input, bytes, tape, options?.number ?? toDouble, maxKey, total);
   } finally {
     release();
   }
 }
 
 /** Walk the tape once. Nesting lives in arrays, not on the call stack. */
-function build(input: string | Uint8Array, bytes: Uint8Array, tape: Uint32Array, number: (text: string) => unknown): unknown {
+function build(
+  input: string | Uint8Array, bytes: Uint8Array, tape: Uint32Array, number: (text: string) => unknown,
+  maxKeyBytes: number, remainingKeyBytes: number,
+): unknown {
   const all = typeof input === "string" ? input : decoder.decode(bytes);
 
   // String index of a byte offset. Tape order is input order, so this cursor
-  // and the next one only move forward and the whole walk stays linear.
+  // and the next one only move forward.
   const ascii = all.length === bytes.length;
   let byte = 0;
   let unit = 0;
@@ -206,8 +234,17 @@ function build(input: string | Uint8Array, bytes: Uint8Array, tape: Uint32Array,
       backslash = bytes.indexOf(0x5c, start);
       if (backslash === -1) backslash = Infinity;
     }
-    if (backslash < stop) return decoder.decode(unescape(bytes.subarray(start + 1, stop - 1)));
-    if (key) return text(start + 1, stop - 1);
+    const decoded = backslash < stop ? unescape(bytes.subarray(start + 1, stop - 1)) : undefined;
+    if (key) {
+      // Bound the work before using the name as a JavaScript property, including
+      // the membership test in put. Escaped and literal spellings cost the same.
+      const length = decoded?.length ?? (stop - start - 2);
+      if (length > maxKeyBytes) fail("Object key is too long", start);
+      if (length > remainingKeyBytes) fail("Total key size exceeded", start);
+      remainingKeyBytes -= length;
+      return decoded ? decoder.decode(decoded) : text(start + 1, stop - 1);
+    }
+    if (decoded) return decoder.decode(decoded);
     if (ascii && stop - start < SHORT) {
       const codes: number[] = [];
       for (let i = start + 1; i < stop - 1; i++) codes.push(bytes[i]!);

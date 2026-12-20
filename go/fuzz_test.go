@@ -73,7 +73,7 @@ func repeated(src []byte) int {
 					i++
 				}
 			}
-			if !bytes.HasPrefix(bytes.TrimLeft(src[i+1:min(len(src), i+100)], " \t\r\n"), []byte(":")) {
+			if !bytes.HasPrefix(bytes.TrimLeft(src[i+1:], " \t\r\n"), []byte(":")) {
 				continue
 			}
 			var key string
@@ -341,6 +341,7 @@ func seeds(from int64, n int, add func([]byte)) {
 
 func FuzzParse(f *testing.F) {
 	f.Add([]byte(`[{"a\n":-1.5e+3,"b":[]},true,false,null,"\ud83d\ude00é"]`))
+	f.Add([]byte(`{"a"` + strings.Repeat(" ", 200) + `:1,"a":2}`))
 	seeds(1, 1000, func(choices []byte) { f.Add(document(choices)) })
 	f.Fuzz(check)
 }

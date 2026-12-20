@@ -17,7 +17,8 @@ def Layout.blind (L : Layout w) : Layout w := { L with src := ⟨L.src.base, 0�
 theorem no_bytes {b : BitVec w} {a : Nat} : ¬ (⟨b, 0⟩ : Region w).Has a 1 := fun h => by have := h.1; have := h.2; simp only at *; omega
 
 theorem Layout.Valid.blind (v : L.Valid) : L.blind.Valid :=
-  { v with src_fits := by have := v.src_fits; simp only [Layout.blind]; omega, out_src := fun _ _ h => no_bytes h, frame_src := fun _ _ h => no_bytes h }
+  { v with src_fits := by have := v.src_fits; simp only [Layout.blind]; omega, out_src := fun _ _ h => no_bytes h, frame_src := fun _ _ h => no_bytes h,
+           src_ret := fun _ h => (no_bytes h).elim }
 
 theorem blind_read {a k : Nat} (hk : 0 < k) (h : L.blind.CanRead a k) : L.CanRead a k ∧
     ∃ r : Region w, r.Has a k ∧ (r = L.out ∨ r = L.tab ∨ r = L.args ∨ r = L.frame) := by
@@ -149,7 +150,7 @@ theorem unblind (v : L.Valid) (h : MemRel L.blind m₀ [] tab size out m) : ∃ 
 
 theorem parseInRange {src : List Byte} (h : MemRel L m₀ src tab size out m) {n cap : Nat} (hs : size = 8 * cap) {r : BitVec 32} (hr : InRange n cap out r) :
     ParseInRange n cap m L.out.base r := by
-  exact hr.imp_right fun ⟨t, hl, h1, h2, h3⟩ => ⟨t, hl, h1, h.tape h2 (by omega), h3⟩
+  exact hr.imp_right fun ⟨hp, t, hl, hn, h1, h2, h3⟩ => ⟨hp, t, hl, hn, h1, h.tape h2 (by omega), h3⟩
 
 theorem unescapeInRange {src : List Byte} (h : MemRel L m₀ src tab size out m) {n : Nat} (hs : size = n) {r : BitVec 32} (hr : DecodedInRange n (L.before m₀) out r) :
     UnescapeInRange n m₀ m L.out.base r := ⟨hr.1, fun i h1 h2 => (h.out i (by omega)).trans (hr.2 i h1)⟩

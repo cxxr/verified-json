@@ -87,7 +87,7 @@ theorem ObjectKeys.ok {src : List Byte} {t : List Entry} (w : WellFormed src t) 
   have hst := start_ge w _ _ hg
   cases w.entries _ _ hg with
   | box a _ _ => exact absurd a (not_box hs (by decide) (by decide))
-  | string _ a b c => obtain ⟨d, c⟩ := c; obtain ⟨cs, c, _⟩ := chars_pts c; exact ⟨a, b, by omega, cs, c⟩
+  | string _ a b c _ => obtain ⟨d, c⟩ := c; obtain ⟨cs, c, _⟩ := chars_pts c; exact ⟨a, b, by omega, cs, c⟩
   | literal a _ _ _ => simp only [IsString] at hs; rw [hs] at a; simp at a
   | number a _ _ _ =>
     simp only [IsString] at hs; rw [hs] at a

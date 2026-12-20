@@ -157,6 +157,69 @@ structure Call (L : Layout 32) (src tab : List Byte) (t : State) : Prop where
   tab_size : L.tab.size = tab.length
   src_mem : t.mem.Holds L.src.base src
   tab_mem : t.mem.Holds L.tab.base tab
+  pages : 1 ≤ t.pages ∧ t.pages ≤ 65536
+  src_heap : heap ≤ L.src.base.toNat
+  out_heap : heap ≤ L.out.base.toNat
+  src_mapped : L.src.base.toNat + L.src.size ≤ t.pages * 65536
+  out_mapped : L.out.base.toNat + L.out.size ≤ t.pages * 65536
+  table_end : L.tab.base.toNat + L.tab.size ≤ heap
+
+namespace Call
+variable {src tab : List Byte} (h : Call L src tab t)
+include h
+
+theorem read_mapped {a k : Nat} (hk : 0 < k) (hr : L.Readable a k) : a + k ≤ t.pages * 65536 := by
+  have := h.pages.1; have := h.src_mapped; have := h.out_mapped; have := h.no_stack
+  have ht := h.table_end; unfold heap at ht
+  rcases hr with hr | ⟨_, hr⟩ | hr | hr | hr <;> unfold Region.Has at hr <;> omega
+
+theorem write_mapped {a k : Nat} (hk : 0 < k) (hw : L.CanWrite a k) :
+    heap ≤ a ∧ a + k ≤ t.pages * 65536 := by
+  have := h.out_heap; have := h.out_mapped; have := h.no_stack.2
+  rcases hw.2 with hw | hw <;> unfold Region.Has at hw <;> omega
+
+/-- The unchanged-memory guarantee protects every export's tables, even with changing input. -/
+theorem reserved {a : BitVec 32} (ha : a.toNat < heap) : ¬ L.CanWrite a.toNat 1 ∧ ¬ L.Shared a := by
+  refine ⟨fun hw => Nat.not_le_of_lt ha (h.write_mapped (by decide) hw).1, fun hs => ?_⟩
+  exact Nat.not_le_of_lt ha (Nat.le_trans h.src_heap hs.1.1)
+
+theorem preserves_tables {m : Mem 32} (hu : L.Unchanged t.mem m) {a : BitVec 32} (ha : a.toNat < heap) :
+    m a = t.mem a := hu a (h.reserved ha).1
+
+theorem out_above_tables : isa.test (.lti 0 heap) t = false := by
+  change decide (t.l 0 < BitVec.ofNat 32 heap) = false
+  rw [h.arg_out, decide_eq_false_iff_not, BitVec.lt_def]
+  exact Nat.not_lt.mpr h.out_heap
+
+theorem src_above_tables : isa.test (.lti 1 heap) t = false := by
+  change decide (t.l 1 < BitVec.ofNat 32 heap) = false
+  rw [h.arg_src, decide_eq_false_iff_not, BitVec.lt_def]
+  exact Nat.not_lt.mpr h.src_heap
+
+theorem src_fits : isa.test (.pastEnd 1 2 false) t = false := by
+  have hs := h.src_mapped
+  simp only [isa, test, h.arg_src, h.arg_len, BitVec.toNat_ofNat, Bool.false_eq_true, ite_false,
+    Nat.one_mul, decide_eq_false_iff_not]
+  rw [h.src_size] at hs; omega
+
+theorem tape_fits {cap : Nat} (arg : t.l 3 = .ofNat 32 cap) (size : L.out.size = 8 * cap) :
+    isa.test (.pastEnd 0 3 true) t = false := by
+  have ho := h.out_mapped
+  simp only [isa, test, h.arg_out, arg, BitVec.toNat_ofNat, ite_true, decide_eq_false_iff_not]
+  omega
+
+theorem text_fits (size : L.out.size = src.length) : isa.test (.pastEnd 0 2 false) t = false := by
+  have ho := h.out_mapped
+  simp only [isa, test, h.arg_out, h.arg_len, BitVec.toNat_ofNat, Bool.false_eq_true, ite_false,
+    Nat.one_mul, decide_eq_false_iff_not]
+  omega
+end Call
+
+/-- The prefix protected by Call.reserved includes the other two exports' tables. -/
+theorem module_layout :
+    (tableOffsets funcs 0).map (fun (f, a) => (f.table, a)) =
+      [(parseTable, 0), (strictTable, parseTable.length), (unescapeTable, parseTable.length + strictTable.length)] := by
+  simp only [funcs, tableOffsets, List.map_cons, List.map_nil, Nat.zero_add]
 
 theorem both {I C : Type} {f g : I → Bool} {c : C → Bool} {p : Prog I C} (hf : p.all f c = true) (hg : p.all g c = true) :
     p.all (fun i => f i && g i) c = true := by
@@ -177,13 +240,15 @@ theorem enter_rel {src tab : List Byte} (v : L.Valid) (h0 : t.l 0 = L.out.base) 
     simp only [step, State.set, this, ite_false, start]
 
 
-theorem routine_runs {src tab : List Byte} (h : Call L src tab t) {p : Core.P} (hshift : p.all shiftsFit (fun _ => true) = true) (cov : p.covered Core.cost 0 = true)
+theorem routine_runs {src tab : List Byte} (h : Call L src tab t) {tape : Bool}
+    (fits : isa.test (.pastEnd 0 (if tape then 3 else 2) tape) t = false) {p : Core.P} (hshift : p.all shiftsFit (fun _ => true) = true) (cov : p.covered Core.cost 0 = true)
     {n : Nat} {Q : (Nat → Byte) → BitVec 32 → Prop}
     (hread : L.readOut = true ∨ p.all Core.noReadBack (fun _ => true) = true)
     (hp : ∀ s, Core.Entry (L.before t.mem) src tab L.out.size s → s.r 3 = t.l 3 →
       Core.isa.Runs Core.ok p s n (fun u => Q u.out (u.r 2))) :
-    isa.Runs (ok L) (routine p) t (n + 2) (fun u =>
+    isa.Runs (ok L) (routine tape p) t (n + 6) (fun u =>
       ∃ out, MemRel L t.mem src tab L.out.size out u.mem ∧ Q out (u.l 0)) := by
+  refine .iteF h.out_above_tables (.iteF h.src_above_tables (.iteF h.src_fits (.iteF fits ?_)))
   have hr := enter_rel h.layout h.arg_out h.arg_src h.table h.src_size h.tab_size h.src_mem h.tab_mem
   have run := (sound L t).runs (Core.runs_const (hp (start L t src tab) ⟨rfl, rfl, rfl, h.arg_len, rfl⟩ rfl)) (both hshift (Core.readable_all hread)) cov hr
   refine Isa.Runs.mono (n := 1 + (1 * n + 1)) ?_ (by omega) (fun _ h => h)
@@ -200,10 +265,10 @@ theorem routine_runs {src tab : List Byte} (h : Call L src tab t) {p : Core.P} (
 theorem parse_correct {src : List Byte} {cap : Nat} (h : Call L src parseTable t) (hn : src.length ≤ maxInput)
     (hcap : cap < 2 ^ 32) (arg_cap : t.l 3 = .ofNat 32 cap) (out_size : L.out.size = 8 * cap)
     (read_back : L.readOut = true) :
-    isa.Runs (ok L) parse t (parseSteps true src.length + 2) (fun u =>
+    isa.Runs (ok L) parse t (parseSteps true src.length + 6) (fun u =>
       ParseOK src cap t.mem u.mem L.out.base (u.l 0) ∧ L.Unchanged t.mem u.mem) := by
   unfold maxInput at hn
-  refine (routine_runs h (p := Core.parse true) (by decide) (Core.parse_covered true) (Q := ParseResult src cap (L.before t.mem)) (.inl read_back) fun s e e3 =>
+  refine (routine_runs h (tape := true) (h.tape_fits arg_cap out_size) (p := Core.parse true) (by decide) (Core.parse_covered true) (Q := ParseResult src cap (L.before t.mem)) (.inl read_back) fun s e e3 =>
     Core.parse_runs (by omega) hcap ⟨e.input, e.tab ▸ covers_self, e.size.trans out_size, e.n, e3.trans arg_cap, e.out⟩).mono (by omega) ?_
   rintro u ⟨out, hm, hq⟩
   exact ⟨hm.parseOK out_size hq, hm.same⟩
@@ -212,10 +277,10 @@ theorem parse_correct {src : List Byte} {cap : Nat} (h : Call L src parseTable t
 theorem strict_correct {src : List Byte} {cap : Nat} (h : Call L src strictTable t) (hn : src.length ≤ maxInput)
     (hcap : cap < 2 ^ 31) (arg_cap : t.l 3 = .ofNat 32 cap) (out_size : L.out.size = 8 * cap)
     (read_back : L.readOut = true) :
-    isa.Runs (ok L) strict t (strictSteps true src.length + 2) (fun u =>
+    isa.Runs (ok L) strict t (strictSteps true src.length + 6) (fun u =>
       StrictOK src cap u.mem L.out.base (u.l 0) ∧ L.Unchanged t.mem u.mem) := by
   unfold maxInput at hn
-  refine (routine_runs h (p := Core.parseStrict true) (by decide) (Core.strict_covered true) (Q := StrictResult src cap) (.inl read_back) fun s e e3 =>
+  refine (routine_runs h (tape := true) (h.tape_fits arg_cap out_size) (p := Core.parseStrict true) (by decide) (Core.strict_covered true) (Q := StrictResult src cap) (.inl read_back) fun s e e3 =>
     Core.parseStrict_runs (by omega) hcap ⟨e.input, e.tab ▸ covers_strict, e.size.trans out_size, e.n, e3.trans arg_cap, e.out⟩ e.tab).mono (by omega) ?_
   rintro u ⟨out, hm, hq⟩
   exact ⟨hm.strictOK out_size hq, hm.same⟩
@@ -223,10 +288,10 @@ theorem strict_correct {src : List Byte} {cap : Nat} (h : Call L src strictTable
 /-- **The string decoder.** The same, and right whenever `src` is the inside of a valid string. -/
 theorem unescape_correct {src : List Byte} (h : Call L src unescapeTable t) (hn : src.length ≤ maxInput)
     (out_size : L.out.size = src.length) :
-    isa.Runs (ok L) unescape t (99 * src.length + 5) (fun u =>
+    isa.Runs (ok L) unescape t (99 * src.length + 9) (fun u =>
       UnescapeOK src t.mem u.mem L.out.base (u.l 0) ∧ L.Unchanged t.mem u.mem) := by
   unfold maxInput at hn
-  refine (routine_runs h (p := Core.unescape) (by decide) Core.unescape_covered (Q := fun out r => r = .ofNat 32 (unesc src).length ∧
+  refine (routine_runs h (tape := false) (h.text_fits out_size) (p := Core.unescape) (by decide) Core.unescape_covered (Q := fun out r => r = .ofNat 32 (unesc src).length ∧
       (unesc src).length ≤ src.length ∧ BytesAt out (unesc src) ∧ ∀ i, (unesc src).length ≤ i → out i = L.before t.mem i)
       (.inr Core.unescape_noReadBack) fun s e _ =>
     Core.unescape_runs (by omega) ⟨e.input, e.tab, e.size.trans out_size, e.n, e.out⟩).mono (by omega) ?_

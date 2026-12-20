@@ -2,7 +2,7 @@
 
 // Package vjson parses strict RFC 8259 JSON with a parser verified in Lean.
 //
-// The proofs cover the machine code that validates the input and records
+// The proofs cover the instruction models that validate the input and record
 // where each value is. This package builds Go values from that record, and
 // only after the whole input has been accepted. The wrapper is trusted. The
 // input must not change during a call. If someone else can write to it, copy it
@@ -42,11 +42,18 @@ func (e *Error) Error() string { return fmt.Sprintf("vjson: %s at byte %d", e.ms
 // entry matches vjson_entry.
 type entry struct{ start, stop uint32 }
 
+// Check byte-size arithmetic before make, including on the full-capacity retry.
+// A representable size can still exceed available memory.
+func tapeFits(entries int, maxBytes uintptr) bool {
+	return uintptr(entries) <= maxBytes/unsafe.Sizeof(entry{})
+}
+
 // Parse returns the value of a JSON document: nil, bool, string, json.Number,
 // []any or map[string]any. Numbers keep their exact text, so converting one
 // can fail, for example when it does not fit a float64. Malformed input,
 // duplicate object keys, nesting deeper than MaxDepth and more than
-// 2,147,483,646 bytes return an *Error.
+// 2,147,483,646 bytes return an *Error. So does a tape size that would
+// overflow the address space.
 //
 // Parse allocates 2 to 10 bytes per byte of input before it builds any values.
 // With them it can need about 80, for example for many tiny objects, as
@@ -62,9 +69,16 @@ func Parse(src []byte) (any, error) {
 		return nil, &Error{0, "input is too large"}
 	}
 	// Most documents need far fewer entries than bytes.
-	tape := make([]entry, len(src)/4+64)
+	capacity := len(src)/4 + 64
+	if !tapeFits(capacity, ^uintptr(0)) {
+		return nil, &Error{0, "input is too large"}
+	}
+	tape := make([]entry, capacity)
 	n := run(tape, src, false)
 	if n == 0 {
+		if !tapeFits(len(src), ^uintptr(0)) {
+			return nil, &Error{0, "input is too large"}
+		}
 		tape = make([]entry, len(src))
 		n = run(tape, src, false)
 	}

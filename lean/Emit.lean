@@ -45,15 +45,12 @@ def i686 : List String := header "i386" ++ [".intel_syntax noprefix"] ++
 def native : List String := "aarch64.S" :: aarch64 ++ "x86_64.S" :: x86_64 ++ "armv7.S" :: armv7 ++ "i686.S" :: i686
 def wasm : List UInt8 := Wasm.encodeModule Wasm.funcs
 
-/-- The TypeScript wrapper puts its buffers from this address on (`HEAP` in `index.ts`). -/
-def wasmHeap : Nat := 8192
-
 def main (args : List String) : IO Unit := do
   let dir := args.headD "../asm"
   IO.FS.createDirAll dir
   for (name, lines) in [("aarch64", aarch64), ("x86_64", x86_64), ("armv7", armv7), ("i686", i686)] do
     IO.FS.writeFile s!"{dir}/{name}.S" (String.join (lines.map (· ++ "\n")))
   let tables := (Wasm.funcs.map (·.table.length)).sum
-  if tables > wasmHeap then throw (IO.userError s!"the tables take {tables} bytes, more than HEAP in typescript/src/index.ts")
+  if tables > Wasm.heap then throw (IO.userError s!"the tables take {tables} bytes, more than HEAP in typescript/src/index.ts")
   IO.FS.writeFile s!"{dir}/vjson.wat" (Wasm.printModule Wasm.funcs)
   IO.FS.writeBinFile s!"{dir}/vjson.wasm" ⟨wasm.toArray⟩

@@ -40,7 +40,7 @@ theorem Document.length_le {src : List Byte} {t : List Entry} (h : Document src 
     have at_ : ∀ c, src[t[src.length].start]? = some c → t[src.length].start < src.length := fun c e => (List.getElem?_eq_some_iff.mp e).1
     cases w.entries _ _ h1 with
     | box a _ _ => rcases a with a | a <;> exact at_ _ a
-    | string a _ _ _ => exact at_ _ a
+    | string a _ _ _ _ => exact at_ _ a
     | literal a _ _ _ => rcases a with a | a | a <;> exact at_ _ a
     | number a _ _ _ => rcases a with a | ⟨_, a, _⟩ <;> exact at_ _ a
   omega
@@ -137,18 +137,24 @@ theorem document_or_stops (src : List Byte) : (∃ t, Document src t) ∨ ∃ of
   · obtain ⟨i, hi⟩ := full_exact h hs
     have := hi.short; omega
 
-/-- No offset on the tape is cut short by storing it in 32 bits. -/
-theorem Document.fits {src : List Byte} {t : List Entry} (d : Document src t) (hn : src.length ≤ maxInput) : ∀ e ∈ t, e.start < 2 ^ 31 ∧ e.stop < 2 ^ 31 := by
-  unfold maxInput at hn
+theorem Document.entry_bounds {src : List Byte} {t : List Entry} (d : Document src t) :
+    ∀ e ∈ t, e.start < src.length ∧ 1 ≤ e.stop ∧ e.stop ≤ src.length := by
   intro e he
   obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem he
   have w := d.wellFormed
   have hl := d.length_le
   have at_ : ∀ {i c}, src[i]? = some c → i < src.length := fun e => (List.getElem?_eq_some_iff.mp e).1
   cases w.entries j t[j] (List.getElem?_eq_getElem hj) with
-  | box a _ h => refine ⟨?_, by omega⟩; rcases a with a | a <;> (have := at_ a; omega)
-  | string a _ h _ => have := at_ a; omega
-  | literal a _ h _ => rcases a with a | a | a <;> (have := at_ a; omega)
-  | number a _ h _ => rcases a with a | ⟨_, a, _⟩ <;> (have := at_ a; omega)
+  | box a b h => refine ⟨?_, by omega, by omega⟩; rcases a with a | a <;> (have := at_ a; omega)
+  | string a b h _ _ => have := at_ a; omega
+  | literal a b h _ => rcases a with a | a | a <;> (have := at_ a; omega)
+  | number a b h _ => rcases a with a | ⟨_, a, _⟩ <;> (have := at_ a; omega)
+
+/-- No offset on the tape is cut short by storing it in 32 bits. -/
+theorem Document.fits {src : List Byte} {t : List Entry} (d : Document src t) (hn : src.length ≤ maxInput) : ∀ e ∈ t, e.start < 2 ^ 31 ∧ e.stop < 2 ^ 31 := by
+  unfold maxInput at hn
+  intro e he
+  have := d.entry_bounds e he
+  omega
 
 end VJson

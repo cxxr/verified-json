@@ -82,7 +82,14 @@ def ParseInRange (n cap : Nat) (m : Mem w) (a : BitVec w) (r : BitVec 32) : Prop
   -- no tape, and if there is an error offset, it is not past the end of the input
   (r = 0 ∨ ∃ off ≤ n, r.toInt = -((off : Int) + 1)) ∨
   -- or a tape that fits, on which every entry is a place in the input
-  ∃ t, t.length ≤ cap ∧ r = .ofNat 32 t.length ∧ TapeIn m a t ∧ ∀ e ∈ t, e.start < n ∧ 1 ≤ e.stop ∧ e.stop ≤ n
+  0 < r.toInt ∧ ∃ t, t.length ≤ cap ∧ t.length ≤ n ∧ r = .ofNat 32 t.length ∧ TapeIn m a t ∧ ∀ e ∈ t, e.start < n ∧ 1 ≤ e.stop ∧ e.stop ≤ n
+
+theorem ParseInRange.error_offset {n cap : Nat} {m : Mem w} {a : BitVec w} {r : BitVec 32}
+    (h : ParseInRange n cap m a r) (neg : r.toInt < 0) : ∃ off ≤ n, r.toInt = -((off : Int) + 1) := by
+  rcases h with (rfl | he) | ⟨hp, _⟩
+  · simp at neg
+  · exact he
+  · omega
 
 /-- The same for the string decoder: no more bytes than the input has, and none written after them. -/
 def UnescapeInRange (n : Nat) (m₀ m : Mem w) (a : BitVec w) (r : BitVec 32) : Prop := r.toNat ≤ n ∧ Untouched m₀ m a r.toNat n

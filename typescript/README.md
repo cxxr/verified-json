@@ -24,6 +24,7 @@ try {
   escapes such as `"\ud800"`, which `JSON.parse` accepts
 - duplicate keys in an object, where `JSON.parse` keeps the last
 - numbers too large for a double, which `JSON.parse` turns into `Infinity`
+- keys over a [limit](#limits) that you set
 
 `offset` is an index into a string input, or a byte offset into byte input.
 A `"__proto__"` key becomes an ordinary property and never changes a prototype.
@@ -33,6 +34,24 @@ rounded, as with `JSON.parse`. The `number` option receives the exact text. An
 error it throws reaches you as it is. `{ number: BigInt }` throws a plain
 `SyntaxError` for `1.5`, for example, so don't assume that every error is a
 `VJsonError`.
+
+## Limits
+
+```ts
+parse(input, { maxInputBytes: 1_048_576, maxKeyBytes: 16_383, maxTotalKeyBytes: 65_536 });
+```
+
+All three are off unless you set them. They count bytes of UTF-8, and keys after
+their escapes are decoded, so `"é"` and `"\u00e9"` both count as two. A larger input
+throws a `RangeError`, before anything is parsed. A key that is too long, or that
+takes all keys together over their limit, throws a `VJsonError`. Your `number`
+function may have seen the numbers before it by then.
+
+**Set `maxKeyBytes` to 16,383 if you accept many megabytes from people you don't
+trust.** V8, the engine of Node and Chrome, hashes longer names by their length
+alone. If many of them are equally long, it compares each with the others, and the
+time grows with the square of the size. An object of 17 MB took 0.3 seconds and one
+of 34 MB took 1.0. `JSON.parse` has the same weakness.
 
 A call copies the input into WebAssembly memory and adds 2 to 8 bytes there for
 each byte of input. It throws a `RangeError` if that comes to more than 4 GiB or

@@ -36,12 +36,13 @@ theorem x86 (x0 : X86.Reg → BitVec 64) (v : Fin 16 → Vec) : ∃ L t, X86.Cal
   let x : X86.Reg → BitVec 64 := fun r => if r = 7 then .ofNat 64 0x100000000000 else if r = 6 then .ofNat 64 0x200000000000 else if r = 2 then (BitVec.ofNat 32 src.length).setWidth 64
     else if r = 1 then (BitVec.ofNat 32 cap).setWidth 64 else if r = 4 then .ofNat 64 0x7FFF00000000 else x0 r
   have e : ∀ v : BitVec 32, (v.setWidth 64).setWidth 32 = v := fun v => by apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_setWidth]; have := v.isLt; omega
+  have sp : x 4 = .ofNat 64 0x7FFF00000000 := rfl
   have c := call_x86_64 (.ofNat 64 0x100000000000) (.ofNat 64 0x200000000000) (.ofNat 64 0x300000000000) src tab size true true
     (by simp only [BitVec.toNat_ofNat]; omega) (by simp only [BitVec.toNat_ofNat]; omega) (by simp only [BitVec.toNat_ofNat]; omega)
     (dj (by simp only [BitVec.toNat_ofNat]; omega)) (dj (by simp only [BitVec.toNat_ofNat]; omega)) (dj (by simp only [BitVec.toNat_ofNat]; omega)) (fun _ => by decide)
     x v m₀ rfl rfl (e _) (by show (BitVec.ofNat 64 0x7FFF00000000).toNat + 8 ≤ _; decide)
-    (dj (by show _ ∨ (BitVec.ofNat 64 0x7FFF00000000).toNat + 8 ≤ _
-            left; show _ ≤ (BitVec.ofNat 64 0x7FFF00000000).toNat; simp only [BitVec.toNat_ofNat]; omega))
+    (dj (by simp only [sp, BitVec.toNat_ofNat]; omega)) (dj (by simp only [sp, BitVec.toNat_ofNat]; omega))
+    (dj (by simp only [sp, BitVec.toNat_ofNat]; omega))
   exact ⟨_, _, c, e _, rfl, rfl, rfl⟩
 end W64
 
@@ -65,15 +66,28 @@ theorem arm32 (x0 : Arm32.Reg → BitVec 32) (d : Fin 16 → BitVec 32 × BitVec
     x d m₀ rfl rfl rfl
   exact ⟨_, _, c, rfl, rfl, rfl, rfl⟩
 
-theorem wasm (x0 : Wasm.Local → BitVec 32) (q : Wasm.VLocal → Vec) : ∃ L t, Wasm.Call L src tab t ∧ t.l 3 = .ofNat 32 cap ∧ L.out.size = size ∧ L.readOut = true ∧ L.aligned = true := by
+omit ht hs m₀ in
+theorem wasm_tables : parseTable.length + strictTable.length + unescapeTable.length ≤ Wasm.heap := by
+  unfold strictTable Wasm.heap
+  rw [List.length_append, parseTable_length]
+  unfold unescapeTable
+  rw [List.length_ofFn]; decide
+
+omit ht in
+theorem wasm (offset : Nat) (fits : offset + tab.length ≤ Wasm.heap)
+    (x0 : Wasm.Local → BitVec 32) (q : Wasm.VLocal → Vec) : ∃ L t, Wasm.Call L src tab t ∧ t.l 3 = .ofNat 32 cap ∧ L.out.size = size ∧ L.readOut = true ∧ L.aligned = true := by
   have eo := outAt_nat src size hs
+  unfold Wasm.heap at fits
+  let pages := (outAt src.length + size + 65535) / 65536
   let x : Wasm.Local → BitVec 32 := fun r => if r = 0 then .ofNat 32 (outAt src.length) else if r = 1 then .ofNat 32 0x10000 else if r = 2 then .ofNat 32 src.length
     else if r = 3 then .ofNat 32 cap else x0 r
-  have c := call_wasm (.ofNat 32 (outAt src.length)) (.ofNat 32 0x10000) (.ofNat 32 0x1000) src tab size true true
+  have c := call_wasm (.ofNat 32 (outAt src.length)) (.ofNat 32 0x10000) (.ofNat 32 offset) src tab size true true
     (by simp only [BitVec.toNat_ofNat]; omega) (by rw [eo]; unfold outAt; omega) (by simp only [BitVec.toNat_ofNat]; omega)
     (dj (by rw [eo]; unfold outAt; simp only [BitVec.toNat_ofNat]; omega)) (dj (by rw [eo]; unfold outAt; simp only [BitVec.toNat_ofNat]; omega))
     (dj (by simp only [BitVec.toNat_ofNat]; omega)) (fun _ => by rw [eo]; unfold outAt; omega)
-    x q m₀ rfl rfl rfl
+    pages (by unfold pages outAt; omega) (by decide) (by rw [eo]; unfold Wasm.heap outAt; omega)
+    (by unfold pages outAt; simp only [BitVec.toNat_ofNat]; omega) (by rw [eo]; unfold pages outAt; omega)
+    (by unfold Wasm.heap; simp only [BitVec.toNat_ofNat]; omega) x q m₀ rfl rfl rfl
   exact ⟨_, _, c, rfl, rfl, rfl, rfl⟩
 
 theorem i686 (args : Nat) (ha : args = 3 ∨ args = 4) (r0 : X86_32.Reg → BitVec 32) (here : BitVec 32) : ∃ L t, X86_32.Call L args src tab t ∧
@@ -149,16 +163,16 @@ theorem arm32_unescape (src : List Byte) (hn : 2 * src.length + 0x10004 ≤ 2 ^ 
   exact ⟨L, t, h4, (Arm32.unescape_correct c (by unfold maxInput; omega) h2).mono (Nat.le_refl _) fun u h => h.1⟩
 
 theorem wasm_strict (src : List Byte) (hn : src.length ≤ maxInput) (cap : Nat) (hc : src.length + 8 * cap + 0x10004 ≤ 2 ^ 32) : ∃ L t, L.aligned = true ∧
-    Wasm.isa.Runs (Wasm.ok L) Wasm.strict t (strictSteps true src.length + 2) (fun u => StrictOK src cap u.mem L.out.base (u.l 0) ∧ L.Unchanged t.mem u.mem ∧ (src.length ≤ cap → Decides src (u.l 0))) := by
-  obtain ⟨L, t, c, h1, h2, h3, h4⟩ := wasm src strictTable len_strict cap (8 * cap) hc (fun _ => 0xAB) (fun _ => 7) (fun _ _ => 9)
+    Wasm.isa.Runs (Wasm.ok L) Wasm.strict t (strictSteps true src.length + 6) (fun u => StrictOK src cap u.mem L.out.base (u.l 0) ∧ L.Unchanged t.mem u.mem ∧ (src.length ≤ cap → Decides src (u.l 0))) := by
+  obtain ⟨L, t, c, h1, h2, h3, h4⟩ := wasm src strictTable cap (8 * cap) hc (fun _ => 0xAB) parseTable.length (by have := wasm_tables; omega) (fun _ => 7) (fun _ _ => 9)
   exact ⟨L, t, h4, (Wasm.strict_correct c hn (by omega) h1 h2 h3).mono (Nat.le_refl _) fun u h => ⟨h.1, h.2, fun hc => decides hc h.1⟩⟩
 theorem wasm_parse (src : List Byte) (hn : src.length ≤ maxInput) (cap : Nat) (hc : src.length + 8 * cap + 0x10004 ≤ 2 ^ 32) : ∃ L t, L.aligned = true ∧
-    Wasm.isa.Runs (Wasm.ok L) Wasm.parse t (parseSteps true src.length + 2) (fun u => ParseOK src cap t.mem u.mem L.out.base (u.l 0)) := by
-  obtain ⟨L, t, c, h1, h2, h3, h4⟩ := wasm src parseTable len_parse cap (8 * cap) hc (fun _ => 0xAB) (fun _ => 7) (fun _ _ => 9)
+    Wasm.isa.Runs (Wasm.ok L) Wasm.parse t (parseSteps true src.length + 6) (fun u => ParseOK src cap t.mem u.mem L.out.base (u.l 0)) := by
+  obtain ⟨L, t, c, h1, h2, h3, h4⟩ := wasm src parseTable cap (8 * cap) hc (fun _ => 0xAB) 0 (by have := wasm_tables; omega) (fun _ => 7) (fun _ _ => 9)
   exact ⟨L, t, h4, (Wasm.parse_correct c hn (by omega) h1 h2 h3).mono (Nat.le_refl _) fun u h => h.1⟩
 theorem wasm_unescape (src : List Byte) (hn : 2 * src.length + 0x10004 ≤ 2 ^ 32) : ∃ L t, L.aligned = true ∧
-    Wasm.isa.Runs (Wasm.ok L) Wasm.unescape t (99 * src.length + 5) (fun u => UnescapeOK src t.mem u.mem L.out.base (u.l 0)) := by
-  obtain ⟨L, t, c, h1, h2, h3, h4⟩ := wasm src unescapeTable len_unesc 0 src.length (by omega) (fun _ => 0xAB) (fun _ => 7) (fun _ _ => 9)
+    Wasm.isa.Runs (Wasm.ok L) Wasm.unescape t (99 * src.length + 9) (fun u => UnescapeOK src t.mem u.mem L.out.base (u.l 0)) := by
+  obtain ⟨L, t, c, h1, h2, h3, h4⟩ := wasm src unescapeTable 0 src.length (by omega) (fun _ => 0xAB) (parseTable.length + strictTable.length) (by have := wasm_tables; omega) (fun _ => 7) (fun _ _ => 9)
   exact ⟨L, t, h4, (Wasm.unescape_correct c (by unfold maxInput; omega) h2).mono (Nat.le_refl _) fun u h => h.1⟩
 
 theorem i686_strict (src : List Byte) (hn : src.length ≤ maxInput) (cap : Nat) (hc : src.length + 8 * cap + 0x10004 ≤ 2 ^ 32) : ∃ L t, L.aligned = true ∧
@@ -243,16 +257,16 @@ theorem arm32_unescape (src : List Byte) (hn : 2 * src.length + 0x10004 ≤ 2 ^ 
   exact ⟨L, t, (Arm32.unescape_changing c (by unfold maxInput; omega) h2 (scribble_ok L b)).mono (Nat.le_refl _) fun u h => ⟨h.1, h.2.2⟩⟩
 
 theorem wasm_strict (src : List Byte) (hn : src.length ≤ maxInput) (cap : Nat) (hc : src.length + 8 * cap + 0x10004 ≤ 2 ^ 32) (b : Nat → Byte) : ∃ L t,
-    (Wasm.isa.disturbed (Wasm.onMem (scribble L b))).Runs (Isa.okDisturbed Wasm.isa (Wasm.ok L) (Wasm.onMem (scribble L b))) Wasm.strict (0, t) (changingSteps true src.length cap + 2) (fun u => ParseInRange src.length cap u.2.mem L.out.base (u.2.l 0)) := by
-  obtain ⟨L, t, c, h1, h2, h3, _⟩ := wasm src strictTable len_strict cap (8 * cap) hc (fun _ => 0xAB) (fun _ => 7) (fun _ _ => 9)
+    (Wasm.isa.disturbed (Wasm.onMem (scribble L b))).Runs (Isa.okDisturbed Wasm.isa (Wasm.ok L) (Wasm.onMem (scribble L b))) Wasm.strict (0, t) (changingSteps true src.length cap + 6) (fun u => ParseInRange src.length cap u.2.mem L.out.base (u.2.l 0)) := by
+  obtain ⟨L, t, c, h1, h2, h3, _⟩ := wasm src strictTable cap (8 * cap) hc (fun _ => 0xAB) parseTable.length (by have := wasm_tables; omega) (fun _ => 7) (fun _ _ => 9)
   exact ⟨L, t, (Wasm.strict_changing c hn (by omega) h1 h2 h3 (scribble_ok L b)).mono (Nat.le_refl _) fun u h => h.1⟩
 theorem wasm_parse (src : List Byte) (hn : src.length ≤ maxInput) (cap : Nat) (hc : src.length + 8 * cap + 0x10004 ≤ 2 ^ 32) (b : Nat → Byte) : ∃ L t,
-    (Wasm.isa.disturbed (Wasm.onMem (scribble L b))).Runs (Isa.okDisturbed Wasm.isa (Wasm.ok L) (Wasm.onMem (scribble L b))) Wasm.parse (0, t) (parseSteps true src.length + 2) (fun u => ParseInRange src.length cap u.2.mem L.out.base (u.2.l 0)) := by
-  obtain ⟨L, t, c, h1, h2, h3, _⟩ := wasm src parseTable len_parse cap (8 * cap) hc (fun _ => 0xAB) (fun _ => 7) (fun _ _ => 9)
+    (Wasm.isa.disturbed (Wasm.onMem (scribble L b))).Runs (Isa.okDisturbed Wasm.isa (Wasm.ok L) (Wasm.onMem (scribble L b))) Wasm.parse (0, t) (parseSteps true src.length + 6) (fun u => ParseInRange src.length cap u.2.mem L.out.base (u.2.l 0)) := by
+  obtain ⟨L, t, c, h1, h2, h3, _⟩ := wasm src parseTable cap (8 * cap) hc (fun _ => 0xAB) 0 (by have := wasm_tables; omega) (fun _ => 7) (fun _ _ => 9)
   exact ⟨L, t, (Wasm.parse_changing c hn (by omega) h1 h2 h3 (scribble_ok L b)).mono (Nat.le_refl _) fun u h => h.1⟩
 theorem wasm_unescape (src : List Byte) (hn : 2 * src.length + 0x10004 ≤ 2 ^ 32) (b : Nat → Byte) : ∃ L t,
-    (Wasm.isa.disturbed (Wasm.onMem (scribble L b))).Runs (Isa.okDisturbed Wasm.isa (Wasm.ok L) (Wasm.onMem (scribble L b))) Wasm.unescape (0, t) (104 * src.length + 5) (fun u => UnescapeInRange src.length t.mem u.2.mem L.out.base (u.2.l 0)) := by
-  obtain ⟨L, t, c, h1, h2, h3, _⟩ := wasm src unescapeTable len_unesc 0 src.length (by omega) (fun _ => 0xAB) (fun _ => 7) (fun _ _ => 9)
+    (Wasm.isa.disturbed (Wasm.onMem (scribble L b))).Runs (Isa.okDisturbed Wasm.isa (Wasm.ok L) (Wasm.onMem (scribble L b))) Wasm.unescape (0, t) (104 * src.length + 9) (fun u => UnescapeInRange src.length t.mem u.2.mem L.out.base (u.2.l 0)) := by
+  obtain ⟨L, t, c, h1, h2, h3, _⟩ := wasm src unescapeTable 0 src.length (by omega) (fun _ => 0xAB) (parseTable.length + strictTable.length) (by have := wasm_tables; omega) (fun _ => 7) (fun _ _ => 9)
   exact ⟨L, t, (Wasm.unescape_changing c (by unfold maxInput; omega) h2 (scribble_ok L b)).mono (Nat.le_refl _) fun u h => h.1⟩
 
 theorem i686_strict (src : List Byte) (hn : src.length ≤ maxInput) (cap : Nat) (hc : src.length + 8 * cap + 0x10004 ≤ 2 ^ 32) (b : Nat → Byte) : ∃ L t,

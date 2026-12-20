@@ -104,13 +104,20 @@ as long as the input always has room. `Document.spare` proves it.
 ## Buffer contract
 
 The [C API](include/vjson.h) takes lengths in bytes and tape capacity in
-entries. The source must be readable and the destination writable for its full
-size. The ranges must be disjoint and must not wrap past the end of the address
-space. Until the call returns, no other thread may write to the destination. The
-open entries of a tape hold links that the parser follows without checking them
-again.
+entries. The source must be readable and the destination readable and writable for
+its full size. The ranges must be disjoint and must not wrap past the end of the
+address space. Until the call returns, no other thread may write to the
+destination. The open entries of a tape hold links that the parser follows without
+checking them again.
 
-The source must not change until the call returns either. If someone else can
+For the same reason every entry needs memory of its own. The proofs assume that a
+store changes only the bytes it is addressed to. If the tape maps the same memory
+twice, as a mirrored ring buffer does, a store changes two entries, and the parser
+can follow a wrong link out of the tape. The library doesn't check for this.
+Checking every link and entry made the strict parser up to 13 percent slower and
+would only help callers who break this rule.
+
+The source must not change until you are done with the tape. If someone else can
 write to it, copy it first and use only the copy. The library does not do this for
 you.
 
@@ -118,9 +125,10 @@ A change makes the result meaningless, and the bound of `n log n` on the time no
 longer holds. Someone who changes the input at the right moments can [keep the
 call busy](#steps) for minutes with a few kilobytes. What is still proven is that
 the call finishes and stays in bounds, and that `ParseInRange` and
-`UnescapeInRange` in [Contract.lean](lean/VJson/Contract.lean) hold: no more
-entries than there is room for, each with `start < n` and `0 < stop ≤ n`. So the
-call itself cannot corrupt memory.
+`UnescapeInRange` in [Contract.lean](lean/VJson/Contract.lean) hold. A positive
+result is at most `n` and fits the capacity, and each of its entries has `start < n`
+and `0 < stop ≤ n`. An error offset is at most `n`. So the call itself cannot corrupt
+memory, but don't use the tape.
 
 A load of 16 bytes may see some of another thread's changes and not others. That is
 covered too. The proof holds for any change just before any instruction, and what
@@ -169,7 +177,8 @@ one can. JavaScript raises an error then. So does Python, except in threads with
 Go package refuses more than 10,000 levels, as `encoding/json` does.
 
 - **[Go](go/vjson.go)** returns `nil`, `bool`, `string`, `json.Number`,
-  `[]any` and `map[string]any`.
+  `[]any` and `map[string]any`. It checks for size overflow before each
+  tape allocation. Available memory can still be much smaller.
 - **[Python](python/README.md)** returns the types the `json` module does.
   Mutable inputs are copied, because validating and building both read them.
 - **[TypeScript](typescript/README.md)** returns the values `JSON.parse` does.
@@ -179,7 +188,9 @@ Go package refuses more than 10,000 levels, as `encoding/json` does.
   characters and JavaScriptCore from 3, and one string that you keep would then
   keep the whole document. Arrays are built when they close, at their exact size,
   since one that grows keeps room for 17 elements. An instance that grew past 64
-  MiB is dropped, because WebAssembly memory cannot shrink.
+  MiB is dropped, because WebAssembly memory cannot shrink. The proven bound on
+  the time ends at the tape. V8 can take much longer to [build objects with very
+  long names](typescript/README.md#limits).
 
 All three use `vjson_parse`, so they never see an object that repeats a key and
 don't check again. Keys are compared as text, without folding case or normalizing
@@ -292,12 +303,13 @@ none of them is true only because its assumptions contradict each other.
 
 A step is one modeled instruction, or a comparison with its branch. Unconditional
 jumps are not counted. A step takes up to three machine instructions, or seven on
-WebAssembly.
+WebAssembly. Only the two WebAssembly steps that check where a buffer ends take
+more.
 
 | Target | `vjson_parse`, at most | Allowing duplicates | String decoder |
 | --- | --- | --- | --- |
 | x86-64 | S(n) + 17 | 70n + 99 | 99n + 20 |
-| WebAssembly | S(n) + 2 | 70n + 84 | 99n + 5 |
+| WebAssembly | S(n) + 6 | 70n + 88 | 99n + 9 |
 | AArch64 | 2 S(n) + 2 | 140n + 166 | 198n + 8 |
 | ARMv7 | 2 T(n) + 10 | 96n + 130 | 198n + 16 |
 | i686 | 5 T(n) + 19 | 240n + 319 | 495n + 34 |
@@ -352,7 +364,8 @@ with `siglongjmp`, but not with a C++ exception.
   stack.
 - **x86-64.** System V arguments. It borrows rbx, rbp and r12 and keeps the
   caller's values in xmm0–xmm2 and its own in xmm3–xmm13, so it never reads or
-  writes the stack. SSE2 is part of every x86-64 processor.
+  writes the stack in the modeled body. On both x86 targets the return slot
+  must be disjoint from input, output, tables, arguments and frame. SSE2 is part of every x86-64 processor.
 - **i686.** Integer instructions only. Most portable registers live in a
   76-byte stack frame, and are only used at or above the stack pointer. Both
   buffers must be disjoint from the 80 bytes below the stack pointer at entry,
@@ -361,7 +374,13 @@ with `siglongjmp`, but not with a C++ exception.
   since 2023. The emitter writes the binary module directly.
   [vjson.wat](asm/vjson.wat) is the same module as text, and `make check-wat`
   checks that another assembler turns it into the same bytes. The tables occupy
-  the first 7,296 bytes of memory.
+  the first 7,296 bytes of memory. All three exports reserve the first 8,192
+  bytes. They return `INT32_MIN` before access if either buffer starts in that
+  prefix or extends beyond the current page count. The TypeScript wrapper
+  grows memory first. The raw exports are internal. Callers must still supply
+  disjoint buffers, honor the input limit and leave the tables intact.
+  [Call.reserved](lean/VJson/Wasm/Proof.lean) excludes even the other exports'
+  tables from writes and input changes.
 
 ## Trust boundary
 
@@ -397,9 +416,11 @@ a reviewer who knows Lean and did not write any of it.
 `make test-model` runs the real ones and compares every byte of memory and every
 register the shipped programs use. AArch64 and x86-64 run on a processor, ARMv7
 and i686 under QEMU unless the machine is one, and WebAssembly in Node. For each
-target there are 21,000 to 28,000 random machine states. They
+target there are about 21,000 to 29,000 random machine states. They
 cover every instruction and comparison in the shipped programs, about 250
-random variants, and 150 random programs with branches and loops.
+random variants, and 150 random programs with branches and loops. Case identity
+comes from instruction constructors and operands. Generation fails if distinct
+shipped cases print identically. Wasm also checks for binary encoding collisions.
 
 The predictions come from an interpreter that [Eval.lean](lean/VJson/Eval.lean)
 proves equivalent to `Exec`, so the tests exercise the semantics the theorems
@@ -512,8 +533,9 @@ Windows.
 - [The register test](tests/registers.c) calls the routines 60,000 times without
   the C code in between, on valid, damaged and random input. It and the next one
   don't run on Windows.
-- [The changing-input test](tests/changing.c) rewrites the input from other
-  threads during two million calls, next to an inaccessible page.
+- [The changing-input test](tests/changing.c) rewrites the input from another
+  thread during two million calls, with every tape size and both buffers next to
+  inaccessible pages.
 - [Go tests](go/vjson_test.go) compare with `encoding/json`.
   [Python tests](python/tests/test_vjson.py) compare with `json`, and cover
   leaks, callbacks that change the input, and running out of memory at every
@@ -655,4 +677,5 @@ In December 2026 about 160,000 kinds of small documents were searched for ones t
 cost far more memory or time than their size suggests. The most a call needed for
 each byte of input was 8 bytes in C, 81 in Go, 78 in Python and about 120 in
 TypeScript on Node. Go needs the same for `encoding/json`. No time grew faster than
-`n log n`.
+`n log n`. But none of those documents had names of more than 16,383 characters, for
+which V8 needs time that grows [with the square of the size](typescript/README.md#limits).

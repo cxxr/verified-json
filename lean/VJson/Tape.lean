@@ -21,7 +21,7 @@ inductive EntryOK (src : List Byte) (len j : Nat) (e : Entry) : Prop
   | box : IsBox src e → j < e.stop → e.stop ≤ len → EntryOK src len j e
   /-- what lies between the quotes is always text the string decoder is right about -/
   | string : IsString src e → e.start + 2 ≤ e.stop → e.stop ≤ src.length →
-      (∃ d, Chars (slice src (e.start + 1) (e.stop - 1)) d) → EntryOK src len j e
+      (∃ d, Chars (slice src (e.start + 1) (e.stop - 1)) d) → src[e.stop - 1]? = some (ch '"') → EntryOK src len j e
   | literal : (src[e.start]? = some (ch 't') ∨ src[e.start]? = some (ch 'f') ∨ src[e.start]? = some (ch 'n')) →
       e.start < e.stop → e.stop ≤ src.length → Literal (slice src e.start e.stop) → EntryOK src len j e
   | number : (src[e.start]? = some (ch '-') ∨ ∃ b, src[e.start]? = some b ∧ IsDigit b) →
@@ -62,7 +62,7 @@ theorem slice_mid (a s b : List Byte) : slice (a ++ s ++ b) a.length (a.length +
 theorem EntryOK.mono {src len len' j e} (h : EntryOK src len j e) (hl : len ≤ len') : EntryOK src len' j e := by
   cases h with
   | box a b c => exact .box a b (by omega)
-  | string a b c d => exact .string a b c d
+  | string a b c d q => exact .string a b c d q
   | literal a b c d => exact .literal a b c d
   | number a b c d => exact .number a b c d
 
@@ -208,7 +208,7 @@ theorem string_ok {a b s : List Byte} {len j : Nat} (h : Str s) :
   obtain ⟨body, d, hc, rfl⟩ := h
   have hq : (a ++ (ch '"' :: body ++ [ch '"']) ++ b)[a.length]? = some (ch '"') := by
     rw [List.cons_append]; exact at_start a _ b _
-  refine ⟨.string hq (by simp) (by simp) ⟨d, ?_⟩, hq, by simp⟩
+  refine ⟨.string hq (by simp) (by simp) ⟨d, ?_⟩ (by simp [Nat.add_assoc]), hq, by simp⟩
   have e : a ++ (ch '"' :: body ++ [ch '"']) ++ b = (a ++ [ch '"']) ++ body ++ (ch '"' :: b) := by simp
   have := slice_mid (a ++ [ch '"']) body (ch '"' :: b)
   rw [← e] at this

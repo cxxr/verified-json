@@ -15,7 +15,14 @@ def Stopped (n : Nat) (r : BitVec 32) : Prop := r = 0 ∨ ∃ off ≤ n, r.toInt
 
 /-- What the parsers still promise, for the portable program's memory. -/
 def InRange (n cap : Nat) (m : Nat → Byte) (r : BitVec 32) : Prop :=
-  Stopped n r ∨ ∃ t, t.length ≤ cap ∧ r = .ofNat 32 t.length ∧ TapeAt m t ∧ ∀ e ∈ t, EntryIn n e
+  Stopped n r ∨ 0 < r.toInt ∧ ∃ t, t.length ≤ cap ∧ t.length ≤ n ∧ r = .ofNat 32 t.length ∧ TapeAt m t ∧ ∀ e ∈ t, EntryIn n e
+
+theorem inRange_of_tape {n cap : Nat} {m : Nat → Byte} {r : BitVec 32} {t : List Entry}
+    (hn : n < 2 ^ 31) (hc : t.length ≤ cap) (hl : t.length ≤ n) (hk : r = .ofNat 32 t.length)
+    (ho : TapeAt m t) (he : ∀ e ∈ t, EntryIn n e) : InRange n cap m r := by
+  by_cases hz : t.length = 0
+  · exact .inl (.inl (by rw [hk, hz]; rfl))
+  · exact .inr ⟨by rw [hk, Core.toInt_pos (by omega)]; omega, t, hc, hl, hk, ho, he⟩
 
 /-! ## The automaton on input that changes -/
 
@@ -445,7 +452,7 @@ theorem parse_always {wide : Bool} (hn : n < 2 ^ 31 - 1) (hcap : cap < 2 ^ 32) (
     Always (parse wide) s (parseSteps wide n) (fun u => InRange n cap u.out (u.r K)) := by
   refine (parse_then_always hn hcap hs h (q := .block []) (m := 0) ?_ (fun u h => .inl h)).mono (by unfold parseSteps; omega) fun _ h => h
   intro t u h1 h2 h3 _ _ _ hk _ ho
-  exact .nil (.inr ⟨t, h1, hk, ho, h3⟩)
+  exact .nil (inRange_of_tape (by omega) h1 h2 hk ho h3)
 
 namespace Strict
 

@@ -56,22 +56,24 @@ int main(void) {
     vjson_entry *tape = (vjson_entry *)(void *)guarded_end(length * sizeof *tape);
     uint8_t *text = guarded_end(length);
     atomic_store(&stop, 0);
-    pthread_t threads[2];
-    for (uintptr_t i = 0; i < 2; i++) if (pthread_create(&threads[i], NULL, disturb, (void *)(i * 7919 + d + 1))) return 2;
+    pthread_t writer;
+    if (pthread_create(&writer, NULL, disturb, (void *)(uintptr_t)(d + 1))) return 2;
     for (int i = 0; i < rounds; i++) {
-      size_t capacity = i % 4 ? length : (size_t)i % (length + 1);
-      int32_t r = (i & 1 ? vjson_parse : vjson_parse_allow_duplicates)(tape, capacity, src, length);
+      /* Exercise both parsers at every capacity, always ending at the guard. */
+      size_t capacity = (size_t)(i / 2) % (length + 1);
+      vjson_entry *window = tape + (length - capacity);
+      int32_t r = (i & 1 ? vjson_parse : vjson_parse_allow_duplicates)(window, capacity, src, length);
       if (r < 0 && vjson_error_offset(r) > length) { fprintf(stderr, "error at %zu of %zu bytes\n", vjson_error_offset(r), length); return 1; }
       if (r > (int32_t)capacity) { fprintf(stderr, "%d entries with room for %zu\n", r, capacity); return 1; }
       for (int32_t k = 0; k < r; k++)
-        if (tape[k].start >= length || tape[k].stop < 1 || tape[k].stop > length) { fprintf(stderr, "entry %d points outside\n", k); return 1; }
+        if (window[k].start >= length || window[k].stop < 1 || window[k].stop > length) { fprintf(stderr, "entry %d points outside\n", k); return 1; }
       int32_t u = vjson_unescape(text, src, length);
       if (u < 0 || (size_t)u > length) { fprintf(stderr, "decoded %d of %zu bytes\n", u, length); return 1; }
       positive += r > 0;
       total++;
     }
     atomic_store(&stop, 1);
-    for (int i = 0; i < 2; i++) pthread_join(threads[i], NULL);
+    pthread_join(writer, NULL);
   }
   printf("input changed during %ld calls, %ld of which still returned a tape: all tests passed\n", total, positive);
   return 0;

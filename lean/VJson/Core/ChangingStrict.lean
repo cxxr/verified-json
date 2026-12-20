@@ -721,7 +721,7 @@ theorem check_always (hn : n < 2 ^ 31) (hcap : cap < 2 ^ 31) {t : List Entry} (h
           simp +decide only [step, State.set, Fin.isValue, Fin.reduceEq, reduceIte, h.r0, h.r2, ← BitVec.ofNat_add]
     · rw [over h] at hc; cases hc
   · rintro u ⟨k, (⟨j, _, _, h, hl⟩ | h), hc⟩
-    · exact .inr ⟨t, htc, h.r2, tapeAt_iff.mpr h.tape, ht⟩
+    · exact inRange_of_tape hn htc htn h.r2 (tapeAt_iff.mpr h.tape) ht
     · exact .inl h.2
 
 end VJson.Core.Strict

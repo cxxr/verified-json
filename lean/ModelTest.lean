@@ -172,26 +172,47 @@ def Target.vectors (t : Target I C S) (cases : Array (Case I C)) (trials : Nat) 
       | .instr i => if let some u := t.eval (.block [i]) s then out := out.push (done u 0); found := found + 1
       | .cond c => out := out.push (done s (if t.test c s then 1 else 0)); found := found + 1
       | .prog p => if let some u := t.eval p s then out := out.push (done u 0); found := found + 1
-    if found == 0 && k < t.used.length && (match cases[k] with | .instr _ => true | _ => false) then
+    if found == 0 && (cases[k] matches .instr _) then
       -- random variants may use one register for base and index, which cannot be aimed
       missing := missing.push k
   pure (out, missing)
 
-def dedupe {α : Type} (key : α → String) (xs : List α) : Array α := Id.run do
-  let mut seen : Std.HashSet String := {}
+-- Case identity must be independent of the printer under test.
+deriving instance BEq, Hashable for Wasm.Op
+deriving instance BEq, Hashable for Arm.Instr
+deriving instance BEq, Hashable for Arm.Cond
+deriving instance BEq, Hashable for Arm32.Instr
+deriving instance BEq, Hashable for Arm32.Cond
+deriving instance BEq, Hashable for X86.Instr
+deriving instance BEq, Hashable for X86.Cond
+deriving instance BEq, Hashable for X86_32.Instr
+deriving instance BEq, Hashable for X86_32.Cond
+deriving instance BEq, Hashable for Wasm.Instr
+deriving instance BEq, Hashable for Wasm.Cond
+
+def dedupe {α : Type} [BEq α] [Hashable α] (xs : List α) : Array α := Id.run do
+  let mut seen : Std.HashSet α := {}
   let mut out := #[]
   for x in xs do
-    if !seen.contains (key x) then seen := seen.insert (key x); out := out.push x
+    if !seen.contains x then seen := seen.insert x; out := out.push x
   out
 
-def Target.cases (t : Target I C S) (showI : I → String) (showC : C → String) : Gen (Array (Case I C)) := do
+/-- Fail visibly if the printer collapses distinct shipped cases. -/
+def checkPrinter {α : Type} [BEq α] [Hashable α] (name : String) (used : List α) (render : α → String) : IO Unit := do
+  let mut seen : Std.HashSet String := {}
+  for x in dedupe used do
+    let line := render x
+    if seen.contains line then throw (IO.userError s!"{name}: distinct cases print as {line}")
+    seen := seen.insert line
+
+def Target.cases [BEq I] [Hashable I] [BEq C] [Hashable C] (t : Target I C S) : Gen (Array (Case I C)) := do
   let mut is := t.used
   let mut cs := t.usedConds
   for _ in [0 : 250] do is := (← t.instr) :: is
   for _ in [0 : 40] do cs := (← t.cond) :: cs
   let mut ps := #[]
   for _ in [0 : 150] do ps := ps.push (Case.prog (← t.program 4))
-  pure ((dedupe showI is.reverse).map .instr ++ (dedupe showC cs.reverse).map .cond ++ ps)
+  pure ((dedupe is.reverse).map .instr ++ (dedupe cs.reverse).map .cond ++ ps)
 
 /-- Every instruction of the shipped programs must have been tested. They come first. -/
 def checkCovered (name : String) (used : Nat) (missing : Array Nat) : IO Unit :=
@@ -210,14 +231,17 @@ def caseText (p : String → Print.Printer I C) (k : Nat) (c : Case I C) : List 
   let here := if body.contains s!"{table}_here:" then s!"{table}_here" else "0"
   [".p2align 4", s!"case_{k}:", "ENTER"] ++ body ++ ["LEAVE", ".p2align 2", s!"{table}:", ".byte 0", s!"ENTRY case_{k}, {table}, {here}"]
 
-def Target.write (t : Target I C S) (dir : String) (p : String → Print.Printer I C) : IO Unit := do
+def Target.write [BEq I] [Hashable I] [BEq C] [Hashable C] (t : Target I C S) (dir : String) (p : String → Print.Printer I C) : IO Unit := do
   let showI (i : I) := " ; ".intercalate ((p "T").instr i)
   let showC (c : C) := " ; ".intercalate ((p "T").branchIf c "L")
+  checkPrinter t.name t.used showI
+  checkPrinter t.name t.usedConds showC
+  checkPrinter t.name t.usedConds (fun c => " ; ".intercalate ((p "T").branchUnless c "L"))
   let ((cases, vectors, missing), _) := (do
-    let cases ← t.cases showI showC
+    let cases ← t.cases
     let vectors ← t.vectors cases 40
     pure (cases, vectors) : Gen _).run 0x9E3779B97F4A7C15
-  checkCovered t.name (dedupe showI t.used).size missing
+  checkCovered t.name (dedupe t.used).size missing
   let text := (cases.mapIdx fun k c => caseText p k c).toList.flatten
   IO.FS.writeFile s!"{dir}/{t.name}_cases.inc" ("\n".intercalate text ++ "\n")
   IO.FS.writeBinFile s!"{dir}/{t.name}.vec" (vectors.foldl (fun b v => b ++ v.bytes) (u32 cases.size ++ u32 vectors.size))
@@ -581,7 +605,7 @@ def target : Target Instr Cond State where
   test := test
   allowed i s := decide (ok (window base) i s)
   base := base
-  make r mem := { l := fun i => low32 r i.val, q := fun i => vecOf r i.val, mem := memOf base mem, table := .ofNat 32 tableAt }
+  make r mem := { l := fun i => low32 r i.val, q := fun i => vecOf r i.val, mem := memOf base mem, table := .ofNat 32 tableAt, pages := 1 }
   regs s := (Array.range slots).map fun i => if i < 20 then wide (s.l (Fin.ofNat 20 i)) else if 32 ≤ i && i < 36 then vecSlot (fun k => s.q (Fin.ofNat 2 k)) (i - 32) else 0
   read s a := ⟨s.mem (.ofNat 32 a)⟩
   used := programInstrs parse ++ programInstrs strict ++ programInstrs unescape
@@ -592,6 +616,8 @@ def target : Target Instr Cond State where
   sides
     | .lt n m, r => (n.val, at' r m.val)
     | .lti n imm, _ | .eqi n imm, _ => (n.val, imm.toUInt64)
+    | .pastEnd base count tape, r =>
+      (count.val, (65536 - min 65536 (at' r base.val).toUInt32.toUInt64) / (if tape then 8 else 1))
   loop n b := .seq (.block [.const 11 0]) (.while (.lti 11 n) (.seq b (.block [.opi .add 11 11 1])))
   plain i := match i with
     | .tableAt _ | .loadb .. | .load .. | .store .. | .storeb .. | .vload .. => false
@@ -601,11 +627,15 @@ def target : Target Instr Cond State where
 def write (dir : String) : IO Unit := do
   let showI (i : Instr) := " ; ".intercalate ((Wasm.instr tableAt i).map (·.text))
   let showC (c : Cond) := " ; ".intercalate ((Wasm.cond c).map (·.text))
+  checkPrinter "wasm" target.used showI
+  checkPrinter "wasm" target.usedConds showC
+  checkPrinter "wasm binary" target.used (fun i => toString ((Wasm.instr tableAt i).flatMap (·.bytes)))
+  checkPrinter "wasm binary" target.usedConds (fun c => toString ((Wasm.cond c).flatMap (·.bytes)))
   let ((cases, vectors, missing), _) := (do
-    let cases ← target.cases showI showC
+    let cases ← target.cases
     let vectors ← target.vectors cases 40
     pure (cases, vectors) : Gen _).run 0x9E3779B97F4A7C15
-  checkCovered "wasm" (dedupe showI target.used).size missing
+  checkCovered "wasm" (dedupe target.used).size missing
   -- the same code, between loading and storing the `v128` locals
   let code (f : Func) (table : Nat) : List Code :=
     ([0, 1].flatMap fun v : VLocal => [Wasm.const (vectorsAt + 16 * v.val), simd "v128.load" 0 [0, 0], setV v]) ++

@@ -273,10 +273,11 @@ theorem empty_dis (r : Region w) (b : BitVec w) : Region.Disjoint r ⟨b, 0⟩ :
 theorem empty_dis' (r : Region w) (b : BitVec w) : Region.Disjoint ⟨b, 0⟩ r := fun a h _ => by
   have := h.1; have := h.2; simp only at *; omega
 
-/-- A layout without a stack, except that the output may not cover the return address. -/
+/-- A layout without a stack, except that no region may cover the return address. -/
 theorem valid {O S T R : BitVec w} {n size k r : Nat} {readOut aligned : Bool} (fS : S.toNat + n ≤ 2 ^ w) (fO : O.toNat + size ≤ 2 ^ w)
     (fT : T.toNat + k ≤ 2 ^ w) (fR : R.toNat + r ≤ 2 ^ w) (dOS : Region.Disjoint ⟨O, size⟩ ⟨S, n⟩)
-    (dOT : Region.Disjoint ⟨O, size⟩ ⟨T, k⟩) (dOR : Region.Disjoint ⟨O, size⟩ ⟨R, r⟩) (hal : aligned = true → 4 ∣ O.toNat) :
+    (dOT : Region.Disjoint ⟨O, size⟩ ⟨T, k⟩) (dOR : Region.Disjoint ⟨O, size⟩ ⟨R, r⟩)
+    (dSR : Region.Disjoint ⟨S, n⟩ ⟨R, r⟩) (dTR : Region.Disjoint ⟨T, k⟩ ⟨R, r⟩) (hal : aligned = true → 4 ∣ O.toNat) :
     Layout.Valid { src := ⟨S, n⟩, out := ⟨O, size⟩, tab := ⟨T, k⟩, ret := ⟨R, r⟩, readOut := readOut, aligned := aligned } where
   src_fits := fS
   out_fits := fO
@@ -291,6 +292,9 @@ theorem valid {O S T R : BitVec w} {n size k r : Nat} {readOut aligned : Bool} (
   frame_tab := empty_dis' _ _
   frame_args := empty_dis' _ _
   ret_fits := fR
+  src_ret := dSR
+  tab_ret := dTR
+  args_ret := empty_dis' _ _
   out_ret := dOR
   frame_ret := empty_dis' _ _
   starts_aligned := fun h => ⟨hal h, by simp, by simp⟩
@@ -305,14 +309,15 @@ include fS fO fT dOS dOT dTS hal
 theorem call_aarch64 (x : Arm.Reg → BitVec 64) (v : Fin 32 → Vec) (m₀ : Mem 64) (h0 : x 0 = O) (h1 : x 1 = S) (h2 : (x 2).setWidth 32 = .ofNat 32 src.length) :
     Arm.Call { src := ⟨S, src.length⟩, out := ⟨O, size⟩, tab := ⟨T, tab.length⟩, ret := ⟨0, 0⟩, readOut := readOut, aligned := aligned }
       src tab ⟨x, v, place S T src tab m₀, T⟩ :=
-  ⟨valid fS fO fT (by simp) dOS dOT (empty_dis _ _) hal, ⟨rfl, rfl⟩, h0, h1, h2, rfl, rfl, rfl, place_src fS, place_tab fT dTS⟩
+  ⟨valid fS fO fT (by simp) dOS dOT (empty_dis _ _) (empty_dis _ _) (empty_dis _ _) hal, ⟨rfl, rfl⟩, h0, h1, h2, rfl, rfl, rfl, place_src fS, place_tab fT dTS⟩
 
-/-- The return address is on the stack, so the output has to avoid it. -/
+/-- The return address is on the stack, so every buffer has to avoid it. -/
 theorem call_x86_64 (x : X86.Reg → BitVec 64) (v : Fin 16 → Vec) (m₀ : Mem 64) (h0 : x 7 = O) (h1 : x 6 = S)
-    (h2 : (x 2).setWidth 32 = .ofNat 32 src.length) (fsp : (x 4).toNat + 8 ≤ 2 ^ 64) (dsp : Region.Disjoint ⟨O, size⟩ ⟨x 4, 8⟩) :
+    (h2 : (x 2).setWidth 32 = .ofNat 32 src.length) (fsp : (x 4).toNat + 8 ≤ 2 ^ 64) (dsp : Region.Disjoint ⟨O, size⟩ ⟨x 4, 8⟩)
+    (ds : Region.Disjoint ⟨S, src.length⟩ ⟨x 4, 8⟩) (dt : Region.Disjoint ⟨T, tab.length⟩ ⟨x 4, 8⟩) :
     X86.Call { src := ⟨S, src.length⟩, out := ⟨O, size⟩, tab := ⟨T, tab.length⟩, ret := ⟨x 4, 8⟩, readOut := readOut, aligned := aligned }
       src tab ⟨x, v, place S T src tab m₀, T⟩ :=
-  ⟨valid fS fO fT fsp dOS dOT dsp hal, rfl, h0, h1, h2, rfl, rfl, rfl, place_src fS, place_tab fT dTS, rfl, rfl⟩
+  ⟨valid fS fO fT fsp dOS dOT dsp ds dt hal, rfl, h0, h1, h2, rfl, rfl, rfl, place_src fS, place_tab fT dTS, rfl, rfl⟩
 end
 
 section
@@ -326,12 +331,15 @@ theorem call_armv7 (x : Arm32.Reg → BitVec 32) (d : Fin 16 → BitVec 32 × Bi
     (h2 : x 2 = .ofNat 32 src.length) :
     Arm32.Call { src := ⟨S, src.length⟩, out := ⟨O, size⟩, tab := ⟨T, tab.length⟩, ret := ⟨0, 0⟩, readOut := readOut, aligned := aligned }
       src tab ⟨x, d, place S T src tab m₀, T⟩ :=
-  ⟨valid fS fO fT (by simp) dOS dOT (empty_dis _ _) hal, ⟨rfl, rfl⟩, h0, h1, h2, rfl, rfl, rfl, place_src fS, place_tab fT dTS⟩
+  ⟨valid fS fO fT (by simp) dOS dOT (empty_dis _ _) (empty_dis _ _) (empty_dis _ _) hal, ⟨rfl, rfl⟩, h0, h1, h2, rfl, rfl, rfl, place_src fS, place_tab fT dTS⟩
 
-theorem call_wasm (l : Wasm.Local → BitVec 32) (q : Wasm.VLocal → Vec) (m₀ : Mem 32) (h0 : l 0 = O) (h1 : l 1 = S) (h2 : l 2 = .ofNat 32 src.length) :
+theorem call_wasm (pages : Nat) (hp : 1 ≤ pages ∧ pages ≤ 65536)
+    (sh : Wasm.heap ≤ S.toNat) (oh : Wasm.heap ≤ O.toNat)
+    (sm : S.toNat + src.length ≤ pages * 65536) (om : O.toNat + size ≤ pages * 65536)
+    (te : T.toNat + tab.length ≤ Wasm.heap) (l : Wasm.Local → BitVec 32) (q : Wasm.VLocal → Vec) (m₀ : Mem 32) (h0 : l 0 = O) (h1 : l 1 = S) (h2 : l 2 = .ofNat 32 src.length) :
     Wasm.Call { src := ⟨S, src.length⟩, out := ⟨O, size⟩, tab := ⟨T, tab.length⟩, ret := ⟨0, 0⟩, readOut := readOut, aligned := aligned }
-      src tab ⟨l, q, place S T src tab m₀, T⟩ :=
-  ⟨valid fS fO fT (by simp) dOS dOT (empty_dis _ _) hal, ⟨rfl, rfl⟩, h0, h1, h2, rfl, rfl, rfl, place_src fS, place_tab fT dTS⟩
+      src tab ⟨l, q, place S T src tab m₀, T, pages⟩ :=
+  ⟨valid fS fO fT (by simp) dOS dOT (empty_dis _ _) (empty_dis _ _) (empty_dis _ _) hal, ⟨rfl, rfl⟩, h0, h1, h2, rfl, rfl, rfl, place_src fS, place_tab fT dTS, hp, sh, oh, sm, om, te⟩
 
 /-- Any stack pointer with 80 bytes below it, and buffers outside the frame, the return address and the arguments. -/
 theorem call_i686 (args : Nat) (r : X86_32.Reg → BitVec 32) (here : BitVec 32) (m₀ : Mem 32) (SP : BitVec 32) (h4 : r 4 = SP) (room : 80 ≤ SP.toNat)
@@ -422,18 +430,13 @@ theorem vector_past_end_rejected {L : Layout 64} {src tab : List Byte} {t : Arm.
 
 /-- Reading the return address, which would let it leak. -/
 theorem return_address_rejected {L : Layout 64} {src tab : List Byte} {t : X86.State} (h : X86.Call L src tab t)
-    (apart : ¬ L.src.Has (t.r 4).toNat 1 ∧ ¬ L.tab.Has (t.r 4).toNat 1) (zero : t.r 0 = 0) (n : Nat) (Q : X86.State → Prop) :
+    (zero : t.r 0 = 0) (n : Nat) (Q : X86.State → Prop) :
     ¬ X86.isa.Runs (X86.safe L) (.seq (.block [.loadb 0 4 0]) X86.parse) t n Q := by
   refine no_run (M := X86.isa) (fun ⟨⟨_, hok⟩, _⟩ => ?_) n Q
   have hret : L.ret.Has (t.r 4).toNat 1 := by rw [h.return_slot]; constructor <;> simp only <;> omega
   have e : t.r 4 + t.r 0 = t.r 4 := by rw [zero]; exact BitVec.add_zero _
   rw [e] at hok
-  rcases hok with hok | ⟨_, hok⟩ | hok | hok | hok
-  · exact apart.1 hok
-  · exact h.layout.out_ret _ hok hret
-  · exact apart.2 hok
-  · have := hok.1; have := hok.2; rw [h.no_args] at this; omega
-  · exact h.layout.frame_ret _ hok hret
+  exact h.layout.read_avoids_ret hok (Nat.le_refl _) (by omega) hret
 
 /-- Overwriting the caller's d8, which the calling convention protects. -/
 theorem d8_rejected {L : Layout 32} {t : Arm32.State} (n : Nat) (Q : Arm32.State → Prop) :
