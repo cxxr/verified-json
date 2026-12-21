@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="230" viewBox="0 0 880 230"
      role="img" aria-labelledby="title desc">
   <title id="title">How verified-json builds from one source</title>
-  <desc id="desc">A parser and a string decoder written once in Lean are translated to five targets. Lean checks the parser and every translation, and prints the results as assembly for AArch64, ARMv7, x86-64 and i686 and as a WebAssembly module.</desc>
+  <desc id="desc">A parser and a string decoder written once in Lean are translated to six targets. Lean checks the parser and every translation, and prints the results as assembly for AArch64, ARMv7, x86-64 and i686, as a WebAssembly module and as a Java class.</desc>
   <defs>
     <clipPath id="panel"><rect width="880" height="230" rx="22"/></clipPath>
   </defs>
@@ -42,11 +42,11 @@
     <g fill="#fff4db" font-size="26" font-weight="bold">
       <text x="155" y="158" text-anchor="middle">One parser in Lean</text>
       <text x="455" y="51">Lean checks the proofs</text>
-      <text x="455" y="148">The printer emits five targets</text>
+      <text x="455" y="148">The printer emits six targets</text>
     </g>
     <g fill="#cae8f4" font-size="21">
       <text x="455" y="81">Results, memory bounds and steps</text>
-      <text x="455" y="178">AArch64 · ARMv7 · x86-64 · i686 · Wasm</text>
+      <text x="455" y="178" font-size="19">AArch64 · ARMv7 · x86-64 · i686 · Wasm · Java</text>
     </g>
   </g>
 </svg>
