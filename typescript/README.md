@@ -1,10 +1,16 @@
 # vjson for TypeScript
 
-The verified JSON parser in this repository, compiled to WebAssembly. No
+Strict JSON with a parser that is proven correct in Lean, compiled to WebAssembly. No
 dependencies and no native code.
 
+```sh
+npm install verified-json
+```
+
+The package called `vjson` on npm is a different one.
+
 ```ts
-import { parse, VJsonError } from "vjson";
+import { parse, VJsonError } from "verified-json";
 
 parse('[1, 2.5, "a", null, {"b": true}]'); // from a string
 parse(new Uint8Array(await request.arrayBuffer())); // or from UTF-8 bytes
@@ -64,7 +70,7 @@ input. Node ends the process when its heap is full, and `try` cannot prevent tha
 So limit the size of what you accept before parsing it.
 
 It is slower than the engine's built-in `JSON.parse`, by about 3 to 17 times in
-[our measurements](../IMPLEMENTATION.md#performance). Some documents take longer:
+[our measurements](https://github.com/cxxr/verified-json/blob/main/IMPLEMENTATION.md#performance). Some documents take longer:
 up to about 45 times for long strings without ASCII letters, and 30 times, or 100
 in Bun, for an object whose names share a long beginning. The package is meant for
 input you do not trust. In browsers, a Content Security Policy must allow
@@ -72,5 +78,5 @@ input you do not trust. In browsers, a Content Security Policy must allow
 start, so call `parse` once at the top level there, and use a compatibility date
 of 2025-06-01 or later.
 
-The package needs an ES2024 runtime with WebAssembly SIMD, such as Node 20. From
-the repository root, `make ts-test` runs the tests with Node 22.18 or later.
+The package needs an ES2024 runtime with WebAssembly SIMD, such as Node 20. In
+[the repository](https://github.com/cxxr/verified-json), `make ts-test` runs the tests with Node 22.18 or later.

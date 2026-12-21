@@ -142,10 +142,10 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           mkdir "$RUNNER_TEMP/consumer" && cd "$RUNNER_TEMP/consumer"
-          npm install --no-package-lock "$RUNNER_TEMP"/vjson-*.tgz
+          npm install --no-package-lock "$RUNNER_TEMP"/verified-json-*.tgz
           node --input-type=module -e '
             import assert from "node:assert";
-            import { parse, VJsonError } from "vjson";
+            import { parse, VJsonError } from "verified-json";
             assert.deepEqual(parse("{\"a\":[1,\"\\u00e9\"]}"), { a: [1, "é"] });
             assert.throws(() => parse("[1,]"), VJsonError);'
 

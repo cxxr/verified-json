@@ -69,7 +69,7 @@ a project, run `mvn install` in this directory and depend on it:
 ```xml
 <dependency>
   <groupId>me.seancassidy</groupId>
-  <artifactId>vjson</artifactId>
+  <artifactId>verified-json</artifactId>
   <version>0.1.0</version>
 </dependency>
 ```

@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "vjson"
+name = "verified-json"
 version = "0.1.0"
 description = "Strict RFC 8259 JSON with a Lean-verified parser"
 readme = "python/README.md"
@@ -11,6 +11,16 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 
+[project.urls]
+Repository = "https://github.com/cxxr/verified-json"
+
 [tool.setuptools]
 packages = ["vjson"]
 package-dir = { "" = "python" }
+
+[tool.cibuildwheel]
+build = "cp*"
+# The extension requires the GIL, so skip the free-threaded builds.
+skip = ["cp*t-*"]
+archs = ["auto64"]
+test-command = "python -m unittest discover -s {project}/python/tests"

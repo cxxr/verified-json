@@ -1,8 +1,14 @@
 {
-  "name": "vjson",
+  "name": "verified-json",
   "version": "0.1.0",
   "description": "Strict RFC 8259 JSON with a Lean-verified WebAssembly parser",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cxxr/verified-json.git",
+    "directory": "typescript"
+  },
+  "publishConfig": { "registry": "https://registry.npmjs.org/", "access": "public" },
   "type": "module",
   "exports": {
     ".": {

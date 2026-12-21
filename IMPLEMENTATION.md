@@ -542,6 +542,23 @@ On x86-64, `python -m pip install .` works with the standard Windows Python
 when MinGW-w64's `gcc` is on `PATH`. The Python package is untested on ARM64
 Windows.
 
+### Releasing
+
+[The release workflow](.github/workflows/release.yml) builds and tests what the package
+indexes take: Python wheels and the source package, the npm package and the files for
+Maven Central. It publishes nothing. A `v*` tag starts it, and so does the button in the
+Actions tab. The `release` artifact has all files and their checksums.
+
+1. Set the version in [pyproject.toml](pyproject.toml), [package.json](typescript/package.json)
+   and [pom.xml](java/pom.xml). The workflow refuses to run if they differ, or if the tag
+   does.
+2. Push the tags `v<version>` and `go/v<version>` for the same commit. Go reads the second,
+   because its module is in a subfolder.
+3. Download the artifact, and upload the wheels, the source package and the npm package.
+4. Maven Central wants every file signed. [java/sign.sh](java/sign.sh) signs what is in
+   `verified-json-<version>-maven-unsigned.tar.gz` with your GPG key and makes the zip to
+   upload.
+
 ### Test coverage
 
 - [The C suite](tests/test.c) compares with [a separate recursive-descent

@@ -1,6 +1,12 @@
 # vjson for Python
 
-Python bindings for the verified JSON parser in this repository.
+Strict JSON for CPython, with a parser in assembly that is proven correct in Lean.
+
+```sh
+pip install verified-json
+```
+
+The module is called `vjson`. The package of that name on PyPI is a different one.
 
 ```python
 import decimal
@@ -41,5 +47,7 @@ At 64 KiB and above the extension releases the GIL while it validates.
 Building objects needs it. Inputs that could change during the call, such as
 `bytearray`, are copied first. The extension requires the GIL.
 
-From the repository root, install with `pip install .` or build in place and
-run the tests with `make py-test`.
+It needs CPython 3.10 or later. There are wheels for Linux and macOS on x86-64 and
+ARM64, and for Windows on x86-64. Elsewhere, pip needs a C compiler. From the root of
+[the repository](https://github.com/cxxr/verified-json), install with `pip install .`
+or build in place and run the tests with `make py-test`.
