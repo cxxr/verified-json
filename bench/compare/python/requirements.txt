@@ -1,0 +1,5 @@
+msgspec==0.23.0
+orjson==3.13.0
+pysimdjson==8.0.0
+python-rapidjson==1.26
+ujson==6.1.0

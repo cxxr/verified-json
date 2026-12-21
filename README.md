@@ -129,6 +129,14 @@ C callers convert numbers themselves. If you must accept repeated keys, use
 
 </details>
 
+## Speed
+
+vjson is a little faster than Python's `json` and about twice as fast as Go's
+`encoding/json`. Node's `JSON.parse` is 2 to 8 times as fast as vjson, and the fastest
+C++ parser, simdjson, up to 11 times. Of the 26 parsers in [the
+comparison](BENCHMARK.md), only vjson and Go's `encoding/json/v2` refuse repeated keys,
+lone surrogates, invalid UTF-8 and `NaN` alike.
+
 ## What Lean checks
 
 ![One parser written in Lean is proven correct, translated to AArch64, ARMv7, x86-64, i686 and WebAssembly with a proof for each, and printed.](docs/verification.svg)
@@ -181,4 +189,4 @@ Run `make test` for native tests. With Lean installed through `elan`, run
 `make check-asm` to check the proofs and compare the generated code with
 the checked-in files.
 
-**[Implementation guide](IMPLEMENTATION.md)** · [Target support](IMPLEMENTATION.md#target-guide) · [Tests](IMPLEMENTATION.md#building-and-testing) · [Benchmarks](IMPLEMENTATION.md#performance) · [MIT license](LICENSE)
+**[Implementation guide](IMPLEMENTATION.md)** · [Target support](IMPLEMENTATION.md#target-guide) · [Tests](IMPLEMENTATION.md#building-and-testing) · [Benchmarks](BENCHMARK.md) · [MIT license](LICENSE)

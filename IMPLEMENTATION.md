@@ -636,6 +636,9 @@ a tape that is too short, or assignment to inherited names, were all found.
 
 ## Performance
 
+[BENCHMARK.md](BENCHMARK.md) compares vjson with other parsers on common documents.
+This chapter looks at what makes it fast or slow.
+
 Measured on an Intel Xeon Platinum 8375C. The C column is the [reference
 parser](tests/ref.h) from the tests, compiled with `-O2`.
 
