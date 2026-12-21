@@ -5,7 +5,7 @@
 <h1 align="center">verified-json</h1>
 
 <p align="center">
-  Strict JSON for C, Go, Python and TypeScript. Lean 4 checks parser proofs for five instruction models.
+  Strict JSON for C, Go, Java, Python and TypeScript. Lean 4 checks the proofs of one parser for six targets.
 </p>
 
 With enough tape, the strict parser accepts RFC 8259 in well-formed UTF-8
@@ -29,7 +29,7 @@ that code.
 
 Run the examples from the repository root on AArch64 or x86-64 Linux or macOS.
 The generated code ships with the source, so you can build without Lean.
-The TypeScript package runs in Node and browsers on any system. For other systems, see
+The Java and TypeScript packages run on any system. For other systems, see
 [Windows](IMPLEMENTATION.md#windows) and
 [ARMv7 and i686](IMPLEMENTATION.md#selecting-a-target).
 
@@ -61,6 +61,30 @@ console.log(parse("[12345678901234567890]", { number: BigInt })); // [ 123456789
 ```
 
 See the [TypeScript API](typescript/README.md).
+
+</details>
+
+<details>
+<summary><strong>Java</strong> · Java 11 and later, without native code</summary>
+
+Save this as `Seal.java`.
+
+```java
+import me.seancassidy.vjson.Json;
+
+class Seal {
+  public static void main(String[] args) {
+    System.out.println(Json.parse("{\"name\": \"seal\", \"tags\": [1, 2.5]}")); // {name=seal, tags=[1, 2.5]}
+  }
+}
+```
+
+```sh
+javac -d build/java java/src/main/java/me/seancassidy/vjson/*.java
+java -cp build/java Seal.java
+```
+
+See the [Java API](java/README.md).
 
 </details>
 
@@ -134,15 +158,16 @@ C callers convert numbers themselves. If you must accept repeated keys, use
 ## Speed
 
 vjson is a little faster than Python's `json` and about twice as fast as Go's
-`encoding/json`. Node's `JSON.parse` is 2.4 to 8 times as fast as vjson, and the fastest
-C++ parser, simdjson, up to 11 times. vjson in turn is 1.9 to 29 times as fast as
-rattle-json-parser, which answers the same V8 bug with a proof of memory safety. Of the
-27 parsers in [the comparison](BENCHMARK.md), only vjson and Go's `encoding/json/v2`
-refuse repeated keys, lone surrogates, invalid UTF-8 and `NaN` alike.
+`encoding/json`. Node's `JSON.parse` is 2.4 to 8 times as fast as vjson, Java's Jackson
+up to 2.7 times, and the fastest C++ parser, simdjson, up to 11 times. vjson in turn is
+1.9 to 29 times as fast as rattle-json-parser, which answers the same V8 bug with a
+proof of memory safety. Of the 32 parsers in [the comparison](BENCHMARK.md), only vjson
+and Go's `encoding/json/v2` refuse repeated keys, lone surrogates, invalid UTF-8 and
+`NaN` alike.
 
 ## What Lean checks
 
-![One parser written in Lean is proven correct, translated to AArch64, ARMv7, x86-64, i686 and WebAssembly with a proof for each, and printed.](docs/verification.svg)
+![One parser written in Lean is proven correct, translated to AArch64, ARMv7, x86-64, i686, WebAssembly and Java with a proof for each, and printed.](docs/verification.svg)
 
 Each proof assumes a valid call, including mapped buffers, independently backed
 tape entries, intact tables and the target calling convention. For a stable input
@@ -163,11 +188,13 @@ of up to 2,147,483,646 bytes, Lean checks that the modeled strict parser
 - finishes within a number of instructions proportional to `n log n` for `n`
   bytes, even if someone chose the keys to be slow to compare
 - preserves the protected registers and keeps data accesses away from the
-  return address. The actual return instruction is outside the model
+  return address. The actual return instruction is outside the model. In Java this
+  means instead that no array index is ever wrong
 
 Separate proofs for changing input guarantee termination and numeric bounds
 on counts and offsets. The answer can be meaningless and the call may take
 [very long](IMPLEMENTATION.md#steps). Never traverse a tape with changed input.
+There are no such proofs for Java, where the package parses a copy of its own.
 
 With stable input, the variant that accepts repeated keys takes linear time
 and leaves the tape after its last entry untouched on success. The decoder
@@ -179,14 +206,14 @@ keys are strings and offsets are in range. These structural properties alone
 cannot validate arbitrary input or a caller-supplied tape.
 
 The kernel checks that the emitter produces the checked-in native assembly
-sources and Wasm binary. Correct execution also depends on the instruction
-models, printers, binary encoder, toolchain, ABI and runtime. We [test the
-models](IMPLEMENTATION.md#checking-the-instruction-models) on about 130,000
-machine states across processors, QEMU and Node. The C entry points and the
-code that builds objects in each language are outside the proofs. Unlike
-[verified-base64](https://github.com/cxxr/verified-base64),
-the running time depends on the input's contents, so don't use this parser
-where timing must not reveal a secret.
+sources, Wasm binary and Java class. Correct execution also depends on the
+instruction models, printers, binary encoder, toolchain, ABI and runtime. We
+[test the models](IMPLEMENTATION.md#checking-the-instruction-models) on about
+160,000 machine states across processors, QEMU, Node and the JVM. The C entry
+points and the code that builds objects in each language are outside the proofs.
+Unlike [verified-base64](https://github.com/cxxr/verified-base64), the running
+time depends on the input's contents, so don't use this parser where timing must
+not reveal a secret.
 
 Run `make test` for native tests. With Lean installed through `elan`, run
 `make check-asm` to check the proofs and compare the generated code with

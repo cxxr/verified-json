@@ -58,5 +58,8 @@ import VJson.Wasm.Isa
 import VJson.Wasm.Code
 import VJson.Wasm.Proof
 import VJson.Wasm.Changing
+import VJson.Java.Isa
+import VJson.Java.Code
+import VJson.Java.Proof
 import VJson.Regression
 import VJson.Satisfiable

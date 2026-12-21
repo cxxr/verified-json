@@ -1,6 +1,6 @@
 #!/bin/sh
 # Compare vjson with other JSON parsers. Needs Docker on Linux, about 4 GB of disk
-# and 40 minutes. The results end up in build/compare/results.md.
+# and 50 minutes. The results end up in build/compare/results.md.
 #   sh bench/compare/run.sh [ROUNDS]
 # RATTLE_DIR may point to a checkout of github.com/msuiche/rattle-json-parser with a
 # built dist/rattle_json. CPUS are the processors to measure on.
@@ -9,7 +9,7 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 work=$root/build/compare
 rounds=${1:-5}
 CPUS=${CPUS:-2,3}
-NODE=node:26.15.1-trixie-slim PYTHON=python:3.14-trixie GO=golang:1.27-trixie C=gcc:15-trixie RUST=rust:1-trixie
+NODE=node:26.15.1-trixie-slim PYTHON=python:3.14-trixie GO=golang:1.27-trixie JAVA=eclipse-temurin:25 C=gcc:15-trixie RUST=rust:1-trixie
 mkdir -p "$work/docs" "$work/probes"
 
 # Otherwise the C library returns the memory of a large document to the system after
@@ -29,6 +29,8 @@ inside $NODE "$network" sh -euc 'mkdir -p node && cp /repo/bench/compare/node/pa
 inside $PYTHON "$network" sh -euc 'rm -rf python && mkdir python && pip install -q --root-user-action=ignore --only-binary :all: --target python/lib -r /repo/bench/compare/python/requirements.txt
   cp -r /repo/python /repo/asm /repo/src /repo/include /repo/Makefile python/ && rm -f python/python/vjson/*.so && cd python && make -s PYTHON=python3 python/vjson/_vjson$(python3 -c "import sysconfig; print(sysconfig.get_config_var(\"EXT_SUFFIX\"))")'
 inside $GO "$network" sh -euc 'cd /repo/bench/compare/go && GOCACHE=/work/go/cache GOMODCACHE=/work/go/mod go build -modcacherw -o /work/go/bench .'
+inside $GO "$network" sh -eu /repo/bench/compare/java/fetch.sh
+inside $JAVA none sh -euc 'javac -cp "java/lib/*" -d java/classes /repo/java/src/main/java/me/seancassidy/vjson/*.java /repo/bench/compare/java/Bench.java'
 inside $C "$network" sh -eu /repo/bench/compare/c/build.sh
 inside $RUST "$network" sh -euc 'CARGO_HOME=/work/rust/home CARGO_TARGET_DIR=/work/rust/target RUSTFLAGS="-C target-cpu=native" cargo build -q --release --locked --manifest-path /repo/bench/compare/rust/Cargo.toml'
 
@@ -41,6 +43,9 @@ run() { # run MODE FILE: every parser of every language, each in a process of it
   done
   for parser in encoding/json encoding/json/v2 vjson goccy/go-json bytedance/sonic json-iterator/go; do
     inside $GO none go/bench $parser "$@" 2>/dev/null || echo "go	$parser		$(basename "$2")		crash"
+  done
+  for parser in vjson Jackson Gson fastjson2 org.json json-smart; do
+    inside $JAVA none java -cp "java/classes:java/lib/*" Bench $parser "$@" || echo "java	$parser		$(basename "$2")		crash"
   done
   for parser in vjson_parse vjson_parse_allow_duplicates simdjson yyjson RapidJSON cJSON nlohmann/json; do
     inside $C none c/bench $parser "$@" || echo "native	$parser		$(basename "$2")		crash"

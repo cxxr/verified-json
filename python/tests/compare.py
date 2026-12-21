@@ -1,4 +1,4 @@
-"""Feeds the same documents to the Go, Python and TypeScript packages and compares what they make of them. `make fuzz-compare` runs it.
+"""Feeds the same documents to all packages and compares what they make of them. `make fuzz-compare` runs it.
 
 Each package has a small command, called canon, that reads documents, each after its length in four bytes. For each it prints a line
 with four fields: the value from bytes and from a string, then both again with numbers converted. A field that does not apply is -.
@@ -28,7 +28,7 @@ from pathlib import Path
 from documents import document, minimize
 
 ROOT = Path(__file__).parents[2]
-PACKAGES = {"Go": [], "Python": [sys.executable, ROOT / "python/tests/canon.py"], "TypeScript": ["node", ROOT / "typescript/test/canon.ts"]}
+PACKAGES = {"Go": [], "Java": [], "Python": [sys.executable, ROOT / "python/tests/canon.py"], "TypeScript": ["node", ROOT / "typescript/test/canon.ts"]}
 NUMBER = re.compile(rb'"(?:[^"\\]|\\.)*"|(-?\d[-+.\deE]*)', re.S)
 BRACKET = re.compile(rb'"(?:[^"\\]|\\.)*"|([\[{])|([\]}])', re.S)
 DEPTH = 10000  # MaxDepth in the Go package. The others have no limit.
@@ -64,7 +64,7 @@ def normal(field, text=None):
     if not field.startswith("!"):
         return field
     offset, message = field[1:].split(" ", 1)
-    message, _, at = message.lower().removeprefix("vjson: ").replace(" at byte ", " at ").rpartition(" at ")
+    message, _, at = message.lower().removeprefix("vjson: ").replace(" at byte ", " at ").replace(" at index ", " at ").rpartition(" at ")
     if at != offset:
         return f"{field} contradicts itself"
     if text is not None:
@@ -111,13 +111,15 @@ def difference(data, answers):
     seen = {"Go from a string": (normal(answers["Go"][1]), go)}
     limit = f"!{too_deep(data)} nested too deeply"
     if go == limit:
-        go = normal(answers["Python"][0])  # The other two still have to agree.
+        go = normal(answers["Python"][0])  # The others still have to agree.
     elif "nested" in go or (go[0] != "!" and "None" not in limit):
         return f"Go gives\n    {go[:1500]}\n  and the first bracket past its limit is at {too_deep(data)}"
     try:
         text = data.decode()
     except UnicodeDecodeError:
         text = None
+    seen["Java"] = normal(answers["Java"][0]), go
+    seen["Java from a string"] = normal(answers["Java"][1], text), "-" if text is None else go
     for name in ["Python", "TypeScript"]:
         units, numbers = text if name == "TypeScript" else None, converted(go, data, name)
         seen[name] = normal(answers[name][0]), go
@@ -138,11 +140,13 @@ def differences(documents, wait=STUCK):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("go", help="the Go package's canon command")
+    parser.add_argument("java", help="the directory with the classes of the Java package and its canon command")
     parser.add_argument("--seed", type=int, default=random.SystemRandom().randrange(1 << 32))
     parser.add_argument("--count", type=int, help="number of documents, instead of --seconds")
     parser.add_argument("--seconds", type=float, default=60)
     args = parser.parse_args()
     PACKAGES["Go"] = [os.path.abspath(args.go)]
+    PACKAGES["Java"] = ["java", "-cp", os.path.abspath(args.java), "me.seancassidy.vjson.Canon"]
     end = time.monotonic() + args.seconds
     done = 0
     while done < args.count if args.count is not None else time.monotonic() < end:

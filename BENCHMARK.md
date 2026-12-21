@@ -8,6 +8,9 @@ How fast vjson is next to other JSON parsers, and what each of them lets through
 - **Node:** `JSON.parse` is 2.4 to 8 times as fast. vjson is in the same range as most
   parsers that are written in JavaScript, and is 1.9 to 29 times as fast as
   [rattle-json-parser](#rattle-json-parser), the other one with proofs.
+- **Java:** Jackson is 1.7 to 2.7 times as fast and fastjson2 up to 3.4 times. On
+  `canada`, which is nearly all numbers, vjson is 3.5 times as fast as Jackson, because
+  it doesn't convert them.
 - **C:** simdjson is 1.7 to 11 times as fast as `vjson_parse`, which is faster than
   serde_json and nlohmann/json on every document.
 - **Strictness:** only vjson and Go's `encoding/json/v2` refuse all of repeated keys,
@@ -61,6 +64,20 @@ the values its language works with, except in the last table.
 vjson keeps the text of each number, the others convert it to a `float64`. That helps
 vjson on `canada`, which is nearly all numbers.
 
+### Java
+
+| MB/s | small, 2 KB | github_events, 65 KB | twitter, 632 KB | citm_catalog, 1,727 KB | canada, 2,251 KB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| fastjson2 2.0.66 | 298 | 759 | 527 | 655 | 254 |
+| json-smart 2.6.1 | 250 | 552 | 415 | 386 | 92 |
+| Jackson 2.23.1 | 217 | 591 | 421 | 580 | 62 |
+| Gson 2.15.0 | 166 | 403 | 354 | 445 | 55 |
+| vjson | 124 | 222 | 183 | 249 | 220 |
+| org.json 20261213 | 38 | 41 | 47 | 43 | 36 |
+
+vjson keeps the text of each number here too. The others convert it, fastjson2 and
+org.json to a `BigDecimal` if it has a fraction, Jackson and Gson to a `double`.
+
 ### C, C++ and Rust
 
 | MB/s | small, 2 KB | github_events, 65 KB | twitter, 632 KB | citm_catalog, 1,727 KB | canada, 2,251 KB |
@@ -109,6 +126,12 @@ can read 100,000 nested arrays.
 | encoding/json/v2 (Go) |  |  |  |  |  |  | error |
 | json-iterator/go (Go) | accepts | accepts | accepts |  |  |  | error |
 | encoding/json (Go) | accepts | accepts | accepts |  |  |  | error |
+| fastjson2 (Java) | accepts | accepts |  | accepts | accepts | accepts | error |
+| json-smart (Java) | accepts | accepts | accepts | accepts | accepts | accepts | error |
+| Jackson (Java) | accepts | accepts |  |  |  | accepts | error |
+| Gson (Java) | accepts | accepts | accepts | accepts | accepts | accepts | error |
+| vjson (Java) |  |  |  |  |  | accepts | yes |
+| org.json (Java) |  | accepts | accepts | accepts | accepts | accepts | error |
 | simdjson | accepts |  |  |  |  |  | error |
 | yyjson | accepts |  |  |  |  |  | yes |
 | sonic-rs | accepts |  |  |  |  |  | error |
@@ -124,8 +147,10 @@ can read 100,000 nested arrays.
   `0xff`, `[1,]`, `[NaN]` and `[1e400]`. Each parser ran with its default settings, and
   some can be made stricter.
 - The parsers for Node take strings, so Node has replaced invalid UTF-8 before they see
-  it. vjson also takes bytes, and got them here.
-- `vjson_parse` and vjson in Go leave numbers as text, so `1e400` is no error for them.
+  it. vjson also takes bytes, and got them here. In Java, Gson, org.json and json-smart
+  got strings and the others bytes.
+- `vjson_parse` and vjson in Go and Java leave numbers as text, so `1e400` is no error for
+  them.
 - vjson in Go stops at 10,000 levels, as `encoding/json` does.
 
 ## rattle-json-parser
@@ -153,13 +178,14 @@ hours on this machine, and gave byte for byte the binary that its author measure
 
 ## How it was measured
 
-On an Intel Xeon Platinum 8375C with 8 virtual processors in the cloud, under Linux,
-in December 2026. Nothing else was running. Every parser read every document in a
-process of its own on two processor cores, in five rounds. In each round it parsed for
-at least 0.3 seconds to warm up and then 25 times for 20 milliseconds, or once if one
-document takes longer. The round counts with the median of those. Between rounds a
-result typically varied by 4 percent, and by 42 percent at most. C, C++ and Rust were
-compiled for this processor with `-O3`.
+On an Intel Xeon Platinum 8375C with 8 virtual processors in the cloud, under Linux, in
+December 2026. Nothing else was running. Every parser read every document in a process
+of its own on two processor cores, in five rounds. In each round it parsed for at least
+0.3 seconds to warm up, or 3 seconds in Java, and then 25 times for 20 milliseconds, or
+once if one document takes longer. The round counts with the median of those. Between
+rounds a result typically varied by 4 percent, and by 42 percent at most. C, C++ and
+Rust were compiled for this processor with `-O3`. Java is version 25 with its default
+settings.
 
 The C library was told to keep freed memory, as it does by itself in a program that has
 been running for a while. Without that, yyjson and some others ran at half their speed
@@ -175,7 +201,7 @@ on large documents.
 
 All but the first come from [simdjson's collection](https://github.com/simdjson/simdjson-data).
 
-To repeat it on Linux with Docker, run `sh bench/compare/run.sh`. It takes about 40
+To repeat it on Linux with Docker, run `sh bench/compare/run.sh`. It takes about 50
 minutes. The versions of all parsers are pinned, and [report.py](bench/compare/report.py)
 prints the tables above. rattle-json-parser is only included if `RATTLE_DIR` names a
 directory in which you have built it.

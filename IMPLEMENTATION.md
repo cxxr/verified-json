@@ -18,9 +18,10 @@ translate it in their own way and prove that.
 The native build and Python packaging consume the checked-in assembly
 directly. Go compiles only what is inside its package, so [go/](go/) holds
 copies of the header, entry points and assembly. The TypeScript package holds
-the WebAssembly module as a [base64 string](typescript/src/wasm.ts). `make asm`
-refreshes both, and `make check-go` and `make check-ts` compare them. If you
-edit a program and run only `make test`, you may still be testing the old code.
+the WebAssembly module as a [base64 string](typescript/src/wasm.ts), and
+[java/](java/) a copy of the generated class. `make asm` refreshes them all, and
+`make check-go check-ts check-java` compares them. If you edit a program and run
+only `make test`, you may still be testing the old code.
 
 ## Source map
 
@@ -35,7 +36,7 @@ edit a program and run only `make test`, you may still be testing the old code.
 | How a target spells or executes an instruction | Target `Isa.lean` in the [target guide](#target-guide) | `step`, `ok`, `confined`, `encodable`, printer, [the model tests](#checking-the-instruction-models) |
 | Execution or permission semantics | [Machine.lean](lean/VJson/Machine.lean), [Mem.lean](lean/VJson/Mem.lean) | [Lower.lean](lean/VJson/Lower.lean), [Regression.lean](lean/VJson/Regression.lean), [Satisfiable.lean](lean/VJson/Satisfiable.lean) |
 | C API | [vjson.h](include/vjson.h), [dispatch.c](src/dispatch.c) | `make sync-go`, all bindings |
-| Language binding | [Go](go/vjson.go), [CPython](python/vjson/_vjson.c), [TypeScript](typescript/src/index.ts) | That package's tests |
+| Language binding | [Go](go/vjson.go), [CPython](python/vjson/_vjson.c), [TypeScript](typescript/src/index.ts), [Java](java/src/main/java/me/seancassidy/vjson/Json.java) | That package's tests |
 
 ### Changing a program
 
@@ -47,7 +48,7 @@ edit a program and run only `make test`, you may still be testing the old code.
    proof gap or to the runtime suite for a behavior change. Import new proof
    modules in [VJson.lean](lean/VJson.lean) so the default build checks them.
 3. Run `make asm` to rebuild the proofs, regenerate every output and copy them
-   into `go/` and `typescript/`. Review `git diff -- asm/` and include the
+   into `go/`, `typescript/` and `java/`. Review `git diff -- asm/` and include the
    generated changes with the Lean edits. Run `make check-asm`, then the
    [tests for each target](#building-and-testing).
 
@@ -62,8 +63,8 @@ parser looks at the next 16 bytes at once and moves past those that are ordinary
 too. That stops at a quote, a backslash, a control character or anything that
 is not ASCII, and those go through the tables as always. If fewer than 16 bytes
 are left, it doesn't look, so it never reads past the end. ARMv7 and i686 have
-no vector instructions that every processor supports. There the parser takes
-each byte by itself.
+no vector instructions that every processor supports, and Java has none in its
+standard library. There the parser takes each byte by itself.
 
 Every value and object key gets one entry, in document order.
 
@@ -174,7 +175,8 @@ Each binding makes one pass over the finished tape with an explicit stack on
 the heap, so building a deeply nested value cannot exhaust the call stack. Using
 one can. JavaScript raises an error then. So does Python, except in threads with
 [small stacks](python/README.md), where it can crash. Go ends the program, so the
-Go package refuses more than 10,000 levels, as `encoding/json` does.
+Go package refuses more than 10,000 levels, as `encoding/json` does. In Java,
+`toString`, `equals` and `hashCode` throw a `StackOverflowError`.
 
 - **[Go](go/vjson.go)** returns `nil`, `bool`, `string`, `json.Number`,
   `[]any` and `map[string]any`. It checks for size overflow before each
@@ -191,27 +193,31 @@ Go package refuses more than 10,000 levels, as `encoding/json` does.
   MiB is dropped, because WebAssembly memory cannot shrink. The proven bound on
   the time ends at the tape. V8 can take much longer to [build objects with very
   long names](typescript/README.md#limits).
+- **[Java](java/README.md)** returns `null`, `Boolean`, `String`, `JsonNumber`,
+  `ArrayList` and `LinkedHashMap`. It runs the [generated class](#target-guide)
+  instead of native code. It copies a `byte[]` first, because the proofs for Java
+  assume that the input doesn't change. The tape is two `int[]`, one for each column.
 
-All three use `vjson_parse`, so they never see an object that repeats a key and
-don't check again. Keys are compared as text, without folding case or normalizing
-Unicode. If the next reader of the data does either, as `encoding/json` does when
-it fills a struct, or ends keys at a NUL character, as many C libraries do, check
-what that reader produces.
+All of them use the parser that rejects repeated keys, so they never see an object
+that has one and don't check again. Keys are compared as text, without folding case
+or normalizing Unicode. If the next reader of the data does either, as
+`encoding/json` does when it fills a struct, or ends keys at a NUL character, as
+many C libraries do, check what that reader produces.
 
 ### Numbers
 
 RFC 8259 puts no limit on numbers, and neither does the parser. The packages
 have to choose a type.
 
-| Input | Go | Python | TypeScript |
-| --- | --- | --- | --- |
-| By default | `json.Number`, the exact text | `int` or `float` | `number` |
-| `12345678901234567890` | Exact | Exact | Rounded to a double |
-| `1e400` | The text; converting it fails | Rejected | Rejected |
-| `1e-400` | The text; converting it gives 0 | `0.0` | `0` |
-| `-0` | The text | `0` | `-0` |
-| 5,000 digits | The text | Rejected, past [CPython's limit](https://docs.python.org/3/library/stdtypes.html#int-max-str-digits) | Rejected |
-| To choose yourself | Convert the text | `parse_int`, `parse_float` | `number` option |
+| Input | Go | Python | TypeScript | Java |
+| --- | --- | --- | --- | --- |
+| By default | `json.Number`, the exact text | `int` or `float` | `number` | `JsonNumber`, the exact text |
+| `12345678901234567890` | Exact | Exact | Rounded to a double | Exact |
+| `1e400` | The text; converting it fails | Rejected | Rejected | The text; `doubleValue` fails |
+| `1e-400` | The text; converting it gives 0 | `0.0` | `0` | The text; `doubleValue` gives 0 |
+| `-0` | The text | `0` | `-0` | The text |
+| 5,000 digits | The text | Rejected, past [CPython's limit](https://docs.python.org/3/library/stdtypes.html#int-max-str-digits) | Rejected | The text |
+| To choose yourself | Convert the text | `parse_int`, `parse_float` | `number` option | Second argument |
 
 ## Reading the proofs
 
@@ -270,7 +276,8 @@ Read them from the outside in.
    read, so it cannot tell that the input changes
    ([Disturb.lean](lean/VJson/Disturb.lean)). The check for repeated keys reads
    keys again, so it bounds every read by the end of the key
-   ([ChangingStrict.lean](lean/VJson/Core/ChangingStrict.lean)).
+   ([ChangingStrict.lean](lean/VJson/Core/ChangingStrict.lean)). Java has no such
+   theorems.
 
 `M.Exec ok p s u c` in [Machine.lean](lean/VJson/Machine.lean) says that program
 `p` goes from state `s` to `u` in `c` steps, with permission `ok` checked
@@ -304,7 +311,7 @@ none of them is true only because its assumptions contradict each other.
 A step is one modeled instruction, or a comparison with its branch. Unconditional
 jumps are not counted. A step takes up to three machine instructions, or seven on
 WebAssembly. Only the two WebAssembly steps that check where a buffer ends take
-more.
+more. In Java it is one assignment or one condition.
 
 | Target | `vjson_parse`, at most | Allowing duplicates | String decoder |
 | --- | --- | --- | --- |
@@ -313,6 +320,7 @@ more.
 | AArch64 | 2 S(n) + 2 | 140n + 166 | 198n + 8 |
 | ARMv7 | 2 T(n) + 10 | 96n + 130 | 198n + 16 |
 | i686 | 5 T(n) + 19 | 240n + 319 | 495n + 34 |
+| Java | T(n) | 48n + 60 | 99n + 3 |
 
 S(n) is `strictSteps true` in Lean: `(62 (log₂ n + 2) + 89) n + 84`, with the
 logarithm rounded down. T(n), without vectors, is `strictSteps false`:
@@ -354,6 +362,7 @@ with `siglongjmp`, but not with a C++ exception.
 | [x86-64](lean/VJson/X86/Code.lean) | `x86_64` | `VJson.X86` |
 | [i686](lean/VJson/X86_32/Code.lean) | `i686` | `VJson.X86_32` |
 | [WebAssembly](lean/VJson/Wasm/Code.lean) | exports `parse_strict`, `parse` and `unescape` | `VJson.Wasm` |
+| [Java](lean/VJson/Java/Code.lean) | methods `parse`, `parseAllowDuplicates` and `unescape` | `VJson.Java` |
 
 - **AArch64.** Writes only x0–x13 and v16–v26, all caller-saved, and never uses
   the stack. NEON is part of every AArch64 processor. The 16-byte loads need not
@@ -381,15 +390,26 @@ with `siglongjmp`, but not with a C++ exception.
   disjoint buffers, honor the input limit and leave the tables intact.
   [Call.reserved](lean/VJson/Wasm/Proof.lean) excludes even the other exports'
   tables from writes and input changes.
+- **Java.** One [class](asm/Parser.java) with a method for each routine, made of
+  `int` variables, array accesses, `if` and `while`. Java checks every index and
+  throws an exception if it is wrong. The proofs say that this never happens, for
+  input of up to 2,147,483,646 bytes, and that the answer is the same as on the
+  other targets. Comparisons are unsigned in the portable program and signed in
+  Java, so each side has `Integer.MIN_VALUE` added first. Every method is small
+  enough for HotSpot to compile, which leaves alone those of more than 8,000 bytes
+  of bytecode. The class is not public, and
+  [Json.java](java/src/main/java/me/seancassidy/vjson/Json.java) is the only caller.
+  The proofs assume that no other thread changes the arrays, that `start` and `stop`
+  are two arrays of the same length, and that `dst` is not `src`.
 
 ## Trust boundary
 
 | Layer | What a reviewer must check |
 | --- | --- |
 | Specification | [Spec.lean](lean/VJson/Spec.lean), [Keys.lean](lean/VJson/Keys.lean) and [Contract.lean](lean/VJson/Contract.lean) say what you want from a JSON parser, and `WellFormed` in [Tape.lean](lean/VJson/Tape.lean) what you want from its tape. `parseSteps`, `strictSteps` and `changingSteps` are the [bounds](#steps) on time, and `IsUtf8` in [Utf8.lean](lean/VJson/Utf8.lean) is what `Document.utf8` speaks of. [Plain.lean](lean/VJson/Plain.lean) is a second opinion on structure and repeated keys. It shares the rules for characters, numbers and white space with Spec.lean. |
-| Machine model | `Exec` and `disturbed` in [Machine.lean](lean/VJson/Machine.lean), memory and permissions in [Mem.lean](lean/VJson/Mem.lean), vector registers in [Vec.lean](lean/VJson/Vec.lean), `step`, `test` and `ok` in each `Isa.lean`, `confined` in each native one, and `onMem` in each `Changing.lean` match the hardware or the WebAssembly standard. [Tests](#checking-the-instruction-models) support this for `step`, `test` and the printers. |
-| Translation | [Emit.lean](lean/Emit.lean), [Print.lean](lean/VJson/Print.lean), the printer in each `Isa.lean`, `funcs` and the encoder for WebAssembly, the assembler and the linker preserve instruction meaning, labels and tables. |
-| Environment | `Call` and `Saved` in each `Proof.lean` describe the platform's calling convention, and the caller provides the mapped buffers, stack and return address that `Call` asks for. In a browser or Node, the WebAssembly engine is trusted too. |
+| Machine model | `Exec` and `disturbed` in [Machine.lean](lean/VJson/Machine.lean), memory and permissions in [Mem.lean](lean/VJson/Mem.lean), vector registers in [Vec.lean](lean/VJson/Vec.lean), `step`, `test` and `ok` in each `Isa.lean`, `confined` in each native one, and `onMem` in each `Changing.lean` match the hardware, the WebAssembly standard or the Java Language Specification. [Tests](#checking-the-instruction-models) support this for `step`, `test` and the printers. |
+| Translation | [Emit.lean](lean/Emit.lean), [Print.lean](lean/VJson/Print.lean), the printer in each `Isa.lean`, `funcs` and the encoder for WebAssembly, the assembler, the linker and `javac` preserve instruction meaning, labels and tables. |
+| Environment | `Call` and `Saved` in each `Proof.lean` describe the platform's calling convention, and the caller provides the mapped buffers, stack and return address that `Call` asks for. In a browser or Node, the WebAssembly engine is trusted too, and in Java the virtual machine. |
 | Bindings | [dispatch.c](src/dispatch.c) and the code that turns a tape into objects. A bug there can still corrupt memory in C or return wrong values. It only ever sees accepted documents, whose tapes satisfy `WellFormed`. |
 
 Every definition and theorem uses only `propext`, `Classical.choice` and
@@ -401,26 +421,30 @@ the same kernel.
 Compiled code writes the files in `asm/`, and a definition can be compiled as
 something other than what the kernel checked. So `make check-asm` also runs
 [Shipped.lean](lean/Shipped.lean), in which the kernel itself computes every byte of
-the assembly and of `vjson.wasm` from the programs in the theorems. That takes the
-Lean compiler out of what you have to trust. For the model tests, which run compiled
-definitions, Axioms.lean refuses the known ways to replace one.
+the assembly, `vjson.wasm` and `Parser.java` from the programs in the theorems. That
+takes the Lean compiler out of what you have to trust. For the model tests, which
+run compiled definitions, Axioms.lean refuses the known ways to replace one.
 
 These definitions were reviewed in December 2026 by five AI agents, and the
-vector instructions by a sixth. Each was told to find where the definitions are
-wrong or the theorems say less than this guide does. That is not a substitute for
-a reviewer who knows Lean and did not write any of it.
+vector instructions by a sixth and those for Java by a seventh. Each was told to
+find where the definitions are wrong or the theorems say less than this guide
+does. That is not a substitute for a reviewer who knows Lean and did not write
+any of it.
 
 ### Checking the instruction models
 
-`make model-vectors` uses the models to predict what instructions do.
-`make test-model` runs the real ones and compares every byte of memory and every
+`make model-vectors` uses the models to predict what instructions do. `make
+test-model` runs the real ones and compares every byte of memory and every
 register the shipped programs use. AArch64 and x86-64 run on a processor, ARMv7
-and i686 under QEMU unless the machine is one, and WebAssembly in Node. For each
-target there are about 21,000 to 29,000 random machine states. They
-cover every instruction and comparison in the shipped programs, about 250
-random variants, and 150 random programs with branches and loops. Case identity
-comes from instruction constructors and operands. Generation fails if distinct
-shipped cases print identically. Wasm also checks for binary encoding collisions.
+and i686 under QEMU unless the machine is one, WebAssembly in Node, and Java in
+a JVM that interprets, then compiles with C1, then with C2. For each target
+there are about 21,000 to 29,000 random machine states. They cover every
+instruction and comparison in the shipped programs, about 250 random variants,
+and 150 random programs with branches and loops. Case identity comes from
+instruction constructors and operands. Generation fails if distinct shipped
+cases print identically. Wasm also checks for binary encoding collisions. For
+Java, about 600 of the states have a wrong index. The model has to predict the
+exception.
 
 The predictions come from an interpreter that [Eval.lean](lean/VJson/Eval.lean)
 proves equivalent to `Exec`, so the tests exercise the semantics the theorems
@@ -451,11 +475,11 @@ build uses `elan` and the [repository's pinned Lean version](lean/lean-toolchain
 | `make shared` | Build `libvjson.dylib` on macOS, `libvjson.so` on Linux or `vjson.dll` on Windows in the same directory. |
 | `make proofs` | Run `lake build` under `lean/`, including the regressions. |
 | `make check-asm` | Build the proofs, emit to a separate directory and compare. Then have the kernel compute the same files, and replay the proofs with `leanchecker`. |
-| `make asm` | Regenerate the checked-in code after editing Lean, then run `make sync-go sync-ts`. |
-| `make sync-go`, `make sync-ts` | Refresh the copies in `go/` and `typescript/`. |
-| `make check-go`, `make check-ts` | Fail if those copies differ from the originals. |
+| `make asm` | Regenerate the checked-in code after editing Lean, then run `make sync-go sync-ts sync-java`. |
+| `make sync-go`, `make sync-ts`, `make sync-java` | Refresh the copies in `go/`, `typescript/` and `java/`. |
+| `make check-go`, `make check-ts`, `make check-java` | Fail if those copies differ from the originals. |
 | `make model-vectors` | Predict instruction results with the Lean models. Needs Lean. |
-| `make test-model`, `make test-model-wasm` | Compare those predictions with the processor, or with Node's WebAssembly engine. |
+| `make test-model`, `make test-model-wasm`, `make test-model-java` | Compare those predictions with the processor, with Node's WebAssembly engine, or with the JVM. |
 | `make check-wat` | Assemble `vjson.wat` with `wat2wasm` and compare it with `vjson.wasm`. |
 | `make test` | Run native differential tests, guard pages, register checks and assembly checks. |
 | `make test-asan` | Run a shorter pass with the C code under AddressSanitizer and UBSan. |
@@ -464,7 +488,8 @@ build uses `elan` and the [repository's pinned Lean version](lean/lean-toolchain
 | `make go-test` | Run `make check-go`, then the Go tests with cgo for the selected architecture. |
 | `make py-test` | Build the CPython extension in place and run the tests. Set `PYTHON` to choose an interpreter. |
 | `make ts-test` | Run `make check-ts`, then the TypeScript tests. Needs Node 22.18 or later and nothing from npm. |
-| `make fuzz-packages` | Fuzz the Go, Python and TypeScript packages for `FUZZ_SECONDS`, 60 unless you set it. See [below](#fuzzing-the-packages). |
+| `make java-test` | Run `make check-java`, then build and test the Java package. Needs Java 11 or later, and Maven, which downloads JUnit and Jackson for the tests. |
+| `make fuzz-packages` | Fuzz the packages for `FUZZ_SECONDS`, 60 unless you set it. See [below](#fuzzing-the-packages). |
 | `make bench` | Measure native throughput. |
 
 `make check-asm` needs about 7 GB of memory, and more if there are many cores.
@@ -487,8 +512,8 @@ make go-test ARCH=i686
 [The CI workflow](.github/workflows/ci.yml) checks the proofs and generated
 code, tests Linux, macOS and Windows on both 64-bit architectures, runs the
 32-bit targets under QEMU, checks the instruction models everywhere but on
-Windows and Intel Macs, and tests the TypeScript package on Linux and Windows. It
-uses GitHub-hosted runners and no secrets.
+Windows and Intel Macs, and tests the TypeScript package on Linux and Windows
+and the Java package on all three. It uses GitHub-hosted runners and no secrets.
 
 ### Windows
 
@@ -544,6 +569,9 @@ Windows.
   [TypeScript tests](typescript/test/vjson.test.ts) compare with `JSON.parse`, and
   cover prototype pollution, callbacks that parse again, objects that lie about
   their length, big-endian hosts, and memory that a value or a name could take.
+  [Java tests](java/src/test/java/me/seancassidy/vjson/JsonTest.java) compare with
+  Jackson on 40,000 random documents, and cover number conversions, callbacks that
+  parse again, and deep nesting.
 
 ### Fuzzing
 
@@ -607,7 +635,7 @@ can also run alone.
 | `make fuzz-go` | [Go](go/fuzz_test.go) with `encoding/json`, using Go's own fuzzer on raw bytes and on decisions about a document's structure |
 | `make fuzz-py` | [Python](python/tests/fuzz.py) with `json`, for every type of input |
 | `make fuzz-ts` | [TypeScript](typescript/test/fuzz.ts) with `JSON.parse`, for strings, bytes and shared memory |
-| `make fuzz-compare` | [The three packages](python/tests/compare.py) with each other, on values, exact numbers, error messages and offsets |
+| `make fuzz-compare` | [The four packages](python/tests/compare.py) with each other, on values, exact numbers, error messages and offsets |
 
 Half of the documents are damaged. The rest hold repeated keys in different
 spellings, names such as `__proto__`, numbers at the edge of what a double can
@@ -680,6 +708,8 @@ letters took up to 45 times as long.
 In December 2026 about 160,000 kinds of small documents were searched for ones that
 cost far more memory or time than their size suggests. The most a call needed for
 each byte of input was 8 bytes in C, 81 in Go, 78 in Python and about 120 in
-TypeScript on Node. Go needs the same for `encoding/json`. No time grew faster than
-`n log n`. But none of those documents had names of more than 16,383 characters, for
-which V8 needs time that grows [with the square of the size](typescript/README.md#limits).
+TypeScript on Node. Go needs the same for `encoding/json`. Java came later, and was
+only tried on a few extreme shapes. They took up to about 90 bytes. No time grew
+faster than `n log n`. But none of those documents had names of more than 16,383
+characters, for which V8 needs time that grows [with the square of the
+size](typescript/README.md#limits).
