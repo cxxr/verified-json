@@ -75,7 +75,7 @@ package main
 import (
     "fmt"
 
-    vjson "github.com/plaid/verified-json/go"
+    vjson "github.com/cxxr/verified-json/go"
 )
 
 func main() {
@@ -90,6 +90,8 @@ func main() {
 ```sh
 (cd go && go run ../seal.go)
 ```
+
+In a module of your own, run `go get github.com/cxxr/verified-json/go` first.
 
 </details>
 

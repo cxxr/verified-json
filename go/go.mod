@@ -1,3 +1,3 @@
-module github.com/plaid/verified-json/go
+module github.com/cxxr/verified-json/go
 
 go 1.22

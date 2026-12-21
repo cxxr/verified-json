@@ -13,9 +13,9 @@ import (
 	"time"
 
 	"github.com/bytedance/sonic"
+	vjson "github.com/cxxr/verified-json/go"
 	goccy "github.com/goccy/go-json"
 	jsoniter "github.com/json-iterator/go"
-	vjson "github.com/plaid/verified-json/go"
 )
 
 var kept any
