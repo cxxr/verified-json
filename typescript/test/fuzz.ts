@@ -293,7 +293,9 @@ function check(data: Uint8Array): void {
       const repaired = broken.toWellFormed();
       let first = 0;
       while (broken[first] === repaired[first]) first++;
-      sameResult(attempt(broken), { message: "Unpaired surrogate", at: first }, "with an unpaired surrogate");
+      const all = inUnits(got);
+      const earlier = "message" in all && all.message === "Invalid JSON" && all.at < first;
+      sameResult(attempt(broken), earlier ? all : { message: "Unpaired surrogate", at: first }, "with an unpaired surrogate");
     }
   }
 

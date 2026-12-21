@@ -95,6 +95,9 @@ class JsonTest {
     assertEquals(1, failure("\"\ud800\ud800\udc00\"").offset());
     assertEquals(1, failure("\"\udc00\udc00\"").offset());
     assertEquals("unpaired surrogate at index 0", failure("\ud800").getMessage());
+    assertEquals("invalid JSON at index 3", failure("[1,] \ud800").getMessage());
+    assertEquals("invalid JSON at index 3", failure("\"\" 😀\udc00").getMessage());
+    assertEquals("unpaired surrogate at index 13", failure("{\"a\":1,\"a\":2}\ud800").getMessage());
   }
 
   @Test
@@ -128,10 +131,14 @@ class JsonTest {
     assertEquals(Json.parse("7").hashCode(), n[6].hashCode());
     assertFalse(Json.parse("7.0").equals(n[6]));
     assertEquals(Long.MIN_VALUE, ((JsonNumber) Json.parse("-9223372036854775808")).longValue());
-    for (String large : new String[] {"9223372036854775808", "1e1000000000", "1e99999999999", "9".repeat(1_000_000), "0.5", "1." + "0".repeat(999)}) {
+    for (String large : new String[] {"9223372036854775808", "1e1000000000", "1e99999999999", "9".repeat(1_000_000), "0.5", "1e-99999999999", "1." + "0".repeat(999)}) {
       assertThrows(ArithmeticException.class, ((JsonNumber) Json.parse(large))::longValue);
     }
     assertEquals(1, ((JsonNumber) Json.parse("1." + "0".repeat(998))).longValue());
+    for (String zero : new String[] {"0", "-0", "0.0", "0e99999999999", "-0.00E-99999999999"}) {
+      assertEquals(0, ((JsonNumber) Json.parse(zero)).longValue());
+    }
+    assertEquals(1, ((JsonNumber) Json.parse("0.01e2")).longValue());
     JsonNumber[] small = ((List<?>) Json.parse("[127, -128, 128, 32767, -32768, 32768]")).toArray(new JsonNumber[0]);
     assertEquals(127, small[0].byteValue());
     assertEquals(-128, small[1].byteValue());
@@ -234,6 +241,18 @@ class JsonTest {
     return value;
   }
 
+  /** With an unpaired surrogate put at an index, the error is there or at a mistake that comes before. */
+  private static void findsTheFirstMistake(String text, int at) {
+    if (at < text.length() && Character.isLowSurrogate(text.charAt(at))) return;
+    String want = "unpaired surrogate at index " + at;
+    try {
+      Json.parse(text);
+    } catch (JsonException e) {
+      if (e.getMessage().startsWith("invalid") && e.offset() < at) want = e.getMessage();
+    }
+    assertEquals(want, failure(text.substring(0, at) + '\ud800' + text.substring(at)).getMessage());
+  }
+
   @Test
   void matchesJacksonOnRandomDocumentsAndDamagedOnes() {
     JsonMapper jackson = JsonMapper.builder(new JsonFactoryBuilder()
@@ -270,6 +289,7 @@ class JsonTest {
         boolean surrogate = e.getMessage().startsWith("invalid") && text.matches("(?s).*\\\\u[dD][89a-fA-F].*");
         if (valid && !surrogate) fail(text + " is " + e.getMessage());
       }
+      findsTheFirstMistake(text, random.nextInt(text.length() + 1));
     }
     assertTrue(accepted > 15_000 && rejected > 10_000, accepted + " accepted, " + rejected + " rejected");
   }

@@ -20,6 +20,9 @@ public final class Json {
   /** The proofs hold for inputs up to this length. */
   private static final int MAX_INPUT = Integer.MAX_VALUE - 1;
 
+  /** Stands for a surrogate without a partner, which has no UTF-8 form. */
+  private static final byte UNPAIRED = (byte) 0xFF;
+
   private Json() {}
 
   /**
@@ -47,8 +50,11 @@ public final class Json {
    */
   public static Object parse(String text, Function<? super String, ?> number) {
     int unpaired = unpairedSurrogate(text);
-    if (unpaired >= 0) throw new JsonException("unpaired surrogate", " at index ", unpaired);
-    return parse(text.getBytes(StandardCharsets.UTF_8), true, number);
+    if (unpaired < 0) return parse(text.getBytes(StandardCharsets.UTF_8), true, number);
+    // No document has a byte 0xFF, so the parser stops there, or at a mistake before it.
+    byte[] src = text.substring(0, unpaired + 1).getBytes(StandardCharsets.UTF_8);
+    src[src.length - 1] = UNPAIRED;
+    return parse(src, true, number);
   }
 
   /**
@@ -75,7 +81,7 @@ public final class Json {
     return parse(utf8.clone(), false, number);
   }
 
-  /** The index of the first surrogate without a partner, which has no UTF-8 form, or -1. */
+  /** The index of the first surrogate without a partner, or -1. */
   private static int unpairedSurrogate(String text) {
     for (int i = 0; i < text.length(); i++) {
       char c = text.charAt(i);
@@ -104,6 +110,7 @@ public final class Json {
       int offset = -(count + 1);
       String message = "invalid JSON";
       if (offset == src.length) message = "unexpected end of JSON";
+      else if (fromString && src[offset] == UNPAIRED) message = "unpaired surrogate";
       else if (src[offset] == '"' && Parser.parseAllowDuplicates(start, stop, src) > 0) message = "duplicate object key";
       if (fromString) throw new JsonException(message, " at index ", new String(src, 0, offset, StandardCharsets.UTF_8).length());
       throw new JsonException(message, " at byte ", offset);

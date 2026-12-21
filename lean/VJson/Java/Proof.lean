@@ -189,7 +189,8 @@ theorem Rel.byte (h : Rel true s t) {i : Nat} (hi : i < 8 * t.entries) : t.tape 
     rw [show 8 * (i / 8) + 4 + (i % 8 - 4) = i by omega, ← e2, byte_rd32 _ _ (by omega), show 8 * (i / 8) + 4 + (i % 8 - 4) = i by omega] at this; exact this
 
 /-- What a caller has to provide. `length` is the third argument of the parser and of the decoder, and the arrays are
-    as long as Java lets them be. Nothing is said about the variables that are not arguments. -/
+    as long as Java lets them be. `State` has them apart, so they have to be different arrays, and gives `start` and `stop`
+    one length. Nothing is said about the variables that are not arguments. -/
 structure Call (src tab : List Byte) (t : State) : Prop where
   input : t.src = src
   table : t.tab = tab

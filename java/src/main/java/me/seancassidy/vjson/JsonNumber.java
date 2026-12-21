@@ -67,10 +67,12 @@ public final class JsonNumber extends Number {
   public long longValue() {
     if (text.length() > MAX_LENGTH) throw new ArithmeticException("too long to convert");
     boolean digits = text.indexOf('.') < 0 && text.indexOf('e') < 0 && text.indexOf('E') < 0;
+    // BigDecimal refuses large exponents, even of a zero.
+    if (!digits && text.matches("-?0(\\.0+)?([eE].*)?")) return 0;
     try {
       return digits ? Long.parseLong(text) : new BigDecimal(text).longValueExact();
     } catch (NumberFormatException e) {
-      throw new ArithmeticException("too large for a long");
+      throw new ArithmeticException("not a whole number that fits in a long");
     }
   }
 
@@ -105,7 +107,8 @@ public final class JsonNumber extends Number {
    * can take longer. Look at the length and the exponent first if you don't trust the document.
    *
    * @return the same number
-   * @throws NumberFormatException if the exponent does not fit in an {@code int}
+   * @throws NumberFormatException if the exponent is too large for a {@link BigDecimal}, which happens at about two
+   *     billion
    */
   public BigDecimal toBigDecimal() {
     return new BigDecimal(text);

@@ -391,7 +391,7 @@ with `siglongjmp`, but not with a C++ exception.
   [Call.reserved](lean/VJson/Wasm/Proof.lean) excludes even the other exports'
   tables from writes and input changes.
 - **Java.** One [class](asm/Parser.java) with a method for each routine, made of
-  `int` variables, array accesses and labeled loops. Java checks every index and
+  `int` variables, array accesses, `if` and `while`. Java checks every index and
   throws an exception if it is wrong. The proofs say that this never happens, for
   input of up to 2,147,483,646 bytes, and that the answer is the same as on the
   other targets. Comparisons are unsigned in the portable program and signed in
@@ -399,7 +399,8 @@ with `siglongjmp`, but not with a C++ exception.
   enough for HotSpot to compile, which leaves alone those of more than 8,000 bytes
   of bytecode. The class is not public, and
   [Json.java](java/src/main/java/me/seancassidy/vjson/Json.java) is the only caller.
-  The proofs assume that no other thread changes the arrays.
+  The proofs assume that no other thread changes the arrays, that `start` and `stop`
+  are two arrays of the same length, and that `dst` is not `src`.
 
 ## Trust boundary
 
@@ -425,10 +426,10 @@ takes the Lean compiler out of what you have to trust. For the model tests, whic
 run compiled definitions, Axioms.lean refuses the known ways to replace one.
 
 These definitions were reviewed in December 2026 by five AI agents, and the
-vector instructions by a sixth. Each was told to find where the definitions are
-wrong or the theorems say less than this guide does. That is not a substitute for
-a reviewer who knows Lean and did not write any of it. The definitions for Java came
-later, and nobody but their author has reviewed them.
+vector instructions by a sixth and those for Java by a seventh. Each was told to
+find where the definitions are wrong or the theorems say less than this guide
+does. That is not a substitute for a reviewer who knows Lean and did not write
+any of it.
 
 ### Checking the instruction models
 

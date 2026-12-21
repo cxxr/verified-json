@@ -115,18 +115,18 @@ function run(input: string | Uint8Array, maxInputBytes: number): Parsed {
   // One UTF-16 unit needs at most three UTF-8 bytes. Bound the reservation too.
   const length = typeof input === "string" ? input.length : (lengthOf.call(input) as number);
   if (length > maxInputBytes) throw new RangeError("vjson: input is too large");
-  if (typeof input === "string") {
-    // The encoder would silently replace these with U+FFFD.
-    if (!input.isWellFormed()) throw new VJsonError("Unpaired surrogate", input.search(/\p{Surrogate}/u));
-  }
+  // The encoder would silently replace an unpaired surrogate with U+FFFD. No document has a byte 0xff, so with that
+  // in its place the parser stops there, or at a mistake before it.
+  const end = typeof input === "string" && !input.isWellFormed() ? input.search(/\p{Surrogate}/u) : length;
   const { memory, parse, parse_strict } = load();
   const room = typeof input === "string" ? Math.min(3 * length, maxInputBytes) : length;
   let heap = reserve(memory, HEAP + room);
   let n = room;
   if (typeof input === "string") {
-    const { read, written } = encoder.encodeInto(input, heap.subarray(HEAP, HEAP + room));
-    if (read !== length) throw new RangeError("vjson: input is too large");
+    const { read, written } = encoder.encodeInto(input.slice(0, end), heap.subarray(HEAP, HEAP + room));
+    if (read !== end || (end < length && written === room)) throw new RangeError("vjson: input is too large");
     n = written;
+    if (end < length) heap[HEAP + n++] = 0xff;
   } else heap.set(input, HEAP);
 
   // Most documents need far fewer entries than bytes.
@@ -147,6 +147,7 @@ function run(input: string | Uint8Array, maxInputBytes: number): Parsed {
     const offset = -(count + 1);
     let message = "Invalid JSON";
     if (offset === n) message = "Unexpected end of JSON";
+    else if (end < length && offset === n - 1) message = "Unpaired surrogate";
     else if (bytes[offset] === 0x22 && parse(at, HEAP, n, capacity) > 0) message = "Duplicate object key";
     throw new VJsonError(message, position(input, bytes, offset));
   }

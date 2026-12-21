@@ -54,7 +54,8 @@ What it throws reaches you as it is.
 - **Size:** a `byte[]` is copied first, since the parser and the code that builds the
   objects have to see the same bytes. A call can need about 90 bytes of memory for each
   byte of input, for example for many tiny objects. Limit the size of input that you
-  don't trust.
+  don't trust. Java 11 and 17 can throw a `NegativeArraySizeException` when they convert
+  a `String` of more than 715 million characters to UTF-8, so pass bytes there.
 - **Depth:** parsing has no limit. `toString`, `equals` and `hashCode` of a value nested
   thousands of levels deep end in a `StackOverflowError`.
 - **Threads:** all methods can be called from several threads at once.

@@ -3,7 +3,12 @@ package me.seancassidy.vjson;
 
 import java.nio.charset.StandardCharsets;
 
-/** The parser and the string decoder. Lean proves what these methods return, and that they never use a wrong index. */
+/**
+ * The parser and the string decoder. Lean proves what these methods return, and that they never use a wrong index.
+ *
+ * <p>It assumes that all arrays of a call are different ones, that start and stop have the same length, and that nobody
+ * else changes them.
+ */
 final class Parser {
   private static final int MIN = Integer.MIN_VALUE;
   private static final byte[] PARSE = (""

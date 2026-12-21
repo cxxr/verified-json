@@ -50,6 +50,9 @@ test("rejects malformed Unicode", () => {
   }
   assert.equal(failure('["ok","😀\ud800"]').offset, 9);
   assert.equal(failure('"\udc00"').offset, 1);
+  assert.equal(failure("[1,] \ud800").message, "Invalid JSON at 3");
+  assert.equal(failure('{"a":1,"a":2}\ud800').message, "Unpaired surrogate at 13");
+  assert.throws(() => parse("é\ud800", { maxInputBytes: 2 }), RangeError);
 });
 
 test("rejects duplicate keys", () => {
