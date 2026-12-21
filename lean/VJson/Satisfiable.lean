@@ -211,6 +211,26 @@ theorem arm32_limit {L : Layout 32} {src : List Byte} {t : Arm32.State} (c : Arm
 
 Something else overwrites the whole input before every single instruction. -/
 
+/-- A call of a Java method with these arrays, and any values in the other variables. -/
+def javaCall (src tab : List Byte) (entries room : Nat) (x0 : Java.Local → BitVec 32) : Java.State :=
+  { l := fun x => if x = 1 then .ofNat 32 src.length else if x = 3 then .ofNat 32 entries else x0 x, src := src, tab := tab,
+    starts := fun _ => 7, stops := fun _ => 8, entries := entries, dst := fun _ => 0xAB, room := room }
+theorem java_call {src tab : List Byte} (hn : src.length ≤ maxInput) {entries room : Nat} (he : entries < 2 ^ 31) (hr : room < 2 ^ 31) (x0 : Java.Local → BitVec 32) :
+    Java.Call src tab (javaCall src tab entries room x0) := ⟨rfl, rfl, rfl, by unfold maxInput at hn; omega, he, hr⟩
+
+theorem java_strict (src : List Byte) (hn : src.length ≤ maxInput) (cap : Nat) (hc : cap < 2 ^ 31) (x0 : Java.Local → BitVec 32) :
+    Java.isa.Runs Java.ok Java.strict (javaCall src strictTable cap 0 x0) (strictSteps false src.length)
+      (fun u => StrictOK src cap u.tape 0 (u.l 2) ∧ (src.length ≤ cap → Decides src (u.l 2))) :=
+  (Java.strict_correct (java_call hn hc (by decide) x0) hn rfl rfl).mono (Nat.le_refl _) fun _ h => ⟨h, fun hc => decides hc h⟩
+theorem java_parse (src : List Byte) (hn : src.length ≤ maxInput) (cap : Nat) (hc : cap < 2 ^ 31) (x0 : Java.Local → BitVec 32) :
+    Java.isa.Runs Java.ok Java.parse (javaCall src parseTable cap 0 x0) (parseSteps false src.length)
+      (fun u => ParseOK src cap (javaCall src parseTable cap 0 x0).tape u.tape 0 (u.l 2)) :=
+  Java.parse_correct (java_call hn hc (by decide) x0) hn rfl rfl
+theorem java_unescape (src : List Byte) (hn : src.length ≤ maxInput) (x0 : Java.Local → BitVec 32) :
+    Java.isa.Runs Java.ok Java.unescape (javaCall src unescapeTable 0 src.length x0) (99 * src.length + 3)
+      (fun u => UnescapeOK src (javaCall src unescapeTable 0 src.length x0).text u.text 0 (u.l 2)) :=
+  Java.unescape_correct (java_call hn (by decide) (by unfold maxInput at hn; omega) x0) hn rfl
+
 namespace Changing
 
 noncomputable def scribble {w : Nat} (L : Layout w) (b : Nat → Byte) : Nat → Mem w → Mem w := open Classical in fun k m a => if L.Shared a then b k else m a

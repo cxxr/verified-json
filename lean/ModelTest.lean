@@ -5,12 +5,13 @@ import VJson.Arm32.Code
 import VJson.X86.Code
 import VJson.X86_32.Code
 import VJson.Wasm.Code
+import VJson.Java.Code
 
 /-!
   Test vectors for the instruction models. For each target this writes the
   instructions as assembly and, for many random machine states, what the model
-  says each one does. `tests/model.c` and `tests/model.mjs` run the real
-  instructions and compare every register that a shipped program uses and every
+  says each one does. `tests/model.c`, `tests/model.mjs` and `tests/Model.java`
+  run the real instructions and compare every register that a shipped program uses and every
   byte of memory.
 
   Covered: every distinct instruction and condition in the shipped programs,
@@ -189,6 +190,8 @@ deriving instance BEq, Hashable for X86_32.Instr
 deriving instance BEq, Hashable for X86_32.Cond
 deriving instance BEq, Hashable for Wasm.Instr
 deriving instance BEq, Hashable for Wasm.Cond
+deriving instance BEq, Hashable for Java.Instr
+deriving instance BEq, Hashable for Java.Cond
 
 def dedupe {α : Type} [BEq α] [Hashable α] (xs : List α) : Array α := Id.run do
   let mut seen : Std.HashSet α := {}
@@ -660,6 +663,119 @@ def write (dir : String) : IO Unit := do
   IO.println s!"wasm: {cases.size} cases, {vectors.size} vectors"
 end WasmT
 
+namespace JavaT
+open Java
+/-- The window holds the arrays: 64 bytes each for `src`, `table` and `dst`, then 8 `int` each for `start` and `stop`. -/
+def reg : Gen Local := do pure (Fin.ofNat 17 (← below 17))
+def imm : Gen Nat := do pick #[0, 1, 31, 32, 63, 64, 127, 128, 255, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, ← below (2 ^ 32), ← below 8192]
+def instr : Gen Instr := do
+  let d ← reg; let a ← reg
+  match ← below 19 with
+  | 0 | 1 => pure (.const d (← imm))
+  | 2 => pure (.copy d a)
+  | 3 => pure (.addi d (← imm))
+  | 4 => pure (.subi d (← imm))
+  | 5 | 6 => pure (.add d a)
+  | 7 | 8 => pure (.sub d a)
+  | 9 => pure (.shl d (← below 64))
+  | 10 => pure (.ushr d (← below 64))
+  | 11 => pure (.andi d (← imm))
+  | 12 => pure (.src d a)
+  | 13 => pure (.tab d a)
+  | 14 => pure (.start d a)
+  | 15 => pure (.stop d a)
+  | 16 => pure (.setStart d a)
+  | 17 => pure (.setStop d a)
+  | _ => pure (.setDst d (← below 4) a)
+def cond : Gen Cond := do
+  let n ← reg
+  match ← below 3 with
+  | 0 => pure (.lt n (← reg))
+  | 1 => pure (.lti n (← imm))
+  | _ => pure (.eqi n (← imm))
+/-- The variable that an instruction uses as an index, what is added to it, and the length of that array. -/
+def index : Instr → Option (Local × Nat × Nat)
+  | .src _ i | .tab _ i => some (i, 0, 64)
+  | .start _ k | .stop _ k | .setStart k _ | .setStop k _ => some (k, 0, 8)
+  | .setDst j off _ => some (j, off, 64)
+  | _ => none
+def aim (i : Instr) (r : Array UInt64) : Gen (Array UInt64) := do
+  match index i with
+  | some (n, off, length) => pure (r.set! n.val (← below (length - off)).toUInt64)
+  | none => pure r
+instance (i : BitVec 32) (n : Nat) : Decidable (Inside i n) := inferInstanceAs (Decidable (_ ∧ _))
+instance (i : Instr) (s : State) : Decidable (ok i s) := by cases i <;> (simp only [ok]; infer_instance)
+def int (m : Array UInt8) (at_ : Nat) : BitVec 32 :=
+  let b (k : Nat) := (m.getD (at_ + k) 0).toBitVec
+  b 3 ++ b 2 ++ b 1 ++ b 0
+def target : Target Instr Cond State where
+  name := "java"
+  step := step
+  test := test
+  allowed i s := decide (ok i s)
+  base := 0
+  make r m := { l := fun i => low32 r i.val, src := (m.extract 0 64).toList.map (·.toBitVec), tab := (m.extract 64 128).toList.map (·.toBitVec),
+                dst := fun i => (m.getD (128 + i) 0).toBitVec, room := 64, starts := fun k => int m (192 + 4 * k), stops := fun k => int m (224 + 4 * k), entries := 8 }
+  regs s := (Array.range slots).map fun i => if i < 17 then wide (s.l (Fin.ofNat 17 i)) else 0
+  read s a :=
+    let byte (v : BitVec 32) : UInt8 := ⟨v.extractLsb' (8 * (a % 4)) 8⟩
+    if a < 64 then ⟨s.src.getD a 0⟩ else if a < 128 then ⟨s.tab.getD (a - 64) 0⟩ else if a < 192 then ⟨s.dst (a - 128)⟩
+    else if a < 224 then byte (s.starts ((a - 192) / 4)) else byte (s.stops ((a - 224) / 4))
+  used := programInstrs parse ++ programInstrs strict ++ programInstrs unescape
+  usedConds := programConds parse ++ programConds strict ++ programConds unescape
+  instr := instr
+  cond := cond
+  aim := aim
+  sides
+    | .lt n m, r => (n.val, at' r m.val)
+    | .lti n imm, _ | .eqi n imm, _ => (n.val, imm.toUInt64)
+  loop n b := .seq (.block [.const 16 0]) (.while (.lti 16 n) (.seq b (.block [.addi 16 1])))
+  plain i := (index i).isNone && match i with
+    | .const d _ | .copy d _ | .addi d _ | .subi d _ | .add d _ | .sub d _ | .shl d _ | .ushr d _ | .andi d _ => d != 16
+    | _ => false
+/-- Every array access with a right and with several wrong indices. Java has to throw exactly where `ok` says no. -/
+def edges (cases : Array (Case Instr Cond)) : Gen (Array Sample) := do
+  let mut out := #[]
+  for h : k in [0 : cases.size] do
+    if let .instr i := cases[k] then
+      if let some (n, off, length) := index i then
+        for v in [0, length - 1 - off, length - off, 2 ^ 32 - 1, 2 ^ 32 - off, 2 ^ 31 - 1, 2 ^ 31, 2 ^ 31 - off] do
+          let mut regs := #[]
+          for _ in [0 : slots] do regs := regs.push (← word)
+          regs := regs.set! n.val v.toUInt64
+          let mut mem := #[]
+          for _ in [0 : size] do mem := mem.push (← bits).toUInt8
+          let s := target.make regs mem
+          let (u, thrown) := if ok i s then (step i s, 0) else (s, 2)
+          out := out.push ⟨k, thrown, target.regs s, target.regs u, mem, (Array.range size).map (target.read u)⟩
+  pure out
+/-- One method for each case. It gets the variables in an array and leaves them there. -/
+def method (k : Nat) (c : Case Instr Cond) : List String :=
+  let vars (f : String → Nat → String) (sep : String) := sep.intercalate ((List.finRange 17).map fun i => f (name i) i.val)
+  let code := match c with
+    | .instr i => [printInstr i]
+    | .prog p => Java.print p
+    | .cond c => [s!"if ({printCond c}) \{", "  taken = true;", "}"]
+  [s!"  static boolean c{k}(int[] l, byte[] src, byte[] table, byte[] dst, int[] start, int[] stop) \{",
+   "    boolean taken = false;", "    int " ++ vars (fun x i => s!"{x} = l[{i}]") ", " ++ ";"] ++ code.map ("    " ++ ·) ++
+  ["    " ++ vars (fun x i => s!"l[{i}] = {x};") " ", "    return taken;", "  }"]
+def write (dir : String) : IO Unit := do
+  checkPrinter "java" target.used printInstr
+  checkPrinter "java" target.usedConds printCond
+  let ((cases, vectors, missing, edges), _) := (do
+    let cases ← target.cases
+    let vectors ← target.vectors cases 40
+    pure (cases, vectors.1, vectors.2, ← edges cases) : Gen _).run 0x9E3779B97F4A7C15
+  checkCovered "java" (dedupe target.used).size missing
+  let all := vectors ++ edges
+  let lines := ["final class Cases {", "  static final int MIN = Integer.MIN_VALUE;"] ++ (cases.mapIdx method).toList.flatten ++ ["}"]
+  IO.FS.writeFile s!"{dir}/Cases.java" ("\n".intercalate lines ++ "\n")
+  IO.FS.writeBinFile s!"{dir}/java.vec" (all.foldl (fun b v => b ++ v.bytes) (u32 cases.size ++ u32 all.size))
+  let label : Case Instr Cond → String | .instr i => printInstr i | .cond c => "cond " ++ printCond c | .prog _ => "program"
+  IO.FS.writeFile s!"{dir}/java.txt" ("\n".intercalate (cases.map label).toList ++ "\n")
+  IO.println s!"java: {cases.size} cases, {all.size} vectors, {edges.size} of them about indices"
+end JavaT
+
 def main (args : List String) : IO Unit := do
   let dir := args.headD "../build/model"
   IO.FS.createDirAll dir
@@ -668,3 +784,4 @@ def main (args : List String) : IO Unit := do
   Arm32T.target.write dir Arm32.printer
   X86_32T.target.write dir X86_32.printer
   WasmT.write dir
+  JavaT.write dir

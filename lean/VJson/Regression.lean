@@ -3,6 +3,7 @@ import VJson.Arm32.Proof
 import VJson.X86.Proof
 import VJson.X86_32.Proof
 import VJson.Wasm.Proof
+import VJson.Java.Proof
 import VJson.Outcome
 import VJson.Strict
 import VJson.Arm.Changing
@@ -427,6 +428,20 @@ theorem vector_past_end_rejected {L : Layout 64} {src tab : List Byte} {t : Arm.
   have : t.index 2 0 = .ofNat 64 src.length := by
     simp only [Arm.State.index, h.arg_len, index_eq, Nat.pow_zero, Nat.one_mul, Core.toNat_ofNat hn]
   simpa only [Arm.ok, h.arg_src, this] using hok
+
+/-- An index one past the end of the input, for which Java would throw an exception, and a negative one. -/
+theorem java_index_rejected {src tab : List Byte} {t : Java.State} (h : Java.Call src tab t) (zero : t.l 0 = 0) (n : Nat) (Q : Java.State → Prop) :
+    ¬ Java.isa.Runs Java.ok (.seq (.block [.src 4 1]) Java.strict) t n Q ∧ ¬ Java.isa.Runs Java.ok (.seq (.block [.subi 0 1, .start 4 0]) Java.strict) t n Q := by
+  constructor
+  · refine no_run (M := Java.isa) (fun hok => ?_) n Q
+    have hlt := h.src_small
+    simp only [Java.ok, Java.Inside, h.length, h.input] at hok
+    rw [BitVec.toInt_eq_toNat_of_lt (by rw [BitVec.toNat_ofNat]; omega), BitVec.toNat_ofNat] at hok
+    omega
+  · rintro ⟨u, c, e, _⟩
+    cases e with | seq a _ => cases a with | cons _ e => cases e with | cons hok _ =>
+      simp only [Java.ok, Java.Inside, Java.isa, Java.step, Java.State.set, ite_true, zero] at hok
+      exact absurd hok.1 (by decide)
 
 /-- Reading the return address, which would let it leak. -/
 theorem return_address_rejected {L : Layout 64} {src tab : List Byte} {t : X86.State} (h : X86.Call L src tab t)

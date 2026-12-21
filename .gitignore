@@ -8,3 +8,4 @@ __pycache__/
 typescript/node_modules/
 typescript/dist/
 *.tgz
+java/target/

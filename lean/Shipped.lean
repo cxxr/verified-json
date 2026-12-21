@@ -18,11 +18,11 @@ def isKernelValue {α : Type} [ToExpr α] (decEq name : Name) (elements : List �
   if (← getEnv).addDeclCore 0 0 claim none matches .error _ then throwError "asm/ is not what the kernel computes for {name}"
 
 run_cmd liftCoreM do
-  for name in [``aarch64, ``x86_64, ``armv7, ``i686] do
-    let text ← IO.FS.readFile s!"../asm/{name}.S"
+  for (name, ending) in [(``aarch64, "S"), (``x86_64, "S"), (``armv7, "S"), (``i686, "S"), (``Parser, "java")] do
+    let text ← IO.FS.readFile s!"../asm/{name}.{ending}"
     -- the text ends in a newline, so nothing follows the last one
     let lines := (text.splitOn "\n").dropLast
-    unless text == String.join (lines.map (· ++ "\n")) do throwError "asm/{name}.S does not end in a newline"
+    unless text == String.join (lines.map (· ++ "\n")) do throwError "asm/{name}.{ending} does not end in a newline"
     isKernelValue ``instDecidableEqString name lines
   isKernelValue ``instDecidableEqUInt8 ``wasm (← IO.FS.readBinFile "../asm/vjson.wasm").toList
   logInfo "the kernel computes the same files"

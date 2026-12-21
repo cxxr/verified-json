@@ -57,7 +57,7 @@ PROTECT := $(if $(PROTECT),$(shell $(CC) $(PROTECT) -E -x c /dev/null >/dev/null
 
 LIB_OBJS := $(BUILD)/asm.o $(BUILD)/dispatch.o
 
-.PHONY: all shared test test-asan test-assembly bench fuzz fuzz-regress fuzz-packages fuzz-go fuzz-py fuzz-ts fuzz-compare fuzz-py-asan model-vectors test-model test-model-wasm go-test sync-go check-go py-test ts-test sync-ts check-ts check-wat proofs asm check-asm clean
+.PHONY: all shared test test-asan test-assembly bench fuzz fuzz-regress fuzz-packages fuzz-go fuzz-py fuzz-ts fuzz-compare fuzz-py-asan model-vectors test-model test-model-wasm go-test sync-go check-go py-test ts-test sync-ts check-ts java-test sync-java check-java test-model-java check-wat proofs asm check-asm clean
 all: $(BUILD)/libvjson.a
 shared: $(SHARED)
 
@@ -147,6 +147,14 @@ test-model: $(BUILD)/model
 test-model-wasm:
 	node tests/model.mjs build/model
 
+# Interpreted, and compiled by both of HotSpot's compilers.
+test-model-java:
+	mkdir -p build/model/java
+	javac -d build/model/java build/model/Cases.java tests/Model.java
+	java -Xint -cp build/model/java Model build/model
+	java -Xcomp -XX:TieredStopAtLevel=1 -cp build/model/java Model build/model
+	java -Xcomp -cp build/model/java Model build/model
+
 GOARCH_x86_64 := amd64
 GOARCH_aarch64 := arm64
 GOARCH_armv7 := arm
@@ -193,6 +201,16 @@ check-wat: | $(BUILD)
 ts-test: check-ts
 	cd typescript && npm test
 
+# The generated class belongs into the Java package. Needs a JDK from 11 on and Maven.
+JAVA := java/src/main/java/me/seancassidy/vjson
+sync-java:
+	cp asm/Parser.java $(JAVA)/Parser.java
+check-java:
+	@cmp asm/Parser.java $(JAVA)/Parser.java || \
+	  { echo "$(JAVA) has a stale copy: run make sync-java" >&2; exit 1; }
+java-test: check-java
+	cd java && mvn -q -B verify
+
 # Fuzz each package against its language's own parser, then all of them against
 # each other. FUZZ_SECONDS is the time for the target you call, so fuzz-packages
 # shares it out. To repeat a failure, set FUZZ_ARGS as the report says.
@@ -207,9 +225,11 @@ fuzz-py: $(PY_EXT)
 	PYTHONPATH=python PYTHONMALLOC=debug $(PYTHON) python/tests/fuzz.py $(FUZZ_ARGS)
 fuzz-ts: check-ts
 	node typescript/test/fuzz.ts $(FUZZ_ARGS)
-fuzz-compare: check-go check-ts $(PY_EXT)
+fuzz-compare: check-go check-ts check-java $(PY_EXT)
 	cd go && CGO_ENABLED=1 go build -o ../$(BUILD)/canon ./internal/canon
-	PYTHONPATH=python $(PYTHON) python/tests/compare.py $(BUILD)/canon $(FUZZ_ARGS)
+	mkdir -p build/java
+	javac -d build/java $(JAVA)/*.java java/src/test/java/me/seancassidy/vjson/Canon.java
+	PYTHONPATH=python $(PYTHON) python/tests/compare.py $(BUILD)/canon build/java $(FUZZ_ARGS)
 # Needs GCC on Linux. Python is not instrumented, so it must load the runtime first.
 fuzz-py-asan: $(LIB_OBJS)
 	mkdir -p $(BUILD)/asan/vjson
@@ -223,7 +243,7 @@ proofs:
 	cd lean && lake build
 asm:
 	cd lean && lake build && lake exe emit ../asm
-	$(MAKE) sync-go sync-ts
+	$(MAKE) sync-go sync-ts sync-java
 # Fails if the checked-in code is not what the proven Lean programs print, both
 # compiled and as computed by Lean's kernel, or a second run of the kernel does not
 # accept the finished proofs. Lake would use a build product that someone checked in
