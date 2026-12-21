@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "json-bigint": "1.0.0",
+    "json5": "2.2.3",
+    "jsonc-parser": "3.3.1",
+    "lossless-json": "4.3.4",
+    "secure-json-parse": "4.1.1"
+  }
+}

@@ -1,0 +1,52 @@
+#!/bin/sh
+# Compare vjson with other JSON parsers. Needs Docker on Linux, about 4 GB of disk
+# and half an hour. The results end up in build/compare/results.md.
+#   sh bench/compare/run.sh [ROUNDS]
+# RATTLE_DIR may point to a checkout of github.com/msuiche/rattle-json-parser with a
+# built dist/rattle_json. CPUS are the processors to measure on.
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+work=$root/build/compare
+rounds=${1:-5}
+CPUS=${CPUS:-2,3}
+NODE=node:26.15.1-trixie-slim PYTHON=python:3.14-trixie GO=golang:1.27-trixie C=gcc:15-trixie RUST=rust:1-trixie
+mkdir -p "$work/docs" "$work/probes"
+
+inside() { # inside IMAGE NETWORK COMMAND...
+  image=$1 network=$2; shift 2
+  docker run --rm --network "$network" --cpuset-cpus "$CPUS" -v "$root:/repo:ro" -v "$work:/work" ${RATTLE_DIR:+-v "$RATTLE_DIR:/rattle:ro"} -w /work "$image" "$@"
+}
+network=${BUILD_NETWORK:-bridge}
+
+# The documents that simdjson and others have long been measured with.
+inside $GO "$network" sh -eu /repo/bench/compare/documents.sh
+inside $NODE "$network" sh -euc 'mkdir -p node && cp /repo/bench/compare/node/package*.json node/ && cd node && npm ci --ignore-scripts --no-audit --no-fund'
+inside $PYTHON "$network" sh -euc 'rm -rf python && mkdir python && pip install -q --root-user-action=ignore --only-binary :all: --target python/lib -r /repo/bench/compare/python/requirements.txt
+  cp -r /repo/python /repo/asm /repo/src /repo/include /repo/Makefile python/ && rm -f python/python/vjson/*.so && cd python && make -s PYTHON=python3 python/vjson/_vjson$(python3 -c "import sysconfig; print(sysconfig.get_config_var(\"EXT_SUFFIX\"))")'
+inside $GO "$network" sh -euc 'cd /repo/bench/compare/go && GOCACHE=/work/go/cache GOMODCACHE=/work/go/mod go build -modcacherw -o /work/go/bench .'
+inside $C "$network" sh -eu /repo/bench/compare/c/build.sh
+inside $RUST "$network" sh -euc 'CARGO_HOME=/work/rust/home CARGO_TARGET_DIR=/work/rust/target RUSTFLAGS="-C target-cpu=native" cargo build -q --release --locked --manifest-path /repo/bench/compare/rust/Cargo.toml'
+
+run() { # run MODE FILE...: every parser of every language, each in a process of its own
+  for parser in JSON.parse vjson secure-json-parse json-bigint lossless-json jsonc-parser json5 ${RATTLE_DIR:+rattle}; do
+    inside $NODE none node /repo/bench/compare/node/bench.mjs "$parser" "$@" || echo "node	$parser		$(basename "$2")		crash"
+  done
+  for parser in json vjson orjson ujson msgspec rapidjson simdjson; do
+    inside $PYTHON none env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=python/lib:python/python python3 /repo/bench/compare/python/bench.py $parser "$@" || echo "python	$parser		$(basename "$2")		crash"
+  done
+  for parser in encoding/json encoding/json/v2 vjson goccy/go-json bytedance/sonic json-iterator/go; do
+    inside $GO none go/bench $parser "$@" 2>/dev/null || echo "go	$parser		$(basename "$2")		crash"
+  done
+  for parser in vjson_parse vjson_parse_allow_duplicates simdjson yyjson RapidJSON cJSON nlohmann/json; do
+    inside $C none c/bench $parser "$@" || echo "native	$parser		$(basename "$2")		crash"
+  done
+  for parser in serde_json simd-json sonic-rs; do
+    inside $RUST none rust/target/release/bench $parser "$@" || echo "native	$parser		$(basename "$2")		crash"
+  done
+}
+
+cd "$work"
+: > probes.tsv; : > times.tsv
+for probe in probes/*; do run probe "$probe" >> probes.tsv; done
+for round in $(seq "$rounds"); do echo "round $round of $rounds" >&2; run time docs/*.json >> times.tsv; done
+inside $PYTHON none python3 /repo/bench/compare/report.py times.tsv probes.tsv > results.md
