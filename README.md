@@ -132,10 +132,11 @@ C callers convert numbers themselves. If you must accept repeated keys, use
 ## Speed
 
 vjson is a little faster than Python's `json` and about twice as fast as Go's
-`encoding/json`. Node's `JSON.parse` is 2 to 8 times as fast as vjson, and the fastest
-C++ parser, simdjson, up to 11 times. Of the 26 parsers in [the
-comparison](BENCHMARK.md), only vjson and Go's `encoding/json/v2` refuse repeated keys,
-lone surrogates, invalid UTF-8 and `NaN` alike.
+`encoding/json`. Node's `JSON.parse` is 2.4 to 8 times as fast as vjson, and the fastest
+C++ parser, simdjson, up to 11 times. vjson in turn is 1.9 to 29 times as fast as
+rattle-json-parser, which answers the same V8 bug with a proof of memory safety. Of the
+27 parsers in [the comparison](BENCHMARK.md), only vjson and Go's `encoding/json/v2`
+refuse repeated keys, lone surrogates, invalid UTF-8 and `NaN` alike.
 
 ## What Lean checks
 
