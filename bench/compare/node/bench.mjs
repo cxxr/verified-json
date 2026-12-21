@@ -21,7 +21,7 @@ const parsers = {
     if (errors.length) throw new SyntaxError("jsonc-parser");
     return value;
   }],
-  rattle: async () => ["39b7faf", text, load("/rattle/node/index.js").parse],
+  "rattle-json-parser": async () => ["39b7faf", text, load("/rattle/node/index.js").parse],
 };
 const [release, convert, parse] = await parsers[parser]();
 
@@ -45,7 +45,7 @@ for (const file of files) {
   const input = mode === "probe" && parser === "vjson" ? bytes : convert(bytes);
   let result;
   if (mode === "time") {
-    if (["JSON.parse", "vjson", "rattle"].includes(parser) && !isDeepStrictEqual(parse(input), JSON.parse(text(bytes)))) throw new Error(`${parser} is wrong about ${file}`);
+    if (["JSON.parse", "vjson", "rattle-json-parser"].includes(parser) && !isDeepStrictEqual(parse(input), JSON.parse(text(bytes)))) throw new Error(`${parser} is wrong about ${file}`);
     result = time(input);
   } else {
     try { parse(input); result = "accepts"; } catch { result = "rejects"; }
