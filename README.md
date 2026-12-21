@@ -75,7 +75,7 @@ package main
 import (
     "fmt"
 
-    vjson "github.com/plaid/verified-json/go"
+    vjson "github.com/cxxr/verified-json/go"
 )
 
 func main() {
@@ -90,6 +90,8 @@ func main() {
 ```sh
 (cd go && go run ../seal.go)
 ```
+
+In a module of your own, run `go get github.com/cxxr/verified-json/go` first.
 
 </details>
 
@@ -182,7 +184,7 @@ models, printers, binary encoder, toolchain, ABI and runtime. We [test the
 models](IMPLEMENTATION.md#checking-the-instruction-models) on about 130,000
 machine states across processors, QEMU and Node. The C entry points and the
 code that builds objects in each language are outside the proofs. Unlike
-[verified-base64](https://github.com/plaid/verified-base64),
+[verified-base64](https://github.com/cxxr/verified-base64),
 the running time depends on the input's contents, so don't use this parser
 where timing must not reveal a secret.
 

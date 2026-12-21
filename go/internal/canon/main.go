@@ -13,7 +13,7 @@ import (
 	"sort"
 	"strings"
 
-	vjson "github.com/plaid/verified-json/go"
+	vjson "github.com/cxxr/verified-json/go"
 )
 
 func canon(v any, err error) string {

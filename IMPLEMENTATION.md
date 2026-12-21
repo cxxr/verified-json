@@ -9,7 +9,7 @@ keys, written once for a small portable instruction set. Each target translates
 that set one instruction at a time. [Emit.lean](lean/Emit.lean) passes the
 translated programs to the printers, which produce the files in [asm/](asm/).
 
-This differs from [verified-base64](https://github.com/plaid/verified-base64),
+This differs from [verified-base64](https://github.com/cxxr/verified-base64),
 where every target has its own hand-written routines and proofs. JSON needs far
 more logic, so that is proven once. Vectors only help with one thing, skipping
 plain text, so they are a single portable instruction, `plain`. Three targets

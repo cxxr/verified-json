@@ -4,9 +4,9 @@ go 1.27
 
 require (
 	github.com/bytedance/sonic v1.16.0
+	github.com/cxxr/verified-json/go v0.0.0
 	github.com/goccy/go-json v0.12.0
 	github.com/json-iterator/go v1.1.12
-	github.com/plaid/verified-json/go v0.0.0
 )
 
 require (
@@ -21,4 +21,4 @@ require (
 	golang.org/x/sys v0.22.0 // indirect
 )
 
-replace github.com/plaid/verified-json/go => ../../../go
+replace github.com/cxxr/verified-json/go => ../../../go
