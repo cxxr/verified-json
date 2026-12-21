@@ -134,9 +134,11 @@ can read 100,000 nested arrays.
 bug in V8 as vjson does. It is written in [Rattle](https://github.com/anthropics/rattle),
 which proves that the parser's machine code is memory safe. It doesn't prove which
 documents the parser accepts. It aims to behave as `JSON.parse` does, so it also accepts
-repeated keys. Its author calls it a proof of concept.
+repeated keys. Its author calls it a research proof of concept, not a replacement for
+high throughput.
 
-It starts a new process for every document. Two things follow from that:
+It starts a new process for every document. That is on purpose, so that nothing that
+goes wrong in the parser can reach the memory of Node. It also decides the speed:
 
 - **Small documents:** `small` takes 1.0 ms, against 0.035 ms with vjson and 0.008 ms
   with `JSON.parse`. Nearly all of that is the start of the process. The start takes
