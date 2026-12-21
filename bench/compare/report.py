@@ -6,7 +6,7 @@ import sys
 DOCS = ["small", "github_events", "twitter", "citm_catalog", "canada"]
 ACCEPTED = {"repeated-key": "Repeated key", "lone-surrogate": "Lone surrogate", "invalid-utf8": "Invalid UTF-8",
             "trailing-comma": "Trailing comma", "nan": "`NaN`", "too-large": "`1e400`"}
-LANGUAGES = {"node": "Node", "python": "Python", "go": "Go", "native": "C, C++ and Rust"}
+LANGUAGES = {"node": "Node", "python": "Python", "go": "Go", "java": "Java", "native": "C, C++ and Rust"}
 
 
 def read(path):
