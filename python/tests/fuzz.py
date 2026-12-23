@@ -18,7 +18,7 @@ import sys
 import time
 import tracemalloc
 
-import vjson
+import verified_json
 from documents import document, minimize
 
 STUCK = 60  # Seconds for one document. Normal ones take milliseconds.
@@ -96,8 +96,8 @@ def oracle(data):
 def loads(data, **hooks):
     """The value and None, or None and the error's message and offset."""
     try:
-        return vjson.loads(data, **hooks), None
-    except vjson.Error as error:
+        return verified_json.loads(data, **hooks), None
+    except verified_json.Error as error:
         message, _, at = str(error).partition(" at byte ")
         assert at == str(error.offset), error
         return None, (message, error.offset)
@@ -105,7 +105,7 @@ def loads(data, **hooks):
 
 def caught(kind, data, **hooks):
     try:
-        vjson.loads(data, **hooks)
+        verified_json.loads(data, **hooks)
     except kind as error:
         return error
     return None
@@ -155,12 +155,12 @@ def exercise(data, text):
         loads(given, parse_int=Integer, parse_float=Fraction)
         for n in [1, 5]:
             hook = stop_at(n)
-            caught((Stop, vjson.Error), given, parse_int=hook, parse_float=hook)
+            caught((Stop, verified_json.Error), given, parse_int=hook, parse_float=hook)
 
 
 def check_leaks(data, text):
     """A leak adds something every time, a cache that fills up does not."""
-    watched = [data, text, vjson.Error, Integer, Fraction]
+    watched = [data, text, verified_json.Error, Integer, Fraction]
     tracemalloc.start()
     try:
         exercise(data, text)
@@ -209,7 +209,7 @@ def check(data):
 
     if text is not None:
         for at in [0, len(text) // 2, len(text)]:
-            broken = caught(vjson.Error, text[:at] + "\ud800" + text[at:])
+            broken = caught(verified_json.Error, text[:at] + "\ud800" + text[at:])
             assert broken is not None and broken.offset is None, f"got {broken} for an unpaired surrogate"
 
     # A callback may call loads again, overwrite the input, or raise.
@@ -219,7 +219,7 @@ def check(data):
         nonlocal calls
         calls += 1
         buffer[:] = b"\xff" * len(data)
-        assert vjson.loads(b'{"a":["\\n",%d]}' % calls) == {"a": ["\n", calls]}, "a callback got a wrong value from loads"
+        assert verified_json.loads(b'{"a":["\\n",%d]}' % calls) == {"a": ["\n", calls]}, "a callback got a wrong value from loads"
         return kind(number)
 
     changed, changed_error = loads(buffer, parse_int=lambda n: meddle(n, Integer), parse_float=lambda n: meddle(n, Fraction))
@@ -231,7 +231,7 @@ def check(data):
 
 
 def problem(data, leaks):
-    """What is wrong with how vjson handles data, or None."""
+    """What is wrong with how verified_json handles data, or None."""
     try:
         check(data)
         if leaks:

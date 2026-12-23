@@ -1,4 +1,4 @@
-package vjson
+package verifiedjson
 
 import (
 	"bytes"

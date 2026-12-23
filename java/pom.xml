@@ -81,7 +81,7 @@
         <configuration>
           <archive>
             <manifestEntries>
-              <Automatic-Module-Name>me.seancassidy.vjson</Automatic-Module-Name>
+              <Automatic-Module-Name>me.seancassidy.verifiedjson</Automatic-Module-Name>
             </manifestEntries>
           </archive>
         </configuration>

@@ -1,6 +1,6 @@
 //go:build !arm || arm.7
 
-// Package vjson parses strict RFC 8259 JSON with a parser verified in Lean.
+// Package verifiedjson parses strict RFC 8259 JSON with a parser verified in Lean.
 //
 // The proofs cover the instruction models that validate the input and record
 // where each value is. This package builds Go values from that record, and
@@ -11,7 +11,7 @@
 // The C and assembly files in this directory are copies, because Go compiles
 // only what is inside the package. Edit the originals in the repository root,
 // then run `make sync-go`.
-package vjson
+package verifiedjson
 
 /*
 #cgo arm CFLAGS: -march=armv7-a -mfpu=vfpv3-d16
@@ -37,7 +37,7 @@ type Error struct {
 	msg    string
 }
 
-func (e *Error) Error() string { return fmt.Sprintf("vjson: %s at byte %d", e.msg, e.Offset) }
+func (e *Error) Error() string { return fmt.Sprintf("verifiedjson: %s at byte %d", e.msg, e.Offset) }
 
 // entry matches vjson_entry.
 type entry struct{ start, stop uint32 }

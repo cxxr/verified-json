@@ -15,7 +15,7 @@ requires-python = ">=3.10"
 Repository = "https://github.com/cxxr/verified-json"
 
 [tool.setuptools]
-packages = ["vjson"]
+packages = ["verified_json"]
 package-dir = { "" = "python" }
 
 [tool.cibuildwheel]

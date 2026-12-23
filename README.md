@@ -38,11 +38,11 @@ The Java and TypeScript packages run on any system. For other systems, see
 In a CPython 3.10+ virtual environment, run `python3 -m pip install .`.
 
 ```python
-import vjson
+import verified_json
 
-vjson.loads('{"name": "seal", "tags": [1, 2.5]}')  # {'name': 'seal', 'tags': [1, 2.5]}
-vjson.loads(b'[1,]')        # vjson.Error: invalid JSON at byte 3
-vjson.loads('{"a":1,"a":2}')  # vjson.Error: duplicate object key at byte 7
+verified_json.loads('{"name": "seal", "tags": [1, 2.5]}')  # {'name': 'seal', 'tags': [1, 2.5]}
+verified_json.loads(b'[1,]')            # verified_json.Error: invalid JSON at byte 3
+verified_json.loads('{"a":1,"a":2}')    # verified_json.Error: duplicate object key at byte 7
 ```
 
 See the [Python API](python/README.md).
@@ -70,7 +70,7 @@ See the [TypeScript API](typescript/README.md).
 Save this as `Seal.java`.
 
 ```java
-import me.seancassidy.vjson.Json;
+import me.seancassidy.verifiedjson.Json;
 
 class Seal {
   public static void main(String[] args) {
@@ -80,7 +80,7 @@ class Seal {
 ```
 
 ```sh
-javac -d build/java java/src/main/java/me/seancassidy/vjson/*.java
+javac -d build/java java/src/main/java/me/seancassidy/verifiedjson/*.java
 java -cp build/java Seal.java
 ```
 
@@ -91,7 +91,7 @@ See the [Java API](java/README.md).
 <details>
 <summary><strong>Go</strong> · Parse into Go values</summary>
 
-Save this as `seal.go`. The [Go package](go/vjson.go) uses cgo and Go 1.22+.
+Save this as `seal.go`. The [Go package](go/verifiedjson.go) uses cgo and Go 1.22+.
 
 ```go
 package main
@@ -99,11 +99,11 @@ package main
 import (
     "fmt"
 
-    vjson "github.com/cxxr/verified-json/go"
+    verifiedjson "github.com/cxxr/verified-json/go"
 )
 
 func main() {
-    v, err := vjson.ParseString(`{"name": "seal", "tags": [1, 2.5]}`)
+    v, err := verifiedjson.ParseString(`{"name": "seal", "tags": [1, 2.5]}`)
     if err != nil {
         panic(err)
     }
@@ -150,20 +150,21 @@ cc -Iinclude seal.c "build/$arch/libvjson.a" -o seal
 ./seal
 ```
 
-C callers convert numbers themselves. If you must accept repeated keys, use
-`vjson_parse_allow_duplicates` and decide what a repeat means.
+C names start with `vjson_`, to keep them short. C callers convert numbers themselves.
+If you must accept repeated keys, use `vjson_parse_allow_duplicates` and decide what a
+repeat means.
 
 </details>
 
 ## Speed
 
-vjson is a little faster than Python's `json` and about twice as fast as Go's
-`encoding/json`. Node's `JSON.parse` is 2.4 to 8 times as fast as vjson, Java's Jackson
-up to 2.7 times, and the fastest C++ parser, simdjson, up to 11 times. vjson in turn is
-1.9 to 29 times as fast as rattle-json-parser, which answers the same V8 bug with a
-proof of memory safety. Of the 32 parsers in [the comparison](BENCHMARK.md), only vjson
-and Go's `encoding/json/v2` refuse repeated keys, lone surrogates, invalid UTF-8 and
-`NaN` alike.
+verified-json is a little faster than Python's `json` and about twice as fast as Go's
+`encoding/json`. Node's `JSON.parse` is 2.4 to 8 times as fast as verified-json, Java's
+Jackson up to 2.7 times, and the fastest C++ parser, simdjson, up to 11 times.
+verified-json in turn is 1.9 to 29 times as fast as rattle-json-parser, which answers
+the same V8 bug with a proof of memory safety. Of the 32 parsers in [the
+comparison](BENCHMARK.md), only verified-json and Go's `encoding/json/v2` refuse
+repeated keys, lone surrogates, invalid UTF-8 and `NaN` alike.
 
 ## What Lean checks
 

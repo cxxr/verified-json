@@ -5,6 +5,6 @@ each value is. This extension builds Python objects from that record, and only
 after the whole input has been accepted.
 """
 
-from ._vjson import Error, impl, loads
+from ._verified_json import Error, impl, loads
 
 __all__ = ["Error", "impl", "loads"]

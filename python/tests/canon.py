@@ -3,7 +3,7 @@
 import struct
 import sys
 
-import vjson
+import verified_json
 
 
 class Exact(str):
@@ -12,8 +12,8 @@ class Exact(str):
 
 def canon(data, **hooks):
     try:
-        value = vjson.loads(data, **hooks)
-    except vjson.Error as error:
+        value = verified_json.loads(data, **hooks)
+    except verified_json.Error as error:
         return f"!{error.offset} {error}"
     out, todo = [], [value]
     while todo:

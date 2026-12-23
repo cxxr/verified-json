@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parse, VJsonError } from "../src/index.ts";
+import { parse, JsonError } from "../src/index.ts";
 import { wasm } from "../src/wasm.ts";
 
 const utf8 = (text: string) => new TextEncoder().encode(text);
@@ -26,7 +26,7 @@ test("bound key bytes after unescaping and before constructing a property", () =
       assert.deepEqual(parse(input, { maxKeyBytes: 6 }), { "é😀": 1 });
       let calls = 0;
       assert.throws(() => parse(input, { maxKeyBytes: 5, number: () => ++calls }),
-        (e) => e instanceof VJsonError && e.offset === 1);
+        (e) => e instanceof JsonError && e.offset === 1);
       assert.equal(calls, 0);
     }
   }
@@ -46,7 +46,7 @@ test("total key budget spans nested objects and survives callbacks", () => {
     options.maxTotalKeyBytes = 4;
     const offset = doc.indexOf('"\\u00e9"');
     assert.throws(() => parse(input, options),
-      (e) => e instanceof VJsonError && e.offset === (typeof input === "string" ? offset : offset + 1));
+      (e) => e instanceof JsonError && e.offset === (typeof input === "string" ? offset : offset + 1));
     assert.deepEqual(parse(input, { maxTotalKeyBytes: 5 }), { é: 1, a: [{ é: 2 }] });
   }
 });

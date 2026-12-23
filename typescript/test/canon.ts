@@ -1,7 +1,7 @@
 // Prints what this package makes of each document on standard input, in the
 // form python/tests/compare.py describes.
 import { readFileSync, writeSync } from "node:fs";
-import { parse, VJsonError, type ParseOptions } from "../src/index.ts";
+import { parse, JsonError, type ParseOptions } from "../src/index.ts";
 
 class Exact {
   readonly text: string;
@@ -20,7 +20,7 @@ function canon(input: string | Uint8Array, options?: ParseOptions): string {
   try {
     value = options === undefined ? parse(input) : parse(input, options);
   } catch (error) {
-    if (error instanceof VJsonError) return `!${error.offset} ${error.message}`;
+    if (error instanceof JsonError) return `!${error.offset} ${error.message}`;
     throw error;
   }
   const out: string[] = [];

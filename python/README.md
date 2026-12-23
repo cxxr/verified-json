@@ -1,4 +1,4 @@
-# vjson for Python
+# verified-json for Python
 
 Strict JSON for CPython, with a parser in assembly that is proven correct in Lean.
 
@@ -6,20 +6,20 @@ Strict JSON for CPython, with a parser in assembly that is proven correct in Lea
 pip install verified-json
 ```
 
-The module is called `vjson`. The package of that name on PyPI is a different one.
+Import it as `verified_json`. The package called `vjson` on PyPI is a different one.
 
 ```python
 import decimal
-import vjson
+import verified_json
 
-vjson.loads('[1, 2.5, "a", null, {"b": true}]')  # [1, 2.5, 'a', None, {'b': True}]
-vjson.loads(b'"\xc3\xa9"')                       # bytes must be UTF-8
-vjson.loads('[1.10]', parse_float=decimal.Decimal)  # exact numbers
-vjson.loads('[1,]')                              # raises vjson.Error
-vjson.impl()                                     # 'aarch64'
+verified_json.loads('[1, 2.5, "a", null, {"b": true}]')     # [1, 2.5, 'a', None, {'b': True}]
+verified_json.loads(b'"\xc3\xa9"')                          # bytes must be UTF-8
+verified_json.loads('[1.10]', parse_float=decimal.Decimal)  # exact numbers
+verified_json.loads('[1,]')                                 # raises verified_json.Error
+verified_json.impl()                                        # 'aarch64'
 ```
 
-`loads` takes a `str` or any bytes-like object. It raises `vjson.Error`, a
+`loads` takes a `str` or any bytes-like object. It raises `verified_json.Error`, a
 subclass of `ValueError`, on
 
 - anything RFC 8259 does not allow, including `NaN` and `Infinity`, which the

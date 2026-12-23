@@ -21,7 +21,7 @@ function best(f: (text: string) => unknown, text: string): number {
   return (new TextEncoder().encode(text).length * reps) / fastest / 1000;
 }
 
-console.log("document          bytes    vjson  JSON.parse");
+console.log("document          bytes  verified-json  JSON.parse");
 for (const [name, item] of Object.entries(documents)) {
   for (const size of [200, 100_000]) {
     const text = repeat(item, size);

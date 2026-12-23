@@ -1,4 +1,4 @@
-# vjson for TypeScript
+# verified-json for TypeScript
 
 Strict JSON with a parser that is proven correct in Lean, compiled to WebAssembly. No
 dependencies and no native code.
@@ -10,7 +10,7 @@ npm install verified-json
 The package called `vjson` on npm is a different one.
 
 ```ts
-import { parse, VJsonError } from "verified-json";
+import { parse, JsonError } from "verified-json";
 
 parse('[1, 2.5, "a", null, {"b": true}]'); // from a string
 parse(new Uint8Array(await request.arrayBuffer())); // or from UTF-8 bytes
@@ -19,11 +19,11 @@ parse("[9007199254740993]", { number: BigInt }); // [ 9007199254740993n ]
 try {
   parse("[1,]");
 } catch (error) {
-  if (error instanceof VJsonError) console.log(error.offset); // 3
+  if (error instanceof JsonError) console.log(error.offset); // 3
 }
 ```
 
-`parse` throws `VJsonError`, a subclass of `SyntaxError`, on
+`parse` throws `JsonError`, a subclass of `SyntaxError`, on
 
 - anything RFC 8259 does not allow
 - malformed UTF-8, a byte order mark and unpaired surrogates, including
@@ -39,7 +39,7 @@ By default numbers are converted with `Number`, so integers above 2^53 are
 rounded, as with `JSON.parse`. The `number` option receives the exact text. An
 error it throws reaches you as it is. `{ number: BigInt }` throws a plain
 `SyntaxError` for `1.5`, for example, so don't assume that every error is a
-`VJsonError`.
+`JsonError`.
 
 ## Limits
 
@@ -50,7 +50,7 @@ parse(input, { maxInputBytes: 1_048_576, maxKeyBytes: 16_383, maxTotalKeyBytes: 
 All three are off unless you set them. They count bytes of UTF-8, and keys after
 their escapes are decoded, so `"é"` and `"\u00e9"` both count as two. A larger input
 throws a `RangeError`, before anything is parsed. A key that is too long, or that
-takes all keys together over their limit, throws a `VJsonError`. Your `number`
+takes all keys together over their limit, throws a `JsonError`. Your `number`
 function may have seen the numbers before it by then.
 
 **Set `maxKeyBytes` to 16,383 if you accept many megabytes from people you don't

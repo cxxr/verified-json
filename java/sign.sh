@@ -10,7 +10,7 @@ output=${input%-maven-unsigned.tar.gz}-maven.zip
 case $output in /*) ;; *) output=$PWD/$output ;; esac
 [ ! -e "$output" ] || { echo "$output exists already" >&2; exit 1; }
 
-folder=$(mktemp -d "${TMPDIR:-/tmp}/vjson-maven.XXXXXX")
+folder=$(mktemp -d "${TMPDIR:-/tmp}/verified-json-maven.XXXXXX")
 trap 'rm -rf "$folder"' EXIT
 tar -xzf "$input" -C "$folder"
 

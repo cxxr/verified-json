@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/bytedance/sonic"
-	vjson "github.com/cxxr/verified-json/go"
+	verifiedjson "github.com/cxxr/verified-json/go"
 	goccy "github.com/goccy/go-json"
 	jsoniter "github.com/json-iterator/go"
 )
@@ -65,13 +65,13 @@ func main() {
 	parse := map[string]func([]byte) (any, error){
 		"encoding/json":    into(json.Unmarshal),
 		"encoding/json/v2": into(func(src []byte, v any) error { return jsonv2.Unmarshal(src, v) }),
-		"vjson":            vjson.Parse,
+		"verified-json":    verifiedjson.Parse,
 		"goccy/go-json":    into(goccy.Unmarshal),
 		"bytedance/sonic":  into(sonic.Unmarshal),
 		"json-iterator/go": into(jsoniter.ConfigCompatibleWithStandardLibrary.Unmarshal),
 	}[name]
 	release := version(name)
-	if name == "vjson" {
+	if name == "verified-json" {
 		release = ""
 	}
 	for _, file := range os.Args[3:] {

@@ -8,8 +8,8 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import me.seancassidy.vjson.Json;
-import me.seancassidy.vjson.JsonNumber;
+import me.seancassidy.verifiedjson.Json;
+import me.seancassidy.verifiedjson.JsonNumber;
 import net.minidev.json.JSONValue;
 import org.json.JSONTokener;
 
@@ -38,7 +38,7 @@ class Bench {
   static Parser parser(String name, byte[] bytes) {
     String text = new String(bytes, StandardCharsets.UTF_8);
     switch (name) {
-      case "vjson": return () -> Json.parse(bytes);
+      case "verified-json": return () -> Json.parse(bytes);
       case "Jackson": return () -> JACKSON.readValue(bytes, Object.class);
       case "fastjson2": return () -> com.alibaba.fastjson2.JSON.parse(bytes);
       case "Gson": return () -> GSON.fromJson(text, Object.class);
@@ -68,19 +68,19 @@ class Bench {
     return times[12];
   }
 
-  static boolean same(Object vjson, Object jackson) {
-    if (vjson instanceof Map) {
-      Map<?, ?> a = (Map<?, ?>) vjson, b = (Map<?, ?>) jackson;
+  static boolean same(Object ours, Object jackson) {
+    if (ours instanceof Map) {
+      Map<?, ?> a = (Map<?, ?>) ours, b = (Map<?, ?>) jackson;
       return a.size() == b.size() && a.entrySet().stream().allMatch(e -> same(e.getValue(), b.get(e.getKey())));
     }
-    if (vjson instanceof List) {
-      List<?> a = (List<?>) vjson, b = (List<?>) jackson;
+    if (ours instanceof List) {
+      List<?> a = (List<?>) ours, b = (List<?>) jackson;
       if (a.size() != b.size()) return false;
       for (int i = 0; i < a.size(); i++) if (!same(a.get(i), b.get(i))) return false;
       return true;
     }
-    if (vjson instanceof JsonNumber) return new BigDecimal(vjson.toString()).doubleValue() == ((Number) jackson).doubleValue();
-    return vjson == null ? jackson == null : vjson.equals(jackson);
+    if (ours instanceof JsonNumber) return new BigDecimal(ours.toString()).doubleValue() == ((Number) jackson).doubleValue();
+    return ours == null ? jackson == null : ours.equals(jackson);
   }
 
   public static void main(String[] args) throws Exception {
@@ -89,7 +89,7 @@ class Bench {
       Parser parser = parser(args[0], bytes);
       String result;
       if (args[1].equals("time")) {
-        if (args[0].equals("vjson") && !same(parser.parse(), JACKSON.readValue(bytes, Object.class))) throw new IOException("vjson is wrong about " + file);
+        if (args[0].equals("verified-json") && !same(parser.parse(), JACKSON.readValue(bytes, Object.class))) throw new IOException("verified-json is wrong about " + file);
         result = Double.toString(time(parser));
       } else {
         try {

@@ -1,7 +1,7 @@
 .lake/
 build/
 *.o
-python/vjson/_vjson*.so
+python/verified_json/_verified_json*.so
 python/build/
 *.egg-info/
 __pycache__/
