@@ -27,15 +27,15 @@ that code.
 
 ## Try it
 
-Run the examples from the repository root on AArch64 or x86-64 Linux or macOS.
-The generated code ships with the source, so you can build without Lean.
-The Java and TypeScript packages run on any system. For other systems, see
-[Windows](IMPLEMENTATION.md#windows) and
+The packages are on PyPI, npm and Maven Central, all called `verified-json`. The Java
+and TypeScript packages run on any system. Python has wheels for Linux and macOS on
+x86-64 and ARM64, and for Windows on x86-64. Go and C build from source, which needs a C
+compiler but not Lean. For other systems, see [Windows](IMPLEMENTATION.md#windows) and
 [ARMv7 and i686](IMPLEMENTATION.md#selecting-a-target).
 
 ### Python
 
-In a CPython 3.10+ virtual environment, run `python3 -m pip install .`.
+Run `pip install verified-json` with CPython 3.10 or later.
 
 ```python
 import verified_json
@@ -50,11 +50,11 @@ See the [Python API](python/README.md).
 <details>
 <summary><strong>TypeScript</strong> · Node, browsers and bundlers</summary>
 
-The package runs the parser as WebAssembly. Save this as `seal.ts` and run it
-with `node seal.ts` on Node 22.18 or later.
+The package runs the parser as WebAssembly, on Node 20 or later. Run
+`npm install verified-json`, save this as `seal.mjs` and run `node seal.mjs`.
 
-```ts
-import { parse } from "./typescript/src/index.ts";
+```js
+import { parse } from "verified-json";
 
 console.log(parse('{"name": "seal", "tags": [1, 2.5]}'));
 console.log(parse("[12345678901234567890]", { number: BigInt })); // [ 12345678901234567890n ]
@@ -67,7 +67,17 @@ See the [TypeScript API](typescript/README.md).
 <details>
 <summary><strong>Java</strong> · Java 11 and later, without native code</summary>
 
-Save this as `Seal.java`.
+Add the package to your build:
+
+```xml
+<dependency>
+  <groupId>me.seancassidy</groupId>
+  <artifactId>verified-json</artifactId>
+  <version>0.1.0</version>
+</dependency>
+```
+
+Or, with Gradle, `implementation("me.seancassidy:verified-json:0.1.0")`.
 
 ```java
 import me.seancassidy.verifiedjson.Json;
@@ -79,11 +89,6 @@ class Seal {
 }
 ```
 
-```sh
-javac -d build/java java/src/main/java/me/seancassidy/verifiedjson/*.java
-java -cp build/java Seal.java
-```
-
 See the [Java API](java/README.md).
 
 </details>
@@ -91,7 +96,8 @@ See the [Java API](java/README.md).
 <details>
 <summary><strong>Go</strong> · Parse into Go values</summary>
 
-Save this as `seal.go`. The [Go package](go/verifiedjson.go) uses cgo and Go 1.22+.
+The [Go package](go/verifiedjson.go) uses cgo and Go 1.22+. In your module, run
+`go get github.com/cxxr/verified-json/go`, save this as `seal.go` and run `go run seal.go`.
 
 ```go
 package main
@@ -111,18 +117,13 @@ func main() {
 }
 ```
 
-```sh
-(cd go && go run ../seal.go)
-```
-
-In a module of your own, run `go get github.com/cxxr/verified-json/go` first.
-
 </details>
 
 <details>
 <summary><strong>C</strong> · Read the tape directly</summary>
 
-Save this as `seal.c`. See the [buffer contract](IMPLEMENTATION.md#buffer-contract).
+Save this as `seal.c` in the repository root, on AArch64 or x86-64 Linux or macOS. See
+the [buffer contract](IMPLEMENTATION.md#buffer-contract).
 
 ```c
 #include <stdio.h>
