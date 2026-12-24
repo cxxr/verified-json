@@ -10,9 +10,10 @@ import time
 
 parser, mode, *files = sys.argv[1:]
 PACKAGE = {"rapidjson": "python-rapidjson", "simdjson": "pysimdjson"}
-module = importlib.import_module("msgspec.json" if parser == "msgspec" else parser)
+MODULE = {"msgspec": "msgspec.json", "verified-json": "verified_json"}
+module = importlib.import_module(MODULE.get(parser, parser))
 parse = module.decode if parser == "msgspec" else module.loads
-version = platform.python_version() if parser == "json" else "" if parser == "vjson" else importlib.metadata.version(PACKAGE.get(parser, parser))
+version = platform.python_version() if parser == "json" else "" if parser == "verified-json" else importlib.metadata.version(PACKAGE.get(parser, parser))
 
 
 def measure(data):

@@ -10,7 +10,7 @@ const version = (name) => load(`${name}/package.json`).version;
 const text = (bytes) => bytes.toString();
 const parsers = {
   "JSON.parse": async () => [process.version, text, JSON.parse],
-  vjson: async () => ["", text, (await import("/repo/typescript/src/index.ts")).parse],
+  "verified-json": async () => ["", text, (await import("/repo/typescript/src/index.ts")).parse],
   "secure-json-parse": async () => [version(parser), text, load(parser).parse],
   "json-bigint": async () => [version(parser), text, load(parser).parse],
   "lossless-json": async () => ["4.3.4", text, load(parser).parse],
@@ -41,11 +41,11 @@ function time(input) {
 
 for (const file of files) {
   const bytes = readFileSync(file);
-  // The only other parser here that takes bytes is vjson. Strings are what JSON.parse needs.
-  const input = mode === "probe" && parser === "vjson" ? bytes : convert(bytes);
+  // The only other parser here that takes bytes is verified-json. Strings are what JSON.parse needs.
+  const input = mode === "probe" && parser === "verified-json" ? bytes : convert(bytes);
   let result;
   if (mode === "time") {
-    if (["JSON.parse", "vjson", "rattle-json-parser"].includes(parser) && !isDeepStrictEqual(parse(input), JSON.parse(text(bytes)))) throw new Error(`${parser} is wrong about ${file}`);
+    if (["JSON.parse", "verified-json", "rattle-json-parser"].includes(parser) && !isDeepStrictEqual(parse(input), JSON.parse(text(bytes)))) throw new Error(`${parser} is wrong about ${file}`);
     result = time(input);
   } else {
     try { parse(input); result = "accepts"; } catch { result = "rejects"; }

@@ -175,11 +175,11 @@ check-go:
 
 # Builds the CPython extension in place (no setuptools needed) and runs its tests.
 PYTHON ?= python3
-PY_EXT := python/vjson/_vjson$(shell $(PYTHON) -c 'import sysconfig; print(sysconfig.get_config_var("EXT_SUFFIX"))')
+PY_EXT := python/verified_json/_verified_json$(shell $(PYTHON) -c 'import sysconfig; print(sysconfig.get_config_var("EXT_SUFFIX"))')
 PY_LINK := $(if $(filter Darwin,$(shell uname)),-bundle -undefined dynamic_lookup,-shared)
 PY_INCLUDE = -I$(shell $(PYTHON) -c 'import sysconfig; print(sysconfig.get_config_var("INCLUDEPY"))')
-$(PY_EXT): python/vjson/_vjson.c include/vjson.h $(LIB_OBJS)
-	$(CC) $(TARGET) $(CFLAGS) -fPIC $(PY_LINK) -Iinclude $(PY_INCLUDE) -o $@ python/vjson/_vjson.c $(LIB_OBJS)
+$(PY_EXT): python/verified_json/_verified_json.c include/vjson.h $(LIB_OBJS)
+	$(CC) $(TARGET) $(CFLAGS) -fPIC $(PY_LINK) -Iinclude $(PY_INCLUDE) -o $@ python/verified_json/_verified_json.c $(LIB_OBJS)
 py-test: $(PY_EXT)
 	cd python && $(RUN) $(PYTHON) -m unittest discover -s tests -v
 
@@ -202,7 +202,7 @@ ts-test: check-ts
 	cd typescript && npm test
 
 # The generated class belongs into the Java package. Needs a JDK from 11 on and Maven.
-JAVA := java/src/main/java/me/seancassidy/vjson
+JAVA := java/src/main/java/me/seancassidy/verifiedjson
 sync-java:
 	cp asm/Parser.java $(JAVA)/Parser.java
 check-java:
@@ -228,14 +228,14 @@ fuzz-ts: check-ts
 fuzz-compare: check-go check-ts check-java $(PY_EXT)
 	cd go && CGO_ENABLED=1 go build -o ../$(BUILD)/canon ./internal/canon
 	mkdir -p build/java
-	javac -d build/java $(JAVA)/*.java java/src/test/java/me/seancassidy/vjson/Canon.java
+	javac -d build/java $(JAVA)/*.java java/src/test/java/me/seancassidy/verifiedjson/Canon.java
 	PYTHONPATH=python $(PYTHON) python/tests/compare.py $(BUILD)/canon build/java $(FUZZ_ARGS)
 # Needs GCC on Linux. Python is not instrumented, so it must load the runtime first.
 fuzz-py-asan: $(LIB_OBJS)
-	mkdir -p $(BUILD)/asan/vjson
-	cp python/vjson/__init__.py $(BUILD)/asan/vjson/
+	mkdir -p $(BUILD)/asan/verified_json
+	cp python/verified_json/__init__.py $(BUILD)/asan/verified_json/
 	$(CC) -g -O1 -fPIC -shared -fsanitize=address,undefined -fno-sanitize-recover=all -Iinclude $(PY_INCLUDE) \
-	  -o $(BUILD)/asan/vjson/_vjson.so python/vjson/_vjson.c $(LIB_OBJS)
+	  -o $(BUILD)/asan/verified_json/_verified_json.so python/verified_json/_verified_json.c $(LIB_OBJS)
 	PYTHONPATH=$(BUILD)/asan PYTHONMALLOC=malloc ASAN_OPTIONS=detect_leaks=0:abort_on_error=1:quarantine_size_mb=32 UBSAN_OPTIONS=abort_on_error=1 \
 	  LD_PRELOAD=$$($(CC) -print-file-name=libasan.so) $(PYTHON) python/tests/fuzz.py $(FUZZ_ARGS)
 

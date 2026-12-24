@@ -1,4 +1,4 @@
-package vjson
+package verifiedjson
 
 import (
 	"bytes"
@@ -175,7 +175,7 @@ func TestTooLarge(t *testing.T) {
 		t.Skip("does not fit in the address space")
 	}
 	src := make([]byte, 1<<31-1) // never touched
-	if _, err := Parse(src); err == nil || err.Error() != "vjson: input is too large at byte 0" {
+	if _, err := Parse(src); err == nil || err.Error() != "verifiedjson: input is too large at byte 0" {
 		t.Error(err)
 	}
 }

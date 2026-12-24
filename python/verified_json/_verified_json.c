@@ -238,7 +238,7 @@ static PyMethodDef vjson_methods[] = {
     {"loads", (PyCFunction)(void (*)(void))vjson_py_loads, METH_VARARGS | METH_KEYWORDS,
      "loads(data, /, *, parse_int=None, parse_float=None)\n--\n\n"
      "Parse strict RFC 8259 JSON from a str or a bytes-like object holding UTF-8.\n\n"
-     "Raises vjson.Error, whose offset attribute is a byte offset into the UTF-8\n"
+     "Raises verified_json.Error, whose offset attribute is a byte offset into the UTF-8\n"
      "input, on anything malformed, on duplicate object keys and on numbers a\n"
      "float cannot hold. parse_int and parse_float receive the number's text."},
     {"impl", vjson_py_impl, METH_NOARGS, "impl()\n--\n\nName of the implementation in use."},
@@ -249,7 +249,7 @@ static int vjson_exec(PyObject *module) {
   PyObject *attributes = Py_BuildValue("{s:O}", "offset", Py_None);
   if (attributes == NULL) return -1;
   module_state *st = get_state(module);
-  st->error = PyErr_NewExceptionWithDoc("vjson.Error", "Raised when input is not strict JSON.", PyExc_ValueError, attributes);
+  st->error = PyErr_NewExceptionWithDoc("verified_json.Error", "Raised when input is not strict JSON.", PyExc_ValueError, attributes);
   Py_DECREF(attributes);
   if (st->error == NULL) return -1;
   return PyModule_AddObjectRef(module, "Error", st->error);
@@ -277,7 +277,7 @@ static PyModuleDef_Slot vjson_slots[] = {
 
 static struct PyModuleDef vjson_module = {
     PyModuleDef_HEAD_INIT,
-    .m_name = "vjson._vjson",
+    .m_name = "verified_json._verified_json",
     .m_size = sizeof(module_state),
     .m_methods = vjson_methods,
     .m_slots = vjson_slots,
@@ -286,4 +286,4 @@ static struct PyModuleDef vjson_module = {
     .m_free = vjson_free,
 };
 
-PyMODINIT_FUNC PyInit__vjson(void) { return PyModuleDef_Init(&vjson_module); }
+PyMODINIT_FUNC PyInit__verified_json(void) { return PyModuleDef_Init(&vjson_module); }

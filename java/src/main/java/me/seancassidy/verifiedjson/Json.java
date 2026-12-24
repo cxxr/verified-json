@@ -1,4 +1,4 @@
-package me.seancassidy.vjson;
+package me.seancassidy.verifiedjson;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;

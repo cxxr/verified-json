@@ -1,4 +1,4 @@
-package me.seancassidy.vjson;
+package me.seancassidy.verifiedjson;
 
 /** Thrown when input is not strict JSON. */
 public final class JsonException extends IllegalArgumentException {

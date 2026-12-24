@@ -13,12 +13,12 @@ import (
 	"sort"
 	"strings"
 
-	vjson "github.com/cxxr/verified-json/go"
+	verifiedjson "github.com/cxxr/verified-json/go"
 )
 
 func canon(v any, err error) string {
 	var out strings.Builder
-	if e, ok := err.(*vjson.Error); ok {
+	if e, ok := err.(*verifiedjson.Error); ok {
 		fmt.Fprintf(&out, "!%d %v", e.Offset, e)
 	} else {
 		write(&out, v)
@@ -74,6 +74,6 @@ func main() {
 		if _, err := io.ReadFull(in, src); err != nil {
 			panic(err)
 		}
-		fmt.Printf("%s\t%s\t-\t-\n", canon(vjson.Parse(src)), canon(vjson.ParseString(string(src))))
+		fmt.Printf("%s\t%s\t-\t-\n", canon(verifiedjson.Parse(src)), canon(verifiedjson.ParseString(string(src))))
 	}
 }

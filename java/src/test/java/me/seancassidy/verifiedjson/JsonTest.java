@@ -1,4 +1,4 @@
-package me.seancassidy.vjson;
+package me.seancassidy.verifiedjson;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

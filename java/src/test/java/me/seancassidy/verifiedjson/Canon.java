@@ -1,4 +1,4 @@
-package me.seancassidy.vjson;
+package me.seancassidy.verifiedjson;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedWriter;

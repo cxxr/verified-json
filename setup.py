@@ -20,11 +20,11 @@ class BuildExt(build_ext):
 setup(
     ext_modules=[
         Extension(
-            "vjson._vjson",
+            "verified_json._verified_json",
             # Every assembly file is guarded by its architecture, so the compiler
             # picks the right one, also in universal macOS and cross builds.
             sources=[
-                "python/vjson/_vjson.c",
+                "python/verified_json/_verified_json.c",
                 "src/dispatch.c",
                 "asm/aarch64.S",
                 "asm/armv7.S",

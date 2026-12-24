@@ -1,4 +1,4 @@
-# vjson for Java
+# verified-json for Java
 
 A strict RFC 8259 JSON parser in plain Java, without native code or dependencies. The
 part that validates a document is generated from Lean, where it is
@@ -7,8 +7,8 @@ wrong array index and to finish in bounded time. The rest builds Java objects, a
 tested.
 
 ```java
-import me.seancassidy.vjson.Json;
-import me.seancassidy.vjson.JsonNumber;
+import me.seancassidy.verifiedjson.Json;
+import me.seancassidy.verifiedjson.JsonNumber;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -69,10 +69,10 @@ a project, run `mvn install` in this directory and depend on it:
 ```xml
 <dependency>
   <groupId>me.seancassidy</groupId>
-  <artifactId>vjson</artifactId>
+  <artifactId>verified-json</artifactId>
   <version>0.1.0</version>
 </dependency>
 ```
 
-[Parser.java](src/main/java/me/seancassidy/vjson/Parser.java) is generated. Don't edit it.
+[Parser.java](src/main/java/me/seancassidy/verifiedjson/Parser.java) is generated. Don't edit it.
 The [implementation guide](../IMPLEMENTATION.md) says how.

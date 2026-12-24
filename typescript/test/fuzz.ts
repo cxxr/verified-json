@@ -8,7 +8,7 @@ import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
-import { parse, VJsonError, type ParseOptions } from "../src/index.ts";
+import { parse, JsonError, type ParseOptions } from "../src/index.ts";
 
 /** Repeatable decisions. The generator is mulberry32. */
 class Random {
@@ -223,7 +223,7 @@ function attempt(input: string | Uint8Array, options?: ParseOptions): Result {
   try {
     return { value: options === undefined ? parse(input) : parse(input, options) };
   } catch (error) {
-    if (!(error instanceof VJsonError)) throw error;
+    if (!(error instanceof JsonError)) throw error;
     const [, message, at] = /^(.*) at (\d+)$/s.exec(error.message) ?? fail(`odd message ${error.message}`);
     if (Number(at) !== error.offset) fail(`${error.message}, but its offset is ${error.offset}`);
     return { message: message!, at: error.offset };

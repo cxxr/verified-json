@@ -1,4 +1,4 @@
-// Run by vjson.test.ts in its own process. WebAssembly memory is always
+// Run by verified-json.test.ts in its own process. WebAssembly memory is always
 // little-endian. This makes Uint32Array read it the way a big-endian host would.
 const Real = Uint32Array;
 globalThis.Uint32Array = class extends Real {

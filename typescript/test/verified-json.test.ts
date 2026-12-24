@@ -4,16 +4,16 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
-import { parse, VJsonError } from "../src/index.ts";
+import { parse, JsonError } from "../src/index.ts";
 import { run } from "./fuzz.ts";
 
 const utf8 = (text: string) => new TextEncoder().encode(text);
 
-function failure(input: string | Uint8Array): VJsonError {
+function failure(input: string | Uint8Array): JsonError {
   try {
     parse(input);
   } catch (error) {
-    assert.ok(error instanceof VJsonError, String(error));
+    assert.ok(error instanceof JsonError, String(error));
     return error;
   }
   assert.fail(`accepted ${input}`);
@@ -168,7 +168,7 @@ test("matches JSON.parse on random documents and damaged ones", () => {
       assert.deepEqual(got, want);
       accepted++;
     } catch (error) {
-      if (!(error instanceof VJsonError)) throw error;
+      if (!(error instanceof JsonError)) throw error;
       if (valid) assert.match(error.message, /Duplicate|Invalid|range/, broken);
       if (valid && /Invalid/.test(error.message)) assert.match(broken, /\\u[dD]/, broken);
     }

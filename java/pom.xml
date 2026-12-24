@@ -4,11 +4,11 @@
   <modelVersion>4.0.0</modelVersion>
 
   <groupId>me.seancassidy</groupId>
-  <artifactId>vjson</artifactId>
+  <artifactId>verified-json</artifactId>
   <version>0.1.0</version>
   <packaging>jar</packaging>
 
-  <name>vjson</name>
+  <name>verified-json</name>
   <description>Strict RFC 8259 JSON with a parser verified in Lean</description>
   <url>https://github.com/cxxr/verified-json</url>
   <licenses>
@@ -81,7 +81,7 @@
         <configuration>
           <archive>
             <manifestEntries>
-              <Automatic-Module-Name>me.seancassidy.vjson</Automatic-Module-Name>
+              <Automatic-Module-Name>me.seancassidy.verifiedjson</Automatic-Module-Name>
             </manifestEntries>
           </archive>
         </configuration>
@@ -116,37 +116,4 @@
       </plugin>
     </plugins>
   </build>
-
-  <profiles>
-    <!-- mvn -P release deploy. Needs a GPG key and a token for Maven Central in settings.xml. -->
-    <profile>
-      <id>release</id>
-      <build>
-        <plugins>
-          <plugin>
-            <artifactId>maven-gpg-plugin</artifactId>
-            <version>3.2.8</version>
-            <executions>
-              <execution>
-                <id>sign</id>
-                <phase>verify</phase>
-                <goals>
-                  <goal>sign</goal>
-                </goals>
-              </execution>
-            </executions>
-          </plugin>
-          <plugin>
-            <groupId>org.sonatype.central</groupId>
-            <artifactId>central-publishing-maven-plugin</artifactId>
-            <version>0.12.0</version>
-            <extensions>true</extensions>
-            <configuration>
-              <publishingServerId>central</publishingServerId>
-            </configuration>
-          </plugin>
-        </plugins>
-      </build>
-    </profile>
-  </profiles>
 </project>

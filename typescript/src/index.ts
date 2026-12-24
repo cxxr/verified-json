@@ -30,10 +30,10 @@ export interface ParseOptions {
 }
 
 /** Thrown when the input is not strict JSON, or when its keys exceed a limit that you set. */
-export class VJsonError extends SyntaxError {
+export class JsonError extends SyntaxError {
   /** Where the problem is: a string index for string input, a byte offset for bytes. */
   readonly offset: number;
-  override readonly name = "VJsonError";
+  override readonly name = "JsonError";
 
   constructor(message: string, offset: number) {
     super(`${message} at ${offset}`);
@@ -108,13 +108,13 @@ interface Parsed {
 function limit(name: string, value: number | undefined, fallback: number): number {
   if (value === undefined) return fallback;
   if (value === Infinity || (Number.isSafeInteger(value) && value >= 0)) return value;
-  throw new RangeError(`vjson: ${name} must be a nonnegative safe integer or Infinity`);
+  throw new RangeError(`verified-json: ${name} must be a nonnegative safe integer or Infinity`);
 }
 
 function run(input: string | Uint8Array, maxInputBytes: number): Parsed {
   // One UTF-16 unit needs at most three UTF-8 bytes. Bound the reservation too.
   const length = typeof input === "string" ? input.length : (lengthOf.call(input) as number);
-  if (length > maxInputBytes) throw new RangeError("vjson: input is too large");
+  if (length > maxInputBytes) throw new RangeError("verified-json: input is too large");
   // The encoder would silently replace an unpaired surrogate with U+FFFD. No document has a byte 0xff, so with that
   // in its place the parser stops there, or at a mistake before it.
   const end = typeof input === "string" && !input.isWellFormed() ? input.search(/\p{Surrogate}/u) : length;
@@ -124,7 +124,7 @@ function run(input: string | Uint8Array, maxInputBytes: number): Parsed {
   let n = room;
   if (typeof input === "string") {
     const { read, written } = encoder.encodeInto(input.slice(0, end), heap.subarray(HEAP, HEAP + room));
-    if (read !== end || (end < length && written === room)) throw new RangeError("vjson: input is too large");
+    if (read !== end || (end < length && written === room)) throw new RangeError("verified-json: input is too large");
     n = written;
     if (end < length) heap[HEAP + n++] = 0xff;
   } else heap.set(input, HEAP);
@@ -149,7 +149,7 @@ function run(input: string | Uint8Array, maxInputBytes: number): Parsed {
     if (offset === n) message = "Unexpected end of JSON";
     else if (end < length && offset === n - 1) message = "Unpaired surrogate";
     else if (bytes[offset] === 0x22 && parse(at, HEAP, n, capacity) > 0) message = "Duplicate object key";
-    throw new VJsonError(message, position(input, bytes, offset));
+    throw new JsonError(message, position(input, bytes, offset));
   }
   // WebAssembly memory is little-endian, whatever the host is.
   const copy = new Uint32Array(memory.buffer, at, 2 * count).slice();
@@ -181,7 +181,7 @@ function toDouble(text: string): number {
 /**
  * Parse a JSON document from a string or from UTF-8 bytes.
  *
- * Throws `VJsonError` on anything malformed, on duplicate object keys, on numbers
+ * Throws `JsonError` on anything malformed, on duplicate object keys, on numbers
  * too large for a double, and on keys over a limit in `options`. Throws
  * `RangeError` if the input is too large. As with `JSON.parse`, a `"__proto__"`
  * key becomes an ordinary property.
@@ -190,7 +190,7 @@ export function parse(input: string | Uint8Array, options?: ParseOptions & { num
 export function parse(input: string | Uint8Array, options: ParseOptions): unknown;
 export function parse(input: string | Uint8Array, options?: ParseOptions): unknown {
   if (typeof input !== "string" && tagOf.call(input) !== "Uint8Array") {
-    throw new TypeError("vjson: expected a string or a Uint8Array");
+    throw new TypeError("verified-json: expected a string or a Uint8Array");
   }
   try {
     const maxInput = Math.min(MAX_INPUT, limit("maxInputBytes", options?.maxInputBytes, MAX_INPUT));
@@ -254,7 +254,7 @@ function build(
     return decoder.decode(bytes.subarray(start + 1, stop - 1));
   };
   const fail = (message: string, start: number): never => {
-    throw new VJsonError(message, position(input, bytes, start));
+    throw new JsonError(message, position(input, bytes, start));
   };
 
   let root: unknown;

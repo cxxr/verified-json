@@ -36,7 +36,7 @@ only `make test`, you may still be testing the old code.
 | How a target spells or executes an instruction | Target `Isa.lean` in the [target guide](#target-guide) | `step`, `ok`, `confined`, `encodable`, printer, [the model tests](#checking-the-instruction-models) |
 | Execution or permission semantics | [Machine.lean](lean/VJson/Machine.lean), [Mem.lean](lean/VJson/Mem.lean) | [Lower.lean](lean/VJson/Lower.lean), [Regression.lean](lean/VJson/Regression.lean), [Satisfiable.lean](lean/VJson/Satisfiable.lean) |
 | C API | [vjson.h](include/vjson.h), [dispatch.c](src/dispatch.c) | `make sync-go`, all bindings |
-| Language binding | [Go](go/vjson.go), [CPython](python/vjson/_vjson.c), [TypeScript](typescript/src/index.ts), [Java](java/src/main/java/me/seancassidy/vjson/Json.java) | That package's tests |
+| Language binding | [Go](go/verifiedjson.go), [CPython](python/verified_json/_verified_json.c), [TypeScript](typescript/src/index.ts), [Java](java/src/main/java/me/seancassidy/verifiedjson/Json.java) | That package's tests |
 
 ### Changing a program
 
@@ -178,7 +178,7 @@ one can. JavaScript raises an error then. So does Python, except in threads with
 Go package refuses more than 10,000 levels, as `encoding/json` does. In Java,
 `toString`, `equals` and `hashCode` throw a `StackOverflowError`.
 
-- **[Go](go/vjson.go)** returns `nil`, `bool`, `string`, `json.Number`,
+- **[Go](go/verifiedjson.go)** returns `nil`, `bool`, `string`, `json.Number`,
   `[]any` and `map[string]any`. It checks for size overflow before each
   tape allocation. Available memory can still be much smaller.
 - **[Python](python/README.md)** returns the types the `json` module does.
@@ -339,8 +339,8 @@ decoder may take 5 percent more, such as 104n + 20 steps on x86-64.
 ## Target guide
 
 All native targets require little-endian byte order. Each has one
-implementation, so there is no CPU detection. `vjson_impl()`, `vjson.Impl()` in
-Go and `vjson.impl()` in Python return its name.
+implementation, so there is no CPU detection. `vjson_impl()`, `verifiedjson.Impl()` in
+Go and `verified_json.impl()` in Python return its name.
 
 The lookup tables sit next to the code, so that memory has to be readable as well
 as executable. On x86-64 and AArch64 every routine starts with a landing pad
@@ -398,7 +398,7 @@ with `siglongjmp`, but not with a C++ exception.
   Java, so each side has `Integer.MIN_VALUE` added first. Every method is small
   enough for HotSpot to compile, which leaves alone those of more than 8,000 bytes
   of bytecode. The class is not public, and
-  [Json.java](java/src/main/java/me/seancassidy/vjson/Json.java) is the only caller.
+  [Json.java](java/src/main/java/me/seancassidy/verifiedjson/Json.java) is the only caller.
   The proofs assume that no other thread changes the arrays, that `start` and `stop`
   are two arrays of the same length, and that `dst` is not `src`.
 
@@ -542,6 +542,23 @@ On x86-64, `python -m pip install .` works with the standard Windows Python
 when MinGW-w64's `gcc` is on `PATH`. The Python package is untested on ARM64
 Windows.
 
+### Releasing
+
+[The release workflow](.github/workflows/release.yml) builds and tests what the package
+indexes take: Python wheels and the source package, the npm package and the files for
+Maven Central. It publishes nothing. A `v*` tag starts it, and so does the button in the
+Actions tab. The `release` artifact has all files and their checksums.
+
+1. Set the version in [pyproject.toml](pyproject.toml), [package.json](typescript/package.json)
+   and [pom.xml](java/pom.xml). The workflow refuses to run if they differ, or if the tag
+   does.
+2. Push the tags `v<version>` and `go/v<version>` for the same commit. Go reads the second,
+   because its module is in a subfolder.
+3. Download the artifact, and upload the wheels, the source package and the npm package.
+4. Maven Central wants every file signed. [java/sign.sh](java/sign.sh) signs what is in
+   `verified-json-<version>-maven-unsigned.tar.gz` with your GPG key and makes the zip to
+   upload.
+
 ### Test coverage
 
 - [The C suite](tests/test.c) compares with [a separate recursive-descent
@@ -563,13 +580,13 @@ Windows.
   thread during two million calls, with every tape size and both buffers next to
   inaccessible pages.
 - [Go tests](go/vjson_test.go) compare with `encoding/json`.
-  [Python tests](python/tests/test_vjson.py) compare with `json`, and cover
+  [Python tests](python/tests/test_verified_json.py) compare with `json`, and cover
   leaks, callbacks that change the input, and running out of memory at every
   allocation.
-  [TypeScript tests](typescript/test/vjson.test.ts) compare with `JSON.parse`, and
+  [TypeScript tests](typescript/test/verified-json.test.ts) compare with `JSON.parse`, and
   cover prototype pollution, callbacks that parse again, objects that lie about
   their length, big-endian hosts, and memory that a value or a name could take.
-  [Java tests](java/src/test/java/me/seancassidy/vjson/JsonTest.java) compare with
+  [Java tests](java/src/test/java/me/seancassidy/verifiedjson/JsonTest.java) compare with
   Jackson on 40,000 random documents, and cover number conversions, callbacks that
   parse again, and deep nesting.
 
@@ -664,8 +681,8 @@ a tape that is too short, or assignment to inherited names, were all found.
 
 ## Performance
 
-[BENCHMARK.md](BENCHMARK.md) compares vjson with other parsers on common documents.
-This chapter looks at what makes it fast or slow.
+[BENCHMARK.md](BENCHMARK.md) compares verified-json with other parsers on common
+documents. This chapter looks at what makes it fast or slow.
 
 Measured on an Intel Xeon Platinum 8375C. The C column is the [reference
 parser](tests/ref.h) from the tests, compiled with `-O2`.

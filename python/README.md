@@ -1,19 +1,25 @@
-# vjson for Python
+# verified-json for Python
 
-Python bindings for the verified JSON parser in this repository.
+Strict JSON for CPython, with a parser in assembly that is proven correct in Lean.
+
+```sh
+pip install verified-json
+```
+
+Import it as `verified_json`. The package called `vjson` on PyPI is a different one.
 
 ```python
 import decimal
-import vjson
+import verified_json
 
-vjson.loads('[1, 2.5, "a", null, {"b": true}]')  # [1, 2.5, 'a', None, {'b': True}]
-vjson.loads(b'"\xc3\xa9"')                       # bytes must be UTF-8
-vjson.loads('[1.10]', parse_float=decimal.Decimal)  # exact numbers
-vjson.loads('[1,]')                              # raises vjson.Error
-vjson.impl()                                     # 'aarch64'
+verified_json.loads('[1, 2.5, "a", null, {"b": true}]')     # [1, 2.5, 'a', None, {'b': True}]
+verified_json.loads(b'"\xc3\xa9"')                          # bytes must be UTF-8
+verified_json.loads('[1.10]', parse_float=decimal.Decimal)  # exact numbers
+verified_json.loads('[1,]')                                 # raises verified_json.Error
+verified_json.impl()                                        # 'aarch64'
 ```
 
-`loads` takes a `str` or any bytes-like object. It raises `vjson.Error`, a
+`loads` takes a `str` or any bytes-like object. It raises `verified_json.Error`, a
 subclass of `ValueError`, on
 
 - anything RFC 8259 does not allow, including `NaN` and `Infinity`, which the
@@ -41,5 +47,7 @@ At 64 KiB and above the extension releases the GIL while it validates.
 Building objects needs it. Inputs that could change during the call, such as
 `bytearray`, are copied first. The extension requires the GIL.
 
-From the repository root, install with `pip install .` or build in place and
-run the tests with `make py-test`.
+It needs CPython 3.10 or later. There are wheels for Linux and macOS on x86-64 and
+ARM64, and for Windows on x86-64. Elsewhere, pip needs a C compiler. From the root of
+[the repository](https://github.com/cxxr/verified-json), install with `pip install .`
+or build in place and run the tests with `make py-test`.

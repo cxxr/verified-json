@@ -64,7 +64,7 @@ def normal(field, text=None):
     if not field.startswith("!"):
         return field
     offset, message = field[1:].split(" ", 1)
-    message, _, at = message.lower().removeprefix("vjson: ").replace(" at byte ", " at ").replace(" at index ", " at ").rpartition(" at ")
+    message, _, at = message.lower().removeprefix("verifiedjson: ").replace(" at byte ", " at ").replace(" at index ", " at ").rpartition(" at ")
     if at != offset:
         return f"{field} contradicts itself"
     if text is not None:
@@ -146,7 +146,7 @@ def main():
     parser.add_argument("--seconds", type=float, default=60)
     args = parser.parse_args()
     PACKAGES["Go"] = [os.path.abspath(args.go)]
-    PACKAGES["Java"] = ["java", "-cp", os.path.abspath(args.java), "me.seancassidy.vjson.Canon"]
+    PACKAGES["Java"] = ["java", "-cp", os.path.abspath(args.java), "me.seancassidy.verifiedjson.Canon"]
     end = time.monotonic() + args.seconds
     done = 0
     while done < args.count if args.count is not None else time.monotonic() < end:
